@@ -115,8 +115,15 @@
 .part-grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 6px; min-height: 84px; border-radius: 10px; border: 1px solid var(--line); background: #2d241c; cursor: pointer; font-size: 13px; }
 .part-grid button.on { border-color: var(--accent); background: #3b2c19; }
 .craft-preview { margin: 12px 0 10px; font-size: 14px; line-height: 1.45; color: var(--text); min-height: 20px; }
-.mat-list li { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-.mat-list li:last-child { border-bottom: 0; }
+.mat-list > li { border-bottom: 1px solid var(--line); font-size: 15px; }
+.mat-list > li:last-child { border-bottom: 0; }
+.mat-list summary { display: flex; align-items: center; gap: 8px; padding: 9px 0; min-height: 46px; list-style: none; cursor: pointer; }
+.mat-list summary::-webkit-details-marker { display: none; }
+.mat-list summary::after { content: "›"; flex: none; width: 14px; text-align: center; color: var(--muted); font-size: 20px; transition: rotate 0.15s; }
+.mat-list details[open] > summary::after { rotate: 90deg; }
+.mat-list summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.mat-list .grave-more li { word-break: keep-all; }
+.h-note { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
 .mat-list .dot { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .mat-list .mat-name { flex: 1; }
 .mat-list .item-ico { width: 28px; height: 28px; flex: none; border-radius: 7px; font-size: 10px; margin: -4px 0; }

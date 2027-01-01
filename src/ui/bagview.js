@@ -6,6 +6,7 @@ import { app, save, today, rollLook } from './store.js';
 import { METAL_COLOR, GRADE_COLOR, partArt, gemBadge, hasItemIcon, itemIcon } from './art.js';
 import { itemTitle, statText, fmtStat } from './forge.js';
 import { elemTag } from './elements.js';
+import { usageLines } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -14,6 +15,7 @@ let notice = '';
 const GRAVE_PAGE = 20; // 묘지를 한 번에 보여 주는 줄 수
 let graveOrder = 'new', graveShown = GRAVE_PAGE;
 const graveOpen = new Set(); // 자세히 펼쳐 둔 줄(화면을 다시 그려도 유지)
+const matOpen = new Set();   // 용도 설명을 펼쳐 둔 재료
 
 /** 작은 장비 그림. look(강화 장식)을 주면 테두리 빛·오라 색·첫 보석만 간단히 보여 준다. */
 function thumb(partId, metalId, partName, look = null) {
@@ -179,7 +181,18 @@ function renderMaterials() {
     grade.style.color = GRADE_COLOR[g.id];
     const qty = document.createElement('b');
     qty.textContent = num(countOf(state.bag, id));
-    li.append(hasItemIcon(id) ? itemIcon(id, C.itemNames[id]) : dot, name, grade, qty);
+    // 줄을 누르면 용도 설명(무엇에 쓰는지·쓰는 곳·나오는 곳)이 펼쳐진다
+    const box = document.createElement('details');
+    box.open = matOpen.has(id);
+    box.addEventListener('toggle', () => { if (box.open) matOpen.add(id); else matOpen.delete(id); });
+    const row = document.createElement('summary');
+    row.append(hasItemIcon(id) ? itemIcon(id, C.itemNames[id]) : dot, name, grade, qty);
+    const more = document.createElement('ul');
+    more.className = 'grave-more';
+    more.append(...usageLines(id).map((t) => { const x = document.createElement('li'); x.textContent = t; return x; }));
+    box.append(row, more);
+    li.dataset.mat = id;
+    li.appendChild(box);
     return li;
   }));
 }
