@@ -37,7 +37,8 @@
       <p class="result-awaken" id="resultAwaken" hidden></p>
       <button class="elem-btn" id="elemBtn" type="button" hidden></button>
       <button class="elem-btn opt-btn" id="optBtn" type="button" hidden></button>
-      <button class="info-btn" id="infoBtn" type="button" hidden aria-label="장식과 장비 정보 보기"><span class="elem-dot none">i</span><span>정보</span></button>
+      <button class="info-btn" id="infoBtn" type="button" hidden aria-label="모습과 장비 정보 보기"><span class="elem-dot none">i</span><span>정보</span></button>
+      <button class="elem-btn v3-btn" id="view3dBtn" type="button" hidden aria-label="이 장비를 3D로 돌려 보기"><span class="elem-dot v3-dot">3D</span><span>보기</span></button>
       <p class="stamp" id="stamp" aria-hidden="true"></p>
     </section>
 
@@ -100,8 +101,8 @@
     </details>
 
     <details class="fold" id="decoFold" hidden>
-      <summary id="decoSummary">이 장비의 장식</summary>
-      <p class="note">장식은 겉모습만 바꿉니다. 능력치와 강화·각성 확률에는 영향이 없습니다. 장비를 만들 때 정해진 모양 번호에 따라 장비마다 조합이 다릅니다.</p>
+      <summary id="decoSummary">이 장비의 모습</summary>
+      <p class="note">형태와 빛은 겉모습만 바꿉니다. 능력치와 강화·각성 확률에는 영향이 없습니다. 장비 위에는 아무것도 붙이지 않고, 빛의 색과 광륜 모양은 장비를 만들 때 정해진 모양 번호에 따라 장비마다 다릅니다.</p>
       <ul class="deco-list" id="decoList"></ul>
       <p class="note" id="decoNext"></p>
       <p class="note" id="fxNote"></p>
@@ -300,6 +301,20 @@
     <p class="note">칸을 골라 "뽑기"를 누르면 아래 표의 확률로 옵션 하나가 정해집니다. 몇 번을 뽑아도 확률은 표 그대로입니다(숨은 보정·천장 없음). 나온 숫자는 "기록" 탭에 남아 검증할 수 있습니다.</p>
     <div class="table-wrap"><table id="optTable"><thead><tr><th>옵션</th><th>나올 확률</th><th>수치</th></tr></thead><tbody></tbody></table></div>
     <p class="note">옵션은 전투가 생기면 작동합니다. 지금은 기록만 되고 능력치와 강화·각성 확률은 그대로입니다. 쓴 보석은 돌아오지 않습니다.</p>
+  </section>
+</div>
+
+<!-- 3D로 보기(기획서 5-6-1): 보기 전용. 이 화면을 열 때만 3D 파일을 내려받는다 -->
+<div class="sheet-back" id="v3Sheet" hidden>
+  <section class="sheet v3-sheet" role="dialog" aria-modal="true" aria-labelledby="v3Title">
+    <div class="sheet-head"><h2 id="v3Title">3D로 보기</h2><button type="button" id="v3Close">닫기</button></div>
+    <div class="v3-stage" id="v3Stage">
+      <canvas id="v3Canvas" aria-label="장비 3D 모델. 끌어서 돌릴 수 있습니다"></canvas>
+      <p class="v3-status" id="v3Status" aria-live="polite"></p>
+    </div>
+    <p class="note" id="v3Now"></p>
+    <div class="v3-forms" id="v3Forms" role="group" aria-label="형태 골라 보기"></div>
+    <p class="note">손가락으로 끌면 돌아가고, 두 손가락을 벌리면 커집니다. 보기 전용이며, 겉모습은 능력치와 강화·각성 확률에 영향이 없습니다.</p>
   </section>
 </div>
 

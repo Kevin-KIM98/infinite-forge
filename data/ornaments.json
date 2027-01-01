@@ -1,52 +1,21 @@
 {
-  "_comment": "강화 장식. 겉모습만 바꾸며 능력치·확률에는 영향이 없다. 장비마다 저장된 모양 번호(look, 0~999999)로 조합이 정해진다. 계산은 src/logic/look.js.",
+  "_comment": "장비의 모습(형태와 빛). 겉모습만 바꾸며 능력치·확률에는 영향이 없다. 장비 위에 보석·금장식 같은 물건은 붙이지 않는다(기획서 5-6-1). forms = 강화 단계에 따른 형태(부위별로 몇 형태까지 그림이 있는지는 data/equipment.json의 forms). steps = 단계에 따라 더해지는 빛. 빛 색·광륜 모양은 장비마다 저장된 모양 번호(look, 0~999999)로 정해진다. 계산은 src/logic/look.js.",
+  "forms": [
+    { "level": 0, "id": "base", "name": "기본" },
+    { "level": 10, "id": "f1", "name": "단련" },
+    { "level": 20, "id": "f2", "name": "명장" },
+    { "level": 30, "id": "f3", "name": "전설" }
+  ],
   "steps": [
-    { "level": 3, "kind": "gem", "name": "보석" },
     { "level": 5, "kind": "rim", "name": "테두리 빛" },
-    { "level": 7, "kind": "gem", "name": "보석" },
-    { "level": 7, "kind": "crest", "name": "금장식" },
-    { "level": 10, "kind": "engraving", "name": "문양" },
     { "level": 10, "kind": "aura", "name": "오라" },
-    { "level": 15, "kind": "orbit", "name": "도는 보석" },
     { "level": 20, "kind": "halo", "name": "광륜" },
     { "level": 20, "kind": "circle", "name": "마법진" }
   ],
   "repeatFromLevel": 30,
   "repeatEvery": 10,
-  "orbitCountChoices": [1, 2, 3],
-  "maxOrbit": 8,
   "hueSteps": 36,
   "tierHueStepChoices": [2, 3, 4, 5],
-  "gemColors": [
-    { "id": "ruby", "name": "루비", "hue": 0 },
-    { "id": "topaz", "name": "토파즈", "hue": 40 },
-    { "id": "emerald", "name": "에메랄드", "hue": 130 },
-    { "id": "aquamarine", "name": "아쿠아마린", "hue": 180 },
-    { "id": "sapphire", "name": "사파이어", "hue": 220 },
-    { "id": "amethyst", "name": "자수정", "hue": 275 },
-    { "id": "rose", "name": "로즈쿼츠", "hue": 320 },
-    { "id": "diamond", "name": "다이아몬드", "hue": null }
-  ],
-  "gemShapes": [
-    { "id": "round", "name": "둥근" },
-    { "id": "oval", "name": "타원" },
-    { "id": "square", "name": "사각" },
-    { "id": "kite", "name": "마름모" }
-  ],
-  "crests": [
-    { "id": "wings", "name": "날개" },
-    { "id": "crown", "name": "왕관" },
-    { "id": "sun", "name": "태양" },
-    { "id": "vine", "name": "덩굴" }
-  ],
-  "engravings": [
-    { "id": "rune", "name": "룬" },
-    { "id": "wave", "name": "물결" },
-    { "id": "flame", "name": "불꽃" },
-    { "id": "scale", "name": "비늘" },
-    { "id": "star", "name": "별" },
-    { "id": "thorn", "name": "가시" }
-  ],
   "halos": [
     { "id": "ring", "name": "고리" },
     { "id": "rays", "name": "빛살" },

@@ -3,7 +3,7 @@ import { countOf, canCraft, craft, materialGrades, graveView } from '../logic/ba
 import { dayLabel } from '../logic/daily.js';
 import { lookOf } from '../logic/look.js';
 import { app, save, today, rollLook } from './store.js';
-import { METAL_COLOR, GRADE_COLOR, partArt, gemBadge, hasItemIcon, itemIcon } from './art.js';
+import { METAL_COLOR, GRADE_COLOR, partArt, hasItemIcon, itemIcon } from './art.js';
 import { itemTitle, statText, fmtStat } from './forge.js';
 import { elemTag } from './elements.js';
 import { optTag } from './options.js';
@@ -19,13 +19,12 @@ let graveOrder = 'new', graveShown = GRAVE_PAGE;
 const graveOpen = new Set(); // 자세히 펼쳐 둔 줄(화면을 다시 그려도 유지)
 const matOpen = new Set();   // 용도 설명을 펼쳐 둔 재료
 
-/** 작은 장비 그림. look(강화 장식)을 주면 테두리 빛·오라 색·첫 보석만 간단히 보여 준다. */
+/** 작은 장비 그림. look(장비의 모습)을 주면 그 형태의 그림에 테두리 빛·오라 색만 간단히 보여 준다. */
 function thumb(partId, metalId, partName, look = null) {
   const box = document.createElement('span');
   box.className = 'thumb';
-  box.appendChild(partArt(partId, metalId, partName, look && look.rim ? look.rim.hue : null));
+  box.appendChild(partArt(partId, metalId, partName, look));
   if (look && look.aura) { box.classList.add('aura'); box.style.setProperty('--h', look.aura.hue); }
-  if (look && look.gems[0]) box.appendChild(gemBadge(look.gems[0], app.O));
   return box;
 }
 
@@ -53,7 +52,7 @@ function renderItems() {
     btn.textContent = onAnvil ? '모루 위 · 보기' : '모루에 올리기';
     btn.classList.toggle('on', onAnvil);
     btn.addEventListener('click', () => { state.anvilId = it.id; save(); app.go('forge'); });
-    li.append(thumb(it.part, it.metal, part.name, lookOf(it, app.O)), text, btn);
+    li.append(thumb(it.part, it.metal, part.name, lookOf(it, app.O, { part, elemCfg: app.EL, optCfg: app.OP })), text, btn);
     return li;
   }));
 }
@@ -102,8 +101,8 @@ function renderGraves() {
     box.open = graveOpen.has(g.id);
     box.addEventListener('toggle', () => { if (box.open) graveOpen.add(g.id); else graveOpen.delete(g.id); });
     const row = document.createElement('summary');
-    // 마지막 모습: 그 단계의 장식이 붙은 그림을 흑백으로
-    const th = thumb(g.part, g.metal, partName, g.look != null ? lookOf({ look: g.look, level: g.level }, app.O) : null);
+    // 마지막 모습: 그 단계의 형태 그림을 흑백으로
+    const th = thumb(g.part, g.metal, partName, g.look != null ? lookOf({ look: g.look, level: g.level }, app.O, { part: app.Q.parts.find((p) => p.id === g.part) }) : null);
     th.classList.add('dead');
     const text = document.createElement('span');
     text.className = 'item-text';
@@ -218,7 +217,7 @@ async function onCraft() {
   if (crafting || !canCraft(state.bag, pick.metal, app.M)) return;
   crafting = true;
   try {
-    // 모양 번호: 강화 장식 조합을 정한다(겉모습만). 검증 가능한 난수로 뽑아 기록에 남긴다.
+    // 모양 번호: 빛 색과 광륜 모양을 정한다(겉모습만). 검증 가능한 난수로 뽑아 기록에 남긴다.
     const item = craft(state, pick.metal, pick.part, app.M, app.Q, today(), await rollLook());
     if (state.anvilId == null) state.anvilId = item.id;
     save();

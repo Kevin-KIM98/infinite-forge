@@ -78,7 +78,7 @@ function attemptLine(a, tableChanged) {
     }
   } else if (a.kind === 'look') {
     head.append(`장비 모양 번호 · ${num(a.roll)}`);
-    subs.push('새 장비의 강화 장식 조합을 정하는 번호입니다(능력치·확률과 무관)');
+    subs.push('새 장비의 빛 색과 광륜 모양을 정하는 번호입니다(능력치·확률과 무관)');
   } else if (a.kind === 'awakenOnly') {
     head.append('시험 도구로 일으킨 각성');
   } else {

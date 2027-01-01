@@ -13,9 +13,11 @@
 | item_helmet / armor / gloves / boots | 투구·갑옷·장갑·신발(배경 투명) | assets/img/item_*.webp | 긴 쪽 480 | 완료(2027-01-01) |
 | item_금속별 | 금속 5종 전용 장비 이미지 | - | - | 필요(지금은 색조 필터) |
 | icon_stone | 강화석 아이콘 | - | 128×128 | 필요 — 지금은 하늘색 마름모 자리표시 |
-| deco_gems | 장식 보석 4종(둥근·타원·사각·마름모, 2×2 한 장, 배경 투명) | assets/img/deco_gems.webp | 256×256 | 완료(2027-01-01) — 색 8종은 코드가 바꿈 |
-| deco_crests | 금장식 4종(날개·왕관·태양·덩굴, 2×2 한 장, 배경 투명) | assets/img/deco_crests.webp | 384×384 | 완료(2027-01-01) |
-| 장식의 빛·문양·광륜·마법진 | 강화 장식 나머지 | 코드(CSS·SVG) | - | 코드로 그림 |
+| item_sword_f1 / f2 / f3 | 검의 형태 3단계(+10 단련 · +20 명장 · +30 전설, 배경 투명) | assets/img/item_sword_f*.webp | 높이 720 | 완료(2027-01-01) — 금속 5종은 색조 필터로 구분 |
+| item_부위_f1~f3 (검 외 7부위) | 나머지 부위의 형태 3단계 | - | - | 필요 — 지금은 기본 형태 그림 그대로(data/equipment.json의 forms로 켬) |
+| model sword_f0~f3 | 검 네 형태의 3D 모델("3D로 보기"용) | assets/models/sword_f*.glb | 약 1.2만 삼각형, 250~460KB | 완료(2027-01-01) |
+| model 부위_f* (검 외 7부위) | 나머지 부위의 3D 모델 | - | - | 필요 — 없으면 3D 버튼이 안 보임(data/equipment.json의 models로 켬) |
+| 빛·오라·광륜·마법진·옵션 빛 | 장비 뒤와 둘레의 빛 | 코드(CSS) | - | 코드로 그림 |
 | card_back | 카드 뒷면 | assets/img/card_back.webp | 480×720 | 완료(2027-01-01) |
 | card_front | 카드 앞면 | 코드 | - | 지금은 등급 색 테두리 + 도형 자리표시 |
 | icons_items | 강화 아이템 6종 아이콘(가루·망치·불씨·불꽃·부적·못, 가로 3 × 세로 2 한 장) | assets/img/icons_items.webp | 480×320 | 완료(2027-01-01) |
@@ -47,11 +49,21 @@
 **card_back** — 2:3
 > Photorealistic ornate fantasy trading card back, flat straight-on view, the card design fills the entire frame edge to edge with no background and no perspective. Dark worn leather surface with an embossed antique bronze border and corner ornaments, and in the center a round bronze emblem showing an anvil with a crossed hammer and flames. Warm ember-orange glow in the engraved lines, rich texture, symmetrical design. No text, no letters, no numbers, no watermark, no logos.
 
-**deco_gems** — 1:1. 생성 후 회색 배경을 지우고 4칸(왼쪽 위부터 둥근·타원·사각·마름모 = data/ornaments.json의 gemShapes 순서)으로 잘라 2×2 한 장으로 합침
-> Photorealistic set of four cut gemstones arranged in a 2 by 2 grid with generous empty space between them, product photograph, straight top-down view. Top left: round brilliant cut. Top right: oval cut. Bottom left: square emerald cut. Bottom right: kite-shaped diamond cut pointing up. All four are the same vivid pure red ruby color with bright sparkling facets and strong highlights, each set in a thin polished gold bezel. Soft even studio lighting, plain solid light gray background, no cast shadow, no text, no watermark, no logos.
+**item_sword_f1 / f2 / f3** — 9:16. item_sword와 같은 끝 문구(금·보석·빛 없이 강철만). 생성 후 배경 제거 → 검만 잘라 높이 720으로 축소
+> (f1, +10 단련) Photorealistic fantasy knightly longsword, product photograph. The whole sword is visible from pommel to blade tip, pointing straight up, perfectly centered with margin around it. Broader polished plain steel blade with a deep central fuller and fine engraved line work along the fuller, a wide steel crossguard whose ends curve upward toward the blade, dark leather-wrapped grip with two steel rings, faceted steel pommel. All bare polished steel, no gold, no gemstones, no glow. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.
 
-**deco_crests** — 1:1. 같은 방법으로 처리(왼쪽 위부터 날개·왕관·태양·덩굴 = crests 순서)
-> Photorealistic set of four different ornate polished gold jewelry ornaments arranged in a 2 by 2 grid with generous empty space between them, product photograph, straight front view. Top left: a pair of small spread wings. Top right: a small royal crown. Bottom left: a round sunburst medallion with rays. Bottom right: a symmetrical filigree crest with curling vines. All made of the same bright polished yellow gold with fine engraved detail. Soft even studio lighting, plain solid light gray background, no cast shadow, no gemstones, no text, no watermark, no logos.
+> (f2, +20 명장) Photorealistic ornate fantasy greatsword, product photograph. The whole sword is visible from pommel to blade tip, pointing straight up, perfectly centered with margin around it. Wide polished plain steel blade with a double fuller, the blade flares slightly just above the guard with two small parrying hooks, an elaborate layered steel crossguard shaped like swept-back wings, long two-handed dark leather-wrapped grip with steel bands, large sculpted steel pommel. All bare polished steel, no gold, no gemstones, no glow. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.
+
+> (f3, +30 전설) Photorealistic legendary fantasy greatsword, product photograph. The whole sword is visible from pommel to blade tip, pointing straight up, perfectly centered with margin around it. Massive majestic polished plain steel blade that widens into a leaf shape toward the tip, with a long hollow cut-out channel down the center and a serrated section just above the guard, a monumental steel crossguard shaped like spread dragon wings made of layered feather plates, long grip wrapped in dark leather with a steel spiral, crown-shaped spiked steel pommel. Entirely bare polished steel, no gold, no gemstones, no glow, no magic effects. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.
+
+**3D 모델 sword_f0~f3** — 문구 없이 위의 검 그림 4장을 그대로 넣어 Higgsfield "그림 → 3D"(가벼운 게임용, 삼각형 12,000개, 질감 포함)로 생성. 모델 1개에 19.75크레딧.
+내려받은 파일(2.5~6.5MB)은 저장소에 올리지 않고, 질감을 1024px webp로 줄인 파일만 `assets/models/`에 둔다:
+
+```bash
+npx @gltf-transform/cli optimize 원본.glb sword_f0.glb --compress quantize --texture-compress webp --texture-size 1024
+```
+
+**없앤 것(2027-01-01, 기획서 v0.17)** — deco_gems(장식 보석), deco_crests(금장식): 장비 위에 물건을 붙이지 않기로 해서 파일과 코드를 지웠다.
 
 **icons_items** — 3:2. 생성 후 6칸으로 나눠 각 물건을 정사각형으로 잘라 160px씩 한 장으로 합침(배경은 그대로 둠). 순서: 위 왼쪽부터 축복의 가루·축복의 망치·신의 불씨, 아래 왼쪽부터 창세의 불꽃·보호 부적·고정 못
 > Photorealistic fantasy game inventory item sheet, six separate blacksmith items arranged in a neat grid of 3 columns and 2 rows with generous empty space between them, each item centered in its cell, all on one plain uniform very dark charcoal brown background. Top row, left to right: a small open leather pouch spilling glittering golden dust; an ornate golden blacksmith hammer with a softly glowing head; a glowing white-gold divine ember burning inside a small black iron brazier. Bottom row, left to right: a swirling rainbow-tinted primordial flame sealed inside a clear crystal orb with a gold base; a jade shield-shaped protective amulet hanging on a red braided cord; a large ornate iron nail spike engraved with faint glowing blue runes. Dramatic warm studio lighting with soft rim light, rich detail, no frames, no borders, no grid lines, no text, no letters, no numbers, no watermark, no logos.

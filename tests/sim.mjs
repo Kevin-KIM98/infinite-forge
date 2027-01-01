@@ -10,13 +10,13 @@ import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/d
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem, graveView } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, ornamentNames, nextOrnamentLevel, effectsOf, effectNames, nextEffectLevel } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, nextEffectLevel } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, optionTag, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
 import { OPTION_ROLLS, optionSum, optionRange, optionOf, valueCount, valueOf, valueRange, valueChances, optionText, optionSlots, optionTexts, canSocket, socketOption } from '../src/logic/option.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
-const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json');
+const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json'), OP = load('options.json');
 
 let pass = 0, fail = 0;
 function check(name, ok, info = '') {
@@ -315,64 +315,97 @@ console.log('\n[9] 가방·카드 받기·제작·저장');
   check('묘지가 비어 있으면 0개', graveView(newState()).count === 0 && graveView(newState()).best === 0);
 }
 
-console.log('\n[10] 강화 장식: 장비마다 다르고, 겉모습만 바꾼다');
+console.log('\n[10] 장비의 모습: 강화하면 형태와 빛이 바뀌고, 붙는 물건은 없으며, 겉모습만 바꾼다');
 {
-  const mk = (look, level, metal = 'iron') => ({ id: 1, slot: 'weapon', part: 'sword', metal, level, look });
-  const sig = (it) => JSON.stringify(lookOf(it, O));
-  check('같은 번호·같은 단계면 언제나 같은 장식', sig(mk(123456, 20)) === sig(mk(123456, 20)));
-  check('+0~+2에는 장식이 없다', [0, 1, 2].every((lv) => ornamentNames(mk(777, lv), O).length === 0));
+  const mk = (look, level, metal = 'iron', part = 'sword') => ({ id: 1, slot: 'weapon', part, metal, level, look });
+  const sword = Q.parts.find((p) => p.id === 'sword'), spear = Q.parts.find((p) => p.id === 'spear');
+  const ctx = { part: sword, elemCfg: EL, optCfg: OP };
+  const sig = (it) => JSON.stringify(lookOf(it, O, ctx));
+  check('같은 번호·같은 단계면 언제나 같은 모습', sig(mk(123456, 20)) === sig(mk(123456, 20)));
+  check('+0~+4에는 기본 형태뿐이고 빛이 없다', [0, 1, 4].every((lv) => { const L = lookOf(mk(777, lv), O, ctx); return L.form.index === 0 && !L.rim && !L.aura && !L.halo && !L.circle && !L.optionGlow; }));
+  check('장비 위에 붙는 물건(보석·금장식·문양·도는 보석)이 없다', [3, 7, 10, 15, 20, 56, 1000].every((lv) => {
+    const L = lookOf(mk(4242, lv), O, ctx);
+    return !('gems' in L) && !('crest' in L) && !('engraving' in L) && !('orbit' in L);
+  }) && O.steps.every((s) => ['rim', 'aura', 'halo', 'circle'].includes(s.kind))
+    && Q.parts.every((p) => !('deco' in p)) && !lookNames(mk(4242, 56), O, ctx).some((n) => /보석|금장식|문양/.test(n)));
+
+  // 형태: 데이터의 단계표대로 바뀌고, 하락하면 그 단계의 형태로 돌아간다
+  const formAt = (lv, part = sword) => formOf(mk(1, lv), O, part);
+  check('형태 단계가 데이터 순서대로 오른다(처음은 +0)', O.forms[0].level === 0 && O.forms.every((f, i) => i === 0 || f.level > O.forms[i - 1].level)
+    && new Set(O.forms.map((f) => f.id)).size === O.forms.length);
+  check('검: 형태가 데이터의 단계에서 바뀐다', O.forms.every((f, i) => formAt(f.level).index === i && (i === 0 || formAt(f.level - 1).index === i - 1))
+    && formAt(1000000).index === Math.min(sword.forms, O.forms.length) - 1,
+    O.forms.map((f) => `+${f.level}:${formAt(f.level).name}`).join(' '));
+  check('하락해서 단계가 내려가면 형태도 그 단계의 것으로 돌아간다', formAt(O.forms[1].level).index === 1 && formAt(O.forms[1].level - 1).index === 0);
+  check('형태 그림이 없는 부위는 언제나 기본 형태', [0, 10, 20, 30, 999].every((lv) => formAt(lv, spear).index === 0 && formAt(lv, spear).count === 1 && formAt(lv, null).index === 0)
+    && !lookNames(mk(5, 30, 'iron', 'spear'), O, { part: spear }).some((n) => n.includes('형태')));
+  check('형태 수·3D 모델 수가 데이터 범위 안', Q.parts.every((p) => (p.forms === undefined || (Number.isInteger(p.forms) && p.forms >= 1 && p.forms <= O.forms.length))
+    && (p.models === undefined || (Number.isInteger(p.models) && p.models >= 0 && p.models <= (p.forms || 1)))));
+
+  // 빛: 단계표대로 더해지고, 이미 있던 빛은 단계가 바뀌어도 그대로다
+  const lights = (lv) => { const L = lookOf(mk(4242, lv), O, ctx); return ['rim', 'aura', 'halo', 'circle'].filter((k) => L[k]).length; };
   const expectCount = (lv) => O.steps.filter((s) => lv >= s.level).length;
-  check('단계별 장식 수가 데이터의 단계표와 같다', [3, 5, 7, 10, 15, 20].every((lv) => ornamentNames(mk(4242, lv), O).length === expectCount(lv)),
-    [3, 5, 7, 10, 15, 20].map((lv) => `+${lv}:${ornamentNames(mk(4242, lv), O).length}`).join(' '));
-  // 단계가 올라도 이미 붙은 장식은 바뀌지 않는다(하락했다 다시 오르면 같은 장식)
+  check('단계별 빛의 수가 데이터의 단계표와 같다', [0, 4, 5, 9, 10, 19, 20, 56].every((lv) => lights(lv) === expectCount(lv)), [5, 10, 20].map((lv) => `+${lv}:${lights(lv)}`).join(' '));
   let stable = true;
   for (let look = 0; look < 300; look++) {
-    const a = lookOf(mk(look, 7), O), b = lookOf(mk(look, 29), O), c = lookOf(mk(look, 3), O);
-    if (JSON.stringify(a.gems) !== JSON.stringify(b.gems) || JSON.stringify(c.gems[0]) !== JSON.stringify(b.gems[0])
-      || a.crest.id !== b.crest.id || lookOf(mk(look, 5), O).rim.hue !== b.rim.hue) stable = false;
+    const a = lookOf(mk(look, 20), O, ctx), b = lookOf(mk(look, 29), O, ctx);
+    if (a.halo.id !== b.halo.id || a.rim.hue !== b.rim.hue || lookOf(mk(look, 5), O, ctx).rim.hue !== b.rim.hue || lookOf(mk(look, 10), O, ctx).aura.hue !== b.aura.hue) stable = false;
   }
-  check('이미 붙은 장식은 단계가 바뀌어도 그대로(내려갔다 올라와도 같음)', stable);
+  check('이미 있던 빛은 단계가 바뀌어도 그대로(내려갔다 올라와도 같음)', stable);
 
-  // 개성: 번호가 다르면 조합이 다르다
+  // 개성: 번호가 다르면 빛 색과 광륜이 다르다
   const N = 20000; const seen = new Set();
-  for (let i = 0; i < N; i++) seen.add(sig(mk(Math.floor(rnd() * PPM), 20)));
-  check(`+20 장비 ${N.toLocaleString()}개의 조합이 거의 전부 서로 다르다`, seen.size > N * 0.97, `서로 다른 조합 ${seen.size.toLocaleString()}개`);
-  // 각 가짓수가 고르게 나온다
-  const NL = 200000; const cnt = { color: {}, shape: {}, crest: {}, engraving: {}, halo: {} };
+  for (let i = 0; i < N; i++) { const L = lookOf(mk(Math.floor(rnd() * PPM), 20), O, ctx); seen.add(`${L.rim.hue}:${L.aura.hue}:${L.halo.id}`); }
+  const combos = O.hueSteps * O.hueSteps * O.halos.length;
+  check(`+20 장비의 빛 조합이 ${combos.toLocaleString()}가지 가운데 거의 전부 나온다`, seen.size > combos * 0.9, `${N.toLocaleString()}개에서 서로 다른 조합 ${seen.size.toLocaleString()}개`);
+  const NL = 200000; const cnt = { halo: {}, rim: {} };
   for (let i = 0; i < NL; i++) {
-    const L = lookOf(mk(Math.floor(rnd() * PPM), 20), O);
-    cnt.color[L.gems[0].color.id] = (cnt.color[L.gems[0].color.id] || 0) + 1;
-    cnt.shape[L.gems[1].shape.id] = (cnt.shape[L.gems[1].shape.id] || 0) + 1;
-    cnt.crest[L.crest.id] = (cnt.crest[L.crest.id] || 0) + 1;
-    cnt.engraving[L.engraving.id] = (cnt.engraving[L.engraving.id] || 0) + 1;
+    const L = lookOf(mk(Math.floor(rnd() * PPM), 20), O, ctx);
     cnt.halo[L.halo.id] = (cnt.halo[L.halo.id] || 0) + 1;
+    cnt.rim[L.rim.hue] = (cnt.rim[L.rim.hue] || 0) + 1;
   }
-  const even = (obj, list) => list.every((x) => within(obj[x.id] || 0, 1 / list.length, NL));
-  check('보석 색·모양, 금장식, 문양, 광륜이 종류별로 고르게 나온다', even(cnt.color, O.gemColors) && even(cnt.shape, O.gemShapes)
-    && even(cnt.crest, O.crests) && even(cnt.engraving, O.engravings) && even(cnt.halo, O.halos),
-    Object.values(cnt.color).join(','));
+  check('광륜 종류와 빛 색이 고르게 나온다', O.halos.every((x) => within(cnt.halo[x.id] || 0, 1 / O.halos.length, NL))
+    && Object.keys(cnt.rim).length === O.hueSteps && Object.values(cnt.rim).every((c) => within(c, 1 / O.hueSteps, NL)), Object.values(cnt.halo).join(','));
 
-  // 겉모습만: 번호가 달라도 능력치·확률·판정이 같다
+  // 속성 룬: 빛이 속성 색을 따르고, +5 전에도 테두리 빛이 생긴다
+  const fire = EL.elements[0], ice = EL.elements[1];
+  const withEl = (lv, el) => ({ ...mk(4242, lv), element: el.id });
+  const e0 = lookOf(withEl(0, fire), O, ctx), e20 = lookOf(withEl(20, ice), O, ctx), p20 = lookOf(mk(4242, 20), O, ctx);
+  check('속성이 붙으면 +0이어도 속성 색 테두리 빛이 생긴다', e0.rim && e0.rim.hue === fire.hue && e0.aura === null && e0.element.id === fire.id && lookOf(mk(4242, 0), O, ctx).rim === null);
+  check('속성이 붙으면 테두리 빛과 오라가 속성 색이 되고, 형태와 광륜은 그대로', e20.rim.hue === ice.hue && e20.aura.hue === ice.hue && e20.halo.id === p20.halo.id && e20.form.index === p20.form.index
+    && lookNames(withEl(20, ice), O, ctx).includes(`${ice.name} 테두리 빛`));
+  check('속성 데이터를 주지 않으면 속성을 보지 않는다', lookOf(withEl(0, fire), O, { part: sword }).rim === null);
+
+  // 옵션 보석: 찬 칸 수만큼 옵션 빛, 전설이 있으면 금빛
+  const normal = OP.table.find((t) => !t.legend), legend = OP.table.find((t) => t.legend);
+  const withOpt = (opts) => ({ ...mk(4242, 0), options: opts });
+  const g1 = lookOf(withOpt([{ id: normal.id, v: normal.min }, null, null]), O, ctx).optionGlow;
+  const g3 = lookOf(withOpt([{ id: normal.id, v: normal.min }, { id: normal.id, v: normal.max }, { id: legend.id, v: legend.min }]), O, ctx).optionGlow;
+  check('옵션이 없으면 옵션 빛이 없다', lookOf(mk(4242, 50), O, ctx).optionGlow === null && lookOf(withOpt([null, null, null]), O, ctx).optionGlow === null);
+  check('옵션 빛은 찬 칸 수를 따르고, 전설 옵션이 있으면 금빛', g1.count === 1 && g1.slots === OP.slots && g1.legend === false && g3.count === 3 && g3.legend === true
+    && lookNames(withOpt([{ id: legend.id, v: legend.min }, null, null]), O, ctx).includes('금빛 옵션 빛(1칸)'));
+
+  // 겉모습만: 번호·속성·옵션이 달라도 능력치·확률·판정이 같다
   let same = true;
   for (const lv of [0, 7, 12, 20, 56]) {
-    const a = mk(1, lv), b = mk(999999, lv);
+    const a = mk(1, lv), b = { ...mk(999999, lv), element: fire.id, options: [{ id: legend.id, v: legend.max }, null, null] };
     if (itemStat(a, M, E) !== itemStat(b, M, E)) same = false;
     if (JSON.stringify(previewAttempt(a, E, M)) !== JSON.stringify(previewAttempt(b, E, M))) same = false;
     const r = { enhance: 123456, awaken: 50000, awakenType: 700000, awakenPick: 1 };
     const ra = attemptEnhance(a, { materials: { stone: 999 } }, E, M, [], r), rb = attemptEnhance(b, { materials: { stone: 999 } }, E, M, [], r);
     if (ra.outcome !== rb.outcome || a.level !== b.level || JSON.stringify(ra.awaken) !== JSON.stringify(rb.awaken)) same = false;
   }
-  check('모양 번호가 달라도 능력치·확률·강화 결과·각성이 똑같다(겉모습만)', same);
+  check('모양 번호·속성·옵션이 달라도 능력치·확률·강화 결과·각성이 똑같다(겉모습만)', same);
 
-  // +30 이후: 상한 없이 계속 달라진다
-  const t29 = lookOf(mk(5555, 29), O), t30 = lookOf(mk(5555, 30), O), t40 = lookOf(mk(5555, 40), O);
-  check('+30부터 10단계마다 도는 보석이 늘고 색조가 돈다', t30.tier === 1 && t40.tier === 2 && t30.orbit.count === t29.orbit.count + 1
-    && t30.aura.hue !== t29.aura.hue && t40.aura.hue !== t30.aura.hue);
+  // +30 이후: 상한 없이 색조가 계속 돈다
+  const t29 = lookOf(mk(5555, 29), O, ctx), t30 = lookOf(mk(5555, 30), O, ctx), t40 = lookOf(mk(5555, 40), O, ctx);
+  check('+30부터 10단계마다 색조가 돈다', t30.tier === 1 && t40.tier === 2 && t30.aura.hue !== t29.aura.hue && t40.aura.hue !== t30.aura.hue);
   let capOk = true;
-  for (const lv of [100, 1000, 1000000]) { const L = lookOf(mk(31337, lv), O); if (L.orbit.count > O.maxOrbit || !(L.aura.hue >= 0 && L.aura.hue < 360)) capOk = false; }
-  check(`+100만에서도 계산되고 도는 보석은 ${O.maxOrbit}개를 넘지 않는다`, capOk);
-  check('다음 장식 단계 안내', nextOrnamentLevel(0, O) === 3 && nextOrnamentLevel(7, O) === 10 && nextOrnamentLevel(20, O) === 30
-    && nextOrnamentLevel(30, O) === 40 && nextOrnamentLevel(1005, O) === 1010);
+  for (const lv of [100, 1000, 1000000]) { const L = lookOf(mk(31337, lv), O, ctx); if (!(L.aura.hue >= 0 && L.aura.hue < 360) || L.form.index !== sword.forms - 1) capOk = false; }
+  check('+100만에서도 계산된다(형태는 마지막 형태, 색조는 0~359)', capOk);
+  check('다음에 모습이 바뀌는 단계 안내(검: 형태 단계 포함, 창: 빛 단계만)', nextLookLevel(0, O, sword) === 5 && nextLookLevel(5, O, sword) === 10 && nextLookLevel(10, O, sword) === 20
+    && nextLookLevel(20, O, sword) === 30 && nextLookLevel(30, O, sword) === 40 && nextLookLevel(1005, O, sword) === 1010
+    && nextLookLevel(20, O, spear) === 30 && nextLookLevel(10, O, spear) === 20 && nextLookLevel(0, O, null) === 5);
   const st = newState(); st.bag.materials.iron = M.craftCost;
   check('제작할 때 모양 번호가 장비에 저장된다', craft(st, 'iron', 'sword', M, Q, 1, 654321).look === 654321 && parse(serialize(st)).items[0].look === 654321);
 }
@@ -655,7 +688,6 @@ console.log('\n[15] 속성 룬: 확정으로 붙고, 겉모습과 이름표만 �
 
 console.log('\n[16] 옵션 보석: 표의 확률대로 나오고, 기록만 된다');
 {
-  const OP = load('options.json');
   const T = OP.table;
   check('옵션 확률 합계 100%, 확률·범위가 정수, 이름표 중복 없음', optionSum(OP) === PPM && T.every((t) => Number.isInteger(t.ppm) && t.ppm > 0 && Number.isInteger(t.min) && Number.isInteger(t.max) && t.min >= 1 && t.max >= t.min)
     && new Set(T.map((t) => t.id)).size === T.length && Number.isInteger(OP.slots) && OP.slots >= 1 && Number.isInteger(OP.gemCost) && OP.gemCost >= 1);

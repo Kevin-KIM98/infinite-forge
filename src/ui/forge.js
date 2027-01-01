@@ -7,14 +7,15 @@ import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
 import { rangeOf } from '../logic/record.js';
-import { lookOf, ornamentNames, nextOrnamentLevel, effectsOf, effectNames, nextEffectLevel } from '../logic/look.js';
+import { lookOf, lookNames, nextLookLevel, effectsOf, effectNames, nextEffectLevel } from '../logic/look.js';
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, settings, saveSettings } from './store.js';
 import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
-import { IMG, loaded, METAL_COLOR, hasPartImage, stageArt } from './art.js';
+import { IMG, loaded, METAL_COLOR, shownForm, stageArt } from './art.js';
 import { initItems, renderSlots, clearSlots, closeSheet } from './items.js';
 import { initElements, renderElement, closeElemSheet } from './elements.js';
 import { elementOf } from '../logic/element.js';
 import { initOptions, renderOption, closeOptSheet, optionInfoText } from './options.js';
+import { initView3d, renderView3d, closeView3d } from './view3d.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -113,26 +114,34 @@ export function renderForge() {
     renderSlots(null);
     renderElement(null);
     renderOption(null);
+    renderView3d(null);
     renderInfo(null);
     return;
   }
 
   const metal = metalOf(item, M);
   stage.style.setProperty('--metal', METAL_COLOR[metal.id] || '#8a8f98');
-  const photo = hasPartImage(item.part);
-  // 강화 장식: 무엇이 붙는지는 look.js가 정하고(겉모습만), 장식이 달라졌을 때만 다시 그린다
-  const look = lookOf(item, app.O);
-  const kind = `${item.id}:${item.part}:${metal.id}:${photo}:${loaded.gems}:${loaded.crests}:${JSON.stringify(look)}`;
+  // 장비의 모습: 어떤 형태와 빛인지는 look.js가 정하고(겉모습만), 달라졌을 때만 다시 그린다
+  const part = partOf(item);
+  const lookCtx = { part, elemCfg: app.EL, optCfg: app.OP };
+  const look = lookOf(item, app.O, lookCtx);
+  const shown = shownForm(item.part, look.form.index); // 형태 그림이 아직 안 왔으면 낮은 형태(없으면 도형)
+  const photo = shown >= 0;
+  const kind = `${item.id}:${item.part}:${metal.id}:${shown}:${JSON.stringify(look)}`;
   if (art.dataset.kind !== kind) {
-    art.replaceChildren(...stageArt(item.part, metal.id, partOf(item).name, look, partOf(item).deco, app.O));
+    art.replaceChildren(...stageArt(item.part, metal.id, part.name, look));
     art.dataset.kind = kind;
   }
-  const names = ornamentNames(item, app.O);
+  const names = lookNames(item, app.O, lookCtx);
+  const nextLv = num(nextLookLevel(item.level, app.O, part));
   $('decoFold').hidden = false;
   $('infoBtn').hidden = false;
-  $('decoSummary').textContent = `이 장비의 장식 ${names.length}개 · 다음 장식 +${num(nextOrnamentLevel(item.level, app.O))}`;
+  $('decoSummary').textContent = `이 장비의 모습 ${names.length}가지 · 다음 변화 +${nextLv}`;
   $('decoList').replaceChildren(...names.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
-  $('decoNext').textContent = names.length ? `모양 번호 ${item.look ?? '없음'} · 하락하면 마지막 장식이 빠지고, 다시 오르면 같은 장식이 돌아옵니다.` : `아직 장식이 없습니다. +${num(nextOrnamentLevel(item.level, app.O))}에 첫 장식이 붙습니다. 모양 번호 ${item.look ?? '없음'}`;
+  $('decoNext').textContent = names.length
+    ? `모양 번호 ${item.look ?? '없음'} · 하락하면 그 단계의 모습으로 돌아가고, 다시 오르면 같은 모습이 돌아옵니다.`
+    : `아직 기본 모습입니다. +${nextLv}에 처음 바뀝니다. 모양 번호 ${item.look ?? '없음'}`;
+  renderView3d(item);
   art.className = 'item-art' + (photo ? ' photo' : '');
   // 강화 이펙트(움직이는 입자): 무엇이 붙는지는 look.js, 그리기는 fx.js
   // 속성(룬)이 붙은 장비는 색과 흐르는 입자 종류가 속성을 따른다
@@ -238,6 +247,7 @@ async function onEnhance() {
   closeSheet();
   closeElemSheet();
   closeOptSheet();
+  closeView3d();
   renderForge();
   try {
     await ensureToday();
@@ -377,6 +387,7 @@ export function initForge() {
   initItems(anvilItem, () => busy);
   initElements(anvilItem, () => busy, itemTitle);
   initOptions(anvilItem, () => busy, itemTitle, rangeText);
+  initView3d(anvilItem, () => busy, itemTitle);
   initFx();
   $('enhance').addEventListener('click', onEnhance);
   $('stage').addEventListener('click', () => { if (playing) skipSequence(); }); // 모루 칸을 눌러도 건너뛴다
@@ -384,7 +395,7 @@ export function initForge() {
   $('probsToggle').addEventListener('click', () => { settings.probsOpen = !settings.probsOpen; saveSettings(); applyProbsOpen(); });
   $('lessFx').checked = settings.lessFx;
   $('lessFx').addEventListener('change', (e) => { settings.lessFx = e.target.checked; saveSettings(); });
-  // 모루 칸의 "정보" 버튼: 아래에 있는 장식·장비 정보를 펼쳐서 보여 준다
+  // 모루 칸의 "정보" 버튼: 아래에 있는 모습·장비 정보를 펼쳐서 보여 준다
   $('infoBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     if (playing) return;
