@@ -6,6 +6,7 @@ import { itemStat, metalOf, rollAwaken, specialGroup } from '../logic/awaken.js'
 import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
+import { rangeOf } from '../logic/record.js';
 import { lookOf, ornamentNames, nextOrnamentLevel } from '../logic/look.js';
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook } from './store.js';
 import { IMG, loaded, METAL_COLOR, hasPartImage, stageArt } from './art.js';
@@ -14,7 +15,7 @@ import { initItems, renderSlots, clearSlots, closeSheet } from './items.js';
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
 
-const OUTCOME = {
+export const OUTCOME = {
   success: { name: '성공', color: '#62cf8b' },
   stay: { name: '유지', color: '#9a9185' },
   down: { name: '하락', color: '#5aa2e0' },
@@ -56,6 +57,9 @@ function awakenSummary(item) {
   if (item.mythicMark) parts.push('신화 각인');
   return `각성 ${n}회` + (parts.length ? ': ' + parts.join(', ') : '');
 }
+
+/** 구간 [시작, 끝)(ppm) → "0 ~ 48.8693" */
+export const rangeText = ([start, end]) => `${formatPpm(start).slice(0, -1)} ~ ${formatPpm(end).slice(0, -1)}`;
 
 /** [성공][유지][하락][파괴] 막대를 그린다. 폭은 ppm 값 그대로. */
 function drawBar(el, probs) {
@@ -155,10 +159,7 @@ export function renderForge() {
 
 function showResult(r) {
   const o = OUTCOME[r.outcome];
-  let start = 0;
-  for (const key of ORDER) { if (key === r.outcome) break; start += r.probs[key]; }
-  const end = start + r.probs[r.outcome];
-  const range = `${formatPpm(start).slice(0, -1)} ~ ${formatPpm(end).slice(0, -1)}`;
+  const range = rangeText(rangeOf(r.probs, r.outcome));
   const move = r.destroyed ? `+${r.levelBefore} 장비가 사라졌습니다` : `+${r.levelBefore} → +${r.levelAfter}`;
 
   $('result').dataset.outcome = r.outcome;
@@ -218,8 +219,8 @@ async function onEnhance() {
 export function renderSeedLine() {
   const f = app.state.fair;
   $('seedLine').textContent = f.commit
-    ? `오늘의 난수 시드 해시(뽑기 전에 공개) ${f.commit.slice(0, 16)}… · 오늘 시도 ${num(f.nonce)}회 · 검증 화면은 5단계에서 만듭니다`
-    : '';
+    ? `오늘의 난수 시드 해시(뽑기 전에 공개) ${f.commit.slice(0, 16)}… · 오늘 시도 ${num(f.nonce)}회 · 확률표·기록·검증 보기 ›`
+    : '확률표·기록·검증 보기 ›';
 }
 
 function buildTools() {
@@ -357,4 +358,5 @@ export function initForge() {
   buildAwakenTable();
   initItems(anvilItem, () => busy);
   $('enhance').addEventListener('click', onEnhance);
+  $('seedLine').addEventListener('click', () => app.go('verify'));
 }

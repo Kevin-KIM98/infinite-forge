@@ -119,3 +119,49 @@
 @media (prefers-reduced-motion: reduce) {
   .card-inner { transition: none; }
 }
+
+/* 기록(확률·검증) 화면 */
+.mono { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: #15110d; border: 1px solid var(--line); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.row-btns { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; }
+.row-btns .ghost { width: auto; padding: 0 16px; }
+.copy-msg { font-size: 12.5px; color: var(--muted); }
+#screenVerify .primary, #screenVerify .ghost { min-height: 48px; }
+#toolPassDay { margin-top: 10px; font-size: 13px; }
+.verdict { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2f6a45; background: #16261c; }
+.verdict[data-ok="0"] { border-color: #7a3229; background: #2d1815; }
+.verdict-head { margin: 0 0 6px; font-weight: 700; font-size: 14.5px; color: #8fe0ad; }
+.verdict[data-ok="0"] .verdict-head { color: #ff9d93; }
+.check-list { list-style: none; margin: 0; padding: 0; font-size: 13.5px; line-height: 1.5; }
+.check-list li { display: flex; gap: 8px; padding: 3px 0; }
+.check-list .mark-ico { flex: 0 0 auto; width: 16px; font-weight: 700; }
+.check-list .ok .mark-ico { color: #62cf8b; }
+.check-list .bad { color: #ff9d93; }
+.check-list .skip { color: var(--muted); }
+.inner-fold { margin-top: 10px; border-top: 1px solid var(--line); }
+.inner-fold summary { padding: 13px 0; min-height: 44px; font-size: 13.5px; cursor: pointer; }
+.inner-fold .formula { padding: 0 0 8px; }
+.rec-list { list-style: none; margin: 0; padding: 0; }
+.rec-list li { padding: 8px 0; border-top: 1px solid var(--line); }
+.rec-head { margin: 0; font-size: 14px; }
+.rec-no { display: inline-block; min-width: 34px; margin-right: 4px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rec-sub { margin: 2px 0 0 38px; font-size: 12.5px; color: var(--muted); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.rec-warn { margin: 3px 0 0 38px; font-size: 12.5px; color: #ff9d93; }
+#recDays { margin-bottom: 8px; }
+#recMore { margin-top: 8px; }
+.stat-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.stat-label { margin: 0 0 6px; font-size: 13.5px; font-weight: 600; }
+.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.stat-cell { display: flex; flex-direction: column; gap: 1px; padding: 6px 6px; border-radius: 8px; background: #1c1611; border: 1px solid var(--line); font-size: 11.5px; color: var(--muted); line-height: 1.4; font-variant-numeric: tabular-nums; min-width: 0; }
+.stat-cell b { font-size: 13px; }
+.stat-cell .actual { color: var(--text); font-size: 12.5px; }
+.stat-cell .range { color: #8fe0ad; }
+.stat-cell.bad { border-color: #7a3229; background: #2d1815; }
+.stat-cell.bad .range { color: #ff9d93; }
+.stat-lines { list-style: none; margin: 0; padding: 0; }
+.stat-lines li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.stat-lines li small { margin-left: auto; font-size: 12px; color: #8fe0ad; }
+.stat-lines li.bad small { color: #ff9d93; }
+.stat-lines li.empty { color: var(--muted); font-size: 13px; }
+.foot.plain { word-break: keep-all; }
+.foot-link { display: block; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; text-align: left; font-size: 11.5px; color: #8d8172; line-height: 1.5; word-break: break-all; cursor: pointer; }
+.foot-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

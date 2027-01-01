@@ -1,14 +1,15 @@
-// 시작점: 데이터·저장을 불러오고 세 화면(대장간·카드·가방)을 잇는다.
+// 시작점: 데이터·저장을 불러오고 네 화면(대장간·카드·가방·기록)을 잇는다.
 import { STONE, countOf, grantStarter } from '../logic/bag.js';
 import { app, loadState, save, ensureToday, assignLooks } from './store.js';
 import { preloadImages } from './art.js';
 import { initForge, renderForge, renderSeedLine } from './forge.js';
 import { initCards, renderCards } from './cards.js';
 import { initBag, renderBag } from './bagview.js';
+import { initVerify, renderVerify } from './verify.js';
 
 const $ = (id) => document.getElementById(id);
 const loadJson = async (name) => (await fetch(new URL('../../data/' + name, import.meta.url))).json();
-const SCREENS = { forge: 'screenForge', cards: 'screenCards', bag: 'screenBag' };
+const SCREENS = { forge: 'screenForge', cards: 'screenCards', bag: 'screenBag', verify: 'screenVerify' };
 let current = 'forge';
 
 function refresh() {
@@ -20,6 +21,7 @@ function refresh() {
   renderForge();
   renderCards();
   renderBag();
+  renderVerify();
   renderSeedLine();
 }
 
@@ -51,6 +53,7 @@ async function start() {
   initForge();
   initCards();
   initBag();
+  initVerify();
   for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => go(b.dataset.tab));
   preloadImages(refresh);
   go(current);
