@@ -1,0 +1,210 @@
+// 강화 효과음(기획서 5-6 "강화 효과음"). 소리 파일 없이 Web Audio로 그때그때 만든다.
+// 숫자(크기·음 높이)는 data/effects.json의 sound에 있다. 소리는 겉으로 나는 것일 뿐이고 강화 결과·확률과 무관하다.
+// 이 파일의 Math.random은 소리의 잔떨림(금 가는 간격, 조각 소리의 높이)에만 쓴다.
+import { app, settings } from './store.js';
+
+let ac = null, master = null, seqBus = null, noiseBuf = null, fire = null;
+const played = []; // 최근에 낸 소리 이름(확인용)
+const rnd = (a, b) => a + Math.random() * (b - a);
+const on = () => settings.sound !== false;
+const cfg = () => app.F.sound;
+
+/** 확인용: 소리 장치의 상태와 최근에 낸 소리 */
+export const sfxState = () => ({ state: ac ? ac.state : 'none', played: [...played] });
+const note = (name) => { played.push(name); if (played.length > 60) played.shift(); };
+
+/** 소리 장치를 준비한다. 브라우저는 사용자가 누른 뒤에만 소리를 허락하므로, 누르는 순간에 불러야 한다 */
+export function unlockSound() {
+  if (!on()) return false;
+  try {
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ac = new AC();
+      setup(ac, ac.destination);
+    }
+    if (ac.state === 'suspended') ac.resume();
+    return true;
+  } catch { ac = null; return false; }
+}
+function setup(c, dest) {
+  const comp = c.createDynamicsCompressor(); // 여러 소리가 겹쳐도 찢어지지 않게
+  comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
+  master = c.createGain(); master.gain.value = cfg().volume;
+  master.connect(comp); comp.connect(dest);
+  seqBus = c.createGain(); seqBus.connect(master);
+  noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+
+// ── 소리의 재료 ──
+/** 한 음: 시작 t, 길이 sec. f1을 주면 음이 f0에서 f1로 미끄러진다 */
+function tone(c, out, t, { f0, f1, sec, gain, type = 'sine', attack = 0.004 }) {
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + sec);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+  o.connect(g); g.connect(out);
+  o.start(t); o.stop(t + sec + 0.03);
+}
+/** 잡음 한 줄기: 걸러 내는 방식(type)과 높이(f0→f1)로 불·쉭·쨍 소리를 만든다 */
+function noise(c, out, t, { sec, gain, type = 'bandpass', f0, f1, q = 0.8, attack = 0.004 }) {
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = noiseBuf; s.loop = true;
+  f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t);
+  if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + sec);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+  s.connect(f); f.connect(g); g.connect(out);
+  s.start(t, rnd(0, 1.5)); s.stop(t + sec + 0.03);
+}
+
+// ── 소리 하나하나(c = 소리 장치, out = 나갈 곳, t = 시작 시각) ──
+export const VOICES = {
+  /** 쇠를 때리는 소리: 쇠막대의 울림(서로 어긋난 배음) + 부딪는 순간의 잡음 + 낮은 쿵 */
+  hit(c, out, t, S, i, power = 1) {
+    const H = S.hit, f = H.hz[i % H.hz.length], g = H.gain * (0.55 + 0.45 * power);
+    [[1, 1, 1], [2.76, 0.5, 0.62], [5.4, 0.28, 0.36], [8.93, 0.14, 0.2]].forEach(([m, a, d]) => tone(c, out, t, { f0: f * m, sec: H.ringSec * d * (0.8 + 0.3 * power), gain: g * a, attack: 0.002 }));
+    noise(c, out, t, { sec: 0.05, gain: g * 0.9, f0: 3200, q: 0.6, attack: 0.001 });
+    tone(c, out, t, { f0: 120, f1: 48, sec: 0.16, gain: g * 0.9 * power });
+  },
+  /** 숨 고르기의 낮은 울림 한 번 */
+  beat(c, out, t, S) { tone(c, out, t, { f0: S.beat.hz * 1.5, f1: S.beat.hz * 0.7, sec: 0.26, gain: S.beat.gain, type: 'triangle', attack: 0.012 }); }, // 폰 스피커는 아주 낮은 음을 못 내서, 배음이 있는 파형을 쓴다
+  /** 금이 가는 소리: 짧고 날카로운 딱 소리 여러 번 */
+  crack(c, out, t, S, sec) {
+    for (let i = 0; i < S.crack.count; i++) { const at = t + (i / S.crack.count) * sec + rnd(0, 0.03); noise(c, out, at, { sec: rnd(0.012, 0.03), gain: S.crack.gain * rnd(0.6, 1), type: 'highpass', f0: rnd(2500, 5200), attack: 0.001 }); }
+  },
+  /** 파괴 직전의 긴장음: 점점 높아진다 */
+  tense(c, out, t, S, sec) { tone(c, out, t, { f0: S.tense.hz[0], f1: S.tense.hz[1], sec, gain: S.tense.gain, type: 'sawtooth', attack: sec * 0.7 }); },
+  /** 각성의 암전: 낮게 깔린다 */
+  rumble(c, out, t, S, sec) { tone(c, out, t, { f0: S.rumble.hz, f1: S.rumble.hz * 1.25, sec: sec + 0.25, gain: S.rumble.gain, type: 'triangle', attack: sec * 0.8 }); },
+  success(c, out, t, S, k) {
+    const Q = S.success;
+    Q.hz.forEach((f, i) => { const at = t + i * Q.gapSec; tone(c, out, at, { f0: f, sec: Q.ringSec * k, gain: Q.gain }); tone(c, out, at, { f0: f * 2.01, sec: Q.ringSec * 0.5 * k, gain: Q.gain * 0.3 }); tone(c, out, at, { f0: f * 3.02, sec: Q.ringSec * 0.25 * k, gain: Q.gain * 0.12 }); });
+    noise(c, out, t, { sec: 0.45 * k, gain: Q.gain * 0.35, type: 'highpass', f0: 6000 }); // 반짝이는 숨
+    tone(c, out, t, { f0: 130, f1: 65, sec: 0.3, gain: Q.gain * 0.9 });
+  },
+  morph(c, out, t, S, k, up) {
+    const M = S.morph, hz = up ? M.upHz : M.downHz;
+    tone(c, out, t, { f0: hz[0], f1: hz[1], sec: M.sec * k, gain: M.gain, type: 'triangle', attack: 0.03 });
+    if (up) for (let i = 0; i < 7; i++) tone(c, out, t + 0.12 + i * 0.075 * k, { f0: rnd(2200, 4200), sec: 0.22, gain: M.gain * 0.45 }); // 반짝임
+  },
+  /** 유지: 달궈진 쇠가 식는 치익 소리 */
+  stay(c, out, t, S, k) {
+    noise(c, out, t, { sec: S.stay.sec * k, gain: S.stay.gain, type: 'highpass', f0: 5200, f1: 2200, attack: 0.02 });
+    tone(c, out, t, { f0: 150, f1: 90, sec: 0.14, gain: S.stay.gain * 0.8 });
+  },
+  down(c, out, t, S, k) {
+    const D = S.down;
+    D.hz.forEach((f, i) => { const o = c.createBiquadFilter(); o.type = 'lowpass'; o.frequency.value = 1400; o.connect(out); tone(c, o, t + i * 0.16, { f0: f, f1: f * 0.94, sec: 0.42 * k, gain: D.gain, type: 'sawtooth', attack: 0.01 }); });
+    tone(c, out, t, { f0: 110, f1: 55, sec: 0.35, gain: D.gain * 1.2 });
+  },
+  /** 파괴: 쨍 하고 깨지는 잡음 + 흩어지는 조각 소리 + 낮은 쿵 */
+  destroy(c, out, t, S, k) {
+    const D = S.destroy;
+    noise(c, out, t, { sec: 0.55 * k, gain: D.gain, type: 'highpass', f0: 1400, f1: 3800, attack: 0.001 });
+    for (let i = 0; i < D.shards; i++) tone(c, out, t + rnd(0, 0.5) * k, { f0: rnd(2000, 6200), sec: rnd(0.06, 0.22), gain: D.gain * rnd(0.12, 0.3), attack: 0.001 });
+    tone(c, out, t, { f0: 95, f1: 34, sec: 0.6, gain: D.gain * 1.1 });
+  },
+  /** 각성: 닫혀 있던 화음이 열리며 퍼진다 */
+  awaken(c, out, t, S, k) {
+    const A = S.awaken, sec = A.sec * k, f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'lowpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(380, t); f.frequency.exponentialRampToValueAtTime(3400, t + sec * 0.45);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + sec * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+    f.connect(g); g.connect(out);
+    A.hz.forEach((hz) => [-4, 4].forEach((cents) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = cents; const og = c.createGain(); og.gain.value = A.gain; o.connect(og); og.connect(f); o.start(t); o.stop(t + sec + 0.05); }));
+    for (let i = 0; i < 8; i++) tone(c, out, t + 0.25 + i * 0.09 * k, { f0: A.hz[i % A.hz.length] * 4, sec: 0.5, gain: A.gain * 1.1 });
+  },
+};
+
+// ── 게임에서 부르는 것 ──
+const live = () => on() && ac && ac.state !== 'closed';
+/** 달구기: 불 소리가 sec 동안 커진다(숨 고르기에서 잦아들고, 연출이 끝나면 멎는다) */
+export function sfxHeat(sec) {
+  if (!live()) return;
+  stopFire(0.05);
+  fire = fireNode(ac, seqBus, ac.currentTime, cfg(), sec);
+  note('heat');
+}
+function fireNode(c, out, t, S, sec) {
+  const s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = noiseBuf; s.loop = true;
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(450, t); lp.frequency.exponentialRampToValueAtTime(1500, t + sec);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(S.fire.gain * 0.5, t + sec * 0.35); g.gain.linearRampToValueAtTime(S.fire.gain, t + sec); // 곧바로 들리기 시작해 점점 커진다
+  s.connect(lp); lp.connect(g); g.connect(out);
+  s.start(t, rnd(0, 1.5));
+  return { s, g };
+}
+function stopFire(sec) {
+  if (!fire || !ac) return;
+  const { s, g } = fire, t = ac.currentTime;
+  fire = null;
+  try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t); g.gain.exponentialRampToValueAtTime(0.0001, t + sec); s.stop(t + sec + 0.05); } catch { /* 이미 멎음 */ }
+}
+export function sfxHit(i, power) { if (live()) { VOICES.hit(ac, seqBus, ac.currentTime, cfg(), i, power); note('hit' + i); } }
+/** 숨 고르기: 불 소리가 잦아들고, 빛이 뛰는 때(at = 초 단위 시각들)에 낮은 울림 */
+export function sfxHush(at) {
+  if (!live()) return;
+  const S = cfg(), t = ac.currentTime;
+  if (fire) { fire.g.gain.cancelScheduledValues(t); fire.g.gain.setValueAtTime(Math.max(0.0001, fire.g.gain.value), t); fire.g.gain.exponentialRampToValueAtTime(S.fire.hushGain, t + 0.25); }
+  at.forEach((d) => VOICES.beat(ac, seqBus, t + d, S));
+  note('hush');
+}
+export function sfxCrack(sec, destroy, tenseSec) {
+  if (!live()) return;
+  VOICES.crack(ac, seqBus, ac.currentTime, cfg(), sec + (destroy ? tenseSec : 0));
+  if (destroy) VOICES.tense(ac, seqBus, ac.currentTime, cfg(), sec + tenseSec);
+  note(destroy ? 'crack+tense' : 'crack');
+}
+export function sfxRumble(sec) { if (live()) { VOICES.rumble(ac, seqBus, ac.currentTime, cfg(), sec); note('rumble'); } }
+/** 연출의 소리를 멈춘다(연출이 끝났거나 건너뛰었을 때). 결과 소리는 이 뒤에 따로 난다 */
+export function sfxStopSequence() {
+  if (!ac || !seqBus) return;
+  const t = ac.currentTime, old = seqBus;
+  fire = null;
+  old.gain.cancelScheduledValues(t); old.gain.setValueAtTime(old.gain.value, t); old.gain.linearRampToValueAtTime(0, t + 0.06);
+  setTimeout(() => { try { old.disconnect(); } catch { /* 이미 끊김 */ } }, 2500);
+  seqBus = ac.createGain(); seqBus.connect(master);
+}
+/** 결과 소리. less = 연출 줄이기(작게) */
+export function sfxResult({ outcome, awaken, morph, less }) {
+  if (!live()) return;
+  const S = cfg(), t = ac.currentTime + 0.01, out = ac.createGain();
+  out.gain.value = less ? S.lessGain : 1;
+  out.connect(master);
+  setTimeout(() => { try { out.disconnect(); } catch { /* 이미 끊김 */ } }, 4000);
+  const k = less ? 0.7 : 1;
+  VOICES[outcome]?.(ac, out, t, S, k);
+  if (morph) VOICES.morph(ac, out, t + 0.05, S, k, morph.up);
+  if (awaken) VOICES.awaken(ac, out, t + 0.1, S, k);
+  note(outcome + (morph ? '+morph' : '') + (awaken ? '+awaken' : ''));
+}
+/** 소리 스위치를 켰을 때 들려주는 짧은 소리 */
+export function sfxPreview() { if (unlockSound()) { VOICES.hit(ac, master, ac.currentTime + 0.02, cfg(), 0, 0.6); note('preview'); } }
+/** 소리 스위치를 껐을 때: 나고 있던 소리를 바로 멈춘다 */
+export function sfxMute() { sfxStopSequence(); if (ac && ac.state === 'running') ac.suspend(); }
+
+/**
+ * 확인용: 소리들을 화면 밖에서 만들어 파형을 돌려준다(귀로 들을 수 없는 곳에서 크기·길이를 재려고).
+ * list = [{ name: VOICES의 이름 또는 'fire', at: 시작(초), args: 나머지 인자, until: 불 소리가 잦아드는 때·멎는 때 }]
+ */
+export async function renderMix(list, sec = 2.5) {
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const c = new OC(1, Math.ceil(44100 * sec), 44100), keep = { master, seqBus, noiseBuf }, S = cfg();
+  setup(c, c.destination); // 같은 크기·압축을 거치게
+  for (const v of list) {
+    if (v.name !== 'fire') { VOICES[v.name](c, master, v.at, S, ...(v.args || [])); continue; }
+    const f = fireNode(c, master, v.at, S, v.args[0]), [hush, end] = v.until;
+    f.g.gain.setValueAtTime(S.fire.gain, hush); f.g.gain.exponentialRampToValueAtTime(S.fire.hushGain, hush + 0.25);
+    f.g.gain.setValueAtTime(S.fire.hushGain, end); f.g.gain.linearRampToValueAtTime(0, end + 0.06);
+  }
+  ({ master, seqBus, noiseBuf } = keep);
+  return (await c.startRendering()).getChannelData(0);
+}

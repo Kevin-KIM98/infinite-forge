@@ -3,6 +3,7 @@
 // 이 파일의 Math.random은 입자 위치·속도에만 쓴다. 강화 결과와 확률 판정에는 쓰이지 않는다.
 import { app } from './store.js';
 import { IMG } from './art.js';
+import { sfxHeat, sfxHit, sfxHush, sfxCrack, sfxRumble, sfxStopSequence } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -384,6 +385,7 @@ function impact(i) {
   shakeBy(S.shakePx[i] ?? S.shakePx[0]);
   sparksAt(x, y, app.F.bursts.hit * p, p);
   ring(x, y, geo.r * (0.45 + 0.5 * p), 0.34, 38, 2 + p);
+  sfxHit(i, p);
 }
 
 /**
@@ -399,20 +401,21 @@ export function playSequence({ outcome, awaken }) {
     const I = Array.from({ length: S.hits }, (_, i) => heatLen + st + i * ms(S.hitMs)); // 망치가 닿는 시각
     const out = 0.26, tHush = I[I.length - 1] + 0.2, ev = [];
     I.forEach((t, i) => ev.push({ t, fn: () => impact(i) }));
-    ev.push({ t: tHush, fn: () => { stage.classList.add('hush'); timeScale = S.hushSlow; } });
+    ev.push({ t: tHush, fn: () => { stage.classList.add('hush'); timeScale = S.hushSlow; sfxHush([0.28, 0.72].map((u) => u * ms(S.hushMs))); } }); // 빛이 뛰는 때(poseStep)와 같은 때에 울린다
     let t = tHush + ms(S.hushMs);
     if (outcome === 'down' || outcome === 'destroy') {
-      ev.push({ t, fn: () => { stage.classList.remove('hush'); timeScale = 1; addCracks(); if (outcome === 'destroy') { cracks.hot = true; seq.tense = true; } } });
+      ev.push({ t, fn: () => { stage.classList.remove('hush'); timeScale = 1; addCracks(); if (outcome === 'destroy') { cracks.hot = true; seq.tense = true; } sfxCrack(ms(S.crackMs), outcome === 'destroy', ms(S.tenseMs)); } });
       t += ms(S.crackMs) + (outcome === 'destroy' ? ms(S.tenseMs) : 0);
     }
-    if (awaken) { ev.push({ t, fn: () => document.body.classList.add('fx-darken') }); t += ms(S.darkMs); }
+    if (awaken) { ev.push({ t, fn: () => { document.body.classList.add('fx-darken'); sfxRumble(ms(S.darkMs)); } }); t += ms(S.darkMs); }
     const guard = setTimeout(() => seq?.done(), t * 1000 + 2500); // 화면이 그려지지 않는 상황에서도 결과는 나오게
     stage.classList.add('seq');
     heat.v = 0; heat.beat = 0;
     seq = {
       t: 0, freeze: 0, ev, n: 0, I, st, out, tIn: Math.max(0, heatLen - 0.22), heatLen, tHush, hushLen: ms(S.hushMs), tEnd: t, hitsDone: 0, acc: 0, tense: false,
-      done() { clearTimeout(guard); seq = null; timeScale = 1; stage.classList.remove('seq', 'hush'); document.body.classList.remove('fx-darken'); if (outcome !== 'down') cracks = null; heat.cool = 3; resolve(); },
+      done() { clearTimeout(guard); seq = null; timeScale = 1; sfxStopSequence(); stage.classList.remove('seq', 'hush'); document.body.classList.remove('fx-darken'); if (outcome !== 'down') cracks = null; heat.cool = 3; resolve(); },
     };
+    sfxHeat(heatLen);
     kick();
   });
 }

@@ -10,6 +10,7 @@ import { rangeOf } from '../logic/record.js';
 import { formOf, lookOf, lookNames, nextLookLevel, effectsOf, effectNames, nextEffectLevel } from '../logic/look.js';
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, settings, saveSettings } from './store.js';
 import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
+import { unlockSound, sfxResult, sfxPreview, sfxMute } from './sfx.js';
 import { IMG, loaded, METAL_COLOR, shownForm, stageArt } from './art.js';
 import { initItems, renderSlots, clearSlots, closeSheet } from './items.js';
 import { initElements, renderElement, closeElemSheet } from './elements.js';
@@ -237,6 +238,7 @@ function showResult(r, played, morph) {
   stage.classList.add('flash');
   if (!played) stage.classList.add('hit'); // 연출 없이 바로 결과: 장비가 한 번 튄다
   reveal({ outcome: r.outcome, awaken: !!r.awaken, less: settings.lessFx, color: METAL_COLOR[r.metalBefore], morph });
+  sfxResult({ outcome: r.outcome, awaken: !!r.awaken, morph, less: settings.lessFx });
 }
 
 async function onEnhance() {
@@ -244,6 +246,7 @@ async function onEnhance() {
   if (busy || Date.now() < lockUntil) return;
   const item = anvilItem();
   if (!item) { app.go('bag'); return; }
+  unlockSound(); // 브라우저는 누르는 순간에만 소리를 허락한다
   busy = true;
   closeSheet();
   closeElemSheet();
@@ -401,6 +404,8 @@ export function initForge() {
   $('probsToggle').addEventListener('click', () => { settings.probsOpen = !settings.probsOpen; saveSettings(); applyProbsOpen(); });
   $('lessFx').checked = settings.lessFx;
   $('lessFx').addEventListener('change', (e) => { settings.lessFx = e.target.checked; saveSettings(); });
+  $('soundOn').checked = settings.sound;
+  $('soundOn').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); if (settings.sound) sfxPreview(); else sfxMute(); }); // 켜면 망치 소리 한 번
   // 모루 칸의 "정보" 버튼: 아래에 있는 모습·장비 정보를 펼쳐서 보여 준다
   $('infoBtn').addEventListener('click', (e) => {
     e.stopPropagation();

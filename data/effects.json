@@ -48,5 +48,21 @@
     "lessBurst": 0.4,
     "hammer": { "_comment": "망치 그림의 크기(모루 칸 높이의 비율)와 각도(0 = 똑바로 섬, 음수 = 왼쪽으로 기움). handleX·faceX·faceY는 그림 안에서 손잡이 가운데와 때리는 면의 자리(0~1), along은 타격마다 장비의 어디를 치는지(장비 반지름의 비율)", "size": 0.5, "minPx": 140, "maxPx": 280, "upDeg": -40, "hitDeg": -88, "handleX": 0.48, "faceX": 0.02, "faceY": 0.09, "along": [0.3, -0.05, 0.14] }
   },
+  "sound": {
+    "_comment": "강화 효과음(기획서 5-6). 소리 파일 없이 src/ui/sfx.js가 이 숫자로 소리를 만든다. volume = 전체 크기(0~1), lessGain = 연출 줄이기일 때의 배율, 나머지 gain은 소리별 크기, Hz는 음 높이. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
+    "volume": 0.7, "lessGain": 0.6,
+    "fire": { "gain": 0.5, "hushGain": 0.12 },
+    "hit": { "gain": 0.36, "hz": [560, 620, 470], "ringSec": 0.55 },
+    "beat": { "gain": 0.5, "hz": 95 },
+    "crack": { "gain": 0.3, "count": 6 },
+    "tense": { "gain": 0.12, "hz": [220, 700] },
+    "rumble": { "gain": 0.32, "hz": 75 },
+    "success": { "gain": 0.3, "hz": [1046.5, 1318.5, 1568], "gapSec": 0.07, "ringSec": 1.1 },
+    "morph": { "gain": 0.2, "upHz": [420, 1700], "downHz": [520, 150], "sec": 0.55 },
+    "stay": { "gain": 0.36, "sec": 0.9 },
+    "down": { "gain": 0.34, "hz": [392, 311.1] },
+    "destroy": { "gain": 0.42, "shards": 12 },
+    "awaken": { "gain": 0.14, "hz": [220, 277.2, 329.6, 440, 659.3], "sec": 2.2 }
+  },
   "bursts": { "heat": 22, "hit": 18, "success": 70, "stay": 14, "steam": 10, "down": 12, "wisp": 12, "destroy": 64, "awaken": 50 }
 }

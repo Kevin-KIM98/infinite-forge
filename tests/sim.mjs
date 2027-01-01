@@ -639,6 +639,10 @@ console.log('\n[14] 강화 이펙트: 단계마다 쌓이고, 겉모습만 바�
   const Sq = F.sequence;
   check('강화 연출 데이터: 타격 수만큼 세기·멈춤·흔들림 값이 있고, 시간은 모두 0보다 크다', [Sq.hitPower, Sq.stopMs, Sq.shakePx].every((l) => l.length === Sq.hits && l.every((v) => v > 0))
     && [Sq.heatMs, Sq.hitMs, Sq.strikeMs, Sq.hushMs, Sq.crackMs, Sq.tenseMs, Sq.darkMs, Sq.morphMs, Sq.raysMs, Sq.destroySlowMs].every((v) => v > 0) && Sq.strikeMs < Sq.hitMs && Sq.hushSlow > 0 && Sq.hushSlow <= 1 && Sq.destroySlow > 0 && Sq.destroySlow <= 1);
+  const Snd = F.sound, sndParts = ['fire', 'hit', 'beat', 'crack', 'tense', 'rumble', 'success', 'morph', 'stay', 'down', 'destroy', 'awaken'];
+  check('효과음 데이터: 전체 크기는 0~1, 소리마다 크기가 0보다 크고 1 이하, 음 높이는 사람이 듣는 범위', Snd.volume > 0 && Snd.volume <= 1 && Snd.lessGain > 0 && Snd.lessGain <= 1
+    && sndParts.every((k) => Snd[k] && Snd[k].gain > 0 && Snd[k].gain <= 1)
+    && [Snd.hit.hz, Snd.success.hz, Snd.down.hz, Snd.awaken.hz, Snd.tense.hz, Snd.morph.upHz, Snd.morph.downHz, [Snd.beat.hz, Snd.rumble.hz]].every((l) => l.every((v) => v >= 30 && v <= 8000)) && Snd.hit.hz.length === F.sequence.hits);
   check(`가장 많이 겹쳐도 입자 상한 ${F.maxParticles}개 안`, worst <= F.maxParticles, `최대 ${worst}개`);
   check('다음 이펙트 단계 안내', nextEffectLevel(0, F) === 15 && nextEffectLevel(15, F) === 20 && nextEffectLevel(30, F) === 50 && nextEffectLevel(50, F) === 60 && nextEffectLevel(64, F) === 70 && nextEffectLevel(1005, F) === 1010);
   check('이펙트 이름 목록', effectNames(mk(4242, 50), F, O).length === 4 && effectNames(mk(4242, 50), F, O)[0].startsWith('흐르는 '));
