@@ -56,6 +56,11 @@ export function stoneCost(level, cfg) {
   return cfg.stoneCostBase + Math.floor(level / cfg.stoneCostPerLevels);
 }
 
+/** 나온 숫자(0~999,999) → "61.2044" 같은 표시 문자열(0.0000~99.9999) */
+export function formatRoll(roll) {
+  return (roll / 10000).toFixed(4);
+}
+
 /** ppm → "65.9082%" 같은 표시 문자열 */
 export function formatPpm(ppm) {
   return (ppm / 10000).toFixed(4).replace(/\.?0+$/, '') + '%';

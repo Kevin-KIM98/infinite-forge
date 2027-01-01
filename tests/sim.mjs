@@ -5,6 +5,7 @@ import { PPM, baseProbs, finalProbs, resolve } from '../src/logic/enhance.js';
 import { drawCard, itemChances, gradeSum } from '../src/logic/cards.js';
 import { rollAwaken, applyAwaken, itemStat } from '../src/logic/awaken.js';
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
+import { previewAttempt, attemptEnhance } from '../src/logic/attempt.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json');
@@ -146,6 +147,69 @@ console.log('\n[6] 검증 가능한 난수: 고르게 나오고, 공개된 시�
   const bad = log.map((e) => ({ ...e })); bad[123].roll = (bad[123].roll + 1) % PPM;
   check('기록을 한 건이라도 바꾸면 검증 실패', !(await verifyLog(seed, commit, client, bad)).ok);
   check('다른 시드를 내밀면 검증 실패', !(await verifyLog(newSeed(), commit, client, log)).ok);
+}
+
+console.log('\n[7] 강화 한 번(화면이 쓰는 함수): 미리 본 확률 = 실제 판정, 결과 반영');
+{
+  const mk = (level, metal = 'iron') => ({ id: 1, slot: 'weapon', part: 'sword', metal, level });
+  const R = (enhance, awaken = PPM - 1, awakenType = 0, awakenPick = 0) => ({ enhance, awaken, awakenType, awakenPick });
+
+  // 미리 보기 값이 판정 함수 값과 같다
+  let same = true;
+  for (const lv of [0, 7, 12, 20, 56, 100, 1000]) {
+    const pv = previewAttempt(mk(lv), E, M);
+    const fp = finalProbs(lv, E, []);
+    const r = attemptEnhance(mk(lv), { stones: 1e9 }, E, M, [], R(0));
+    if (JSON.stringify(pv.probs) !== JSON.stringify(fp) || JSON.stringify(r.probs) !== JSON.stringify(fp)) same = false;
+    if (pv.probs.success + pv.probs.stay + pv.probs.down + pv.probs.destroy !== PPM) same = false;
+  }
+  check('미리 본 확률과 실제 판정에 쓰인 확률이 같고 합 100%', same);
+  check('미리 본 각성 확률이 금속 표와 같다', M.metals.every((m) => previewAttempt(mk(3, m.id), E, M).awakenPpm === m.awakenPpm));
+
+  // 구간 경계: +12 기준 [성공][유지][하락][파괴]
+  const p12 = finalProbs(12, E, []);
+  const at = (roll) => { const it = mk(12); const r = attemptEnhance(it, { stones: 100 }, E, M, [], R(roll)); return { it, r }; };
+  let a = at(p12.success - 1);
+  check('성공 구간 마지막 숫자 → 성공, +1', a.r.outcome === 'success' && a.it.level === 13 && a.r.levelBefore === 12);
+  a = at(p12.success);
+  check('유지 구간 첫 숫자 → 유지, 단계 그대로', a.r.outcome === 'stay' && a.it.level === 12);
+  a = at(p12.success + p12.stay);
+  check('하락 구간 첫 숫자 → 하락, -1', a.r.outcome === 'down' && a.it.level === 11);
+  a = at(PPM - 1);
+  check('파괴 구간 → 파괴 표시, 단계는 건드리지 않음', a.r.outcome === 'destroy' && a.r.destroyed && a.it.level === 12);
+
+  // 강화석
+  const bag = { stones: 5 };
+  attemptEnhance(mk(12), bag, E, M, [], R(0));
+  check('강화석이 비용만큼 줄어든다(+12는 3개)', bag.stones === 2);
+  let threw = false; const before = mk(12);
+  try { attemptEnhance(before, bag, E, M, [], R(0)); } catch { threw = true; }
+  check('강화석이 모자라면 거부하고 아무것도 바뀌지 않는다', threw && bag.stones === 2 && before.level === 12 && !before.history);
+
+  // 각성: 성공했을 때만, 각성 확률 구간 안에서만
+  const iron = M.metals[0];
+  let it = mk(0); let r = attemptEnhance(it, { stones: 9 }, E, M, [], R(0, iron.awakenPpm - 1, 0, 0));
+  check('성공 + 각성 구간 → 각성 기록', r.awaken && it.awakenings.length === 1 && r.usedRolls.includes('awakenType'));
+  it = mk(0); r = attemptEnhance(it, { stones: 9 }, E, M, [], R(0, iron.awakenPpm, 0, 0));
+  check('성공 + 각성 구간 밖 → 각성 없음', r.outcome === 'success' && r.awaken === null && !it.awakenings);
+  it = mk(12); r = attemptEnhance(it, { stones: 9 }, E, M, [], R(p12.success, 0, 0, 0));
+  check('성공이 아니면 각성 판정을 하지 않는다', r.awaken === null && r.usedRolls.join() === 'enhance');
+
+  // 이력과 상한 없음
+  it = mk(0); const b2 = { stones: 1e12 }; let ok = true;
+  for (let i = 0; i < 200000 && ok; i++) {
+    const lv = it.level;
+    const res = attemptEnhance(it, b2, E, M, [], R(roll(), roll(), roll(), roll()));
+    if (res.destroyed) { it = mk(0); continue; }
+    if (Math.abs(it.level - lv) > 1 || it.level < 0) ok = false;
+  }
+  check('20만 번 연속 시도: 단계는 한 번에 1칸씩만 움직이고 0 아래로 내려가지 않는다', ok);
+  it = mk(5); for (let i = 0; i < 10; i++) attemptEnhance(it, b2, E, M, [], R(PPM - 1));
+  check('시도 횟수가 장비에 기록된다', it.history.attempts === 10 && it.history.stay === 10);
+  for (const lv of [100, 1000, 1000000]) {
+    it = mk(lv); r = attemptEnhance(it, b2, E, M, [], R(0));
+    check(`+${lv}에서도 시도된다(상한 없음)`, r.outcome === 'success' && it.level === lv + 1 && Number.isFinite(itemStat(mk(100), M, E)));
+  }
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);
