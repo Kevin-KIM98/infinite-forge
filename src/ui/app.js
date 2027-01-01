@@ -41,7 +41,7 @@ function go(tab) {
 async function start() {
   skipStartIfReload();
   try {
-    [app.E, app.M, app.C, app.Q, app.O] = await Promise.all(['enhance.json', 'metals.json', 'cards.json', 'equipment.json', 'ornaments.json'].map(loadJson));
+    [app.E, app.M, app.C, app.Q, app.O, app.F] = await Promise.all(['enhance.json', 'metals.json', 'cards.json', 'equipment.json', 'ornaments.json', 'effects.json'].map(loadJson));
   } catch {
     $('itemName').textContent = '데이터를 불러오지 못했습니다';
     startFailed();

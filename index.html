@@ -22,9 +22,12 @@
   <!-- 대장간 -->
   <section class="screen" id="screenForge">
     <section class="stage" id="stage" aria-label="모루 위 장비">
+      <div class="fx-tint" aria-hidden="true"></div>
       <div class="scene-hit" aria-hidden="true"></div>
       <div class="glow" aria-hidden="true"></div>
       <div id="itemArt" class="item-art" aria-hidden="true"></div>
+      <div class="fx-veil" aria-hidden="true"></div>
+      <canvas class="fx-canvas" id="fxCanvas" aria-hidden="true"></canvas>
       <svg class="anvil" viewBox="0 0 200 70" aria-hidden="true">
         <path d="M20 8h130c14 0 26 5 34 14h-40c-8 0-12 6-12 14v6h20v14H48V42h20v-6c0-12-10-18-26-20L20 14z"/>
       </svg>
@@ -62,6 +65,8 @@
       <span class="enhance-sub" id="enhanceSub"></span>
     </button>
 
+    <label class="fx-less"><input type="checkbox" id="lessFx"><span>연출 줄이기 <small>망치질 없이 바로 결과 보기</small></span></label>
+
     <details class="fold" id="tools" hidden>
       <summary>시험 도구 <small>(주소에 ?test=1 을 붙였을 때만 보입니다)</small></summary>
       <div class="tool-group">
@@ -91,6 +96,8 @@
       <p class="note">장식은 겉모습만 바꿉니다. 능력치와 강화·각성 확률에는 영향이 없습니다. 장비를 만들 때 정해진 모양 번호에 따라 장비마다 조합이 다릅니다.</p>
       <ul class="deco-list" id="decoList"></ul>
       <p class="note" id="decoNext"></p>
+      <p class="note" id="fxNote"></p>
+      <ul class="deco-list" id="fxList"></ul>
     </details>
 
     <details class="fold" id="infoFold" hidden>
@@ -271,7 +278,8 @@
   </section>
 </div>
 
-<nav class="tabs" aria-label="화면 이동">
+<div class="fx-dark" id="fxDark" aria-hidden="true"></div>
+  <nav class="tabs" aria-label="화면 이동">
   <button type="button" data-tab="forge" class="on">대장간</button>
   <button type="button" data-tab="cards">카드<span class="badge" id="tabCards" hidden></span></button>
   <button type="button" data-tab="bag">가방</button>

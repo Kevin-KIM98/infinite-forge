@@ -9,12 +9,12 @@ import { previewAttempt, attemptEnhance, canAddItem } from '../src/logic/attempt
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
-import { lookOf, ornamentNames, nextOrnamentLevel } from '../src/logic/look.js';
+import { lookOf, ornamentNames, nextOrnamentLevel, effectsOf, effectNames, nextEffectLevel } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, appendLog, cardContexts, replayLog, verifyDay } from '../src/logic/record.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
-const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json');
+const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json');
 
 let pass = 0, fail = 0;
 function check(name, ok, info = '') {
@@ -540,6 +540,52 @@ console.log('\n[13] 기록 검증: 공개된 시드로 숫자와 결과를 다�
   const a2 = replayLog([[0, 'enhance', 0, { lv: 0, items: [], o: 'success' }], [0, 'awaken', 0, { m: 'iron', o: 1 }], [0, 'awakenType', mm, { o: 'ancient', had: 1 }]], cfgs)[0];
   const a3 = replayLog([[0, 'enhance', 0, { lv: 0, items: [], o: 'success' }], [0, 'awaken', 0, { m: 'iron', o: 1 }], [0, 'awakenType', mm, { o: 'ancient', had: 0 }]], cfgs)[0];
   check('신화 각인을 이미 가진 장비: 다시 나오면 고대의 힘으로 대체된 것이 맞다고 본다', awakenTypeOf(M, mm) === 'mythic_mark' && a2.awakenType.replaced && a2.checks.every((c) => c === 'ok') && a3.checks.includes('diff'));
+}
+
+console.log('\n[14] 강화 이펙트: 단계마다 쌓이고, 겉모습만 바꾼다');
+{
+  const mk = (look, level, extra = {}) => ({ id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level, look, ...extra });
+  const fx = (look, level, extra) => effectsOf(mk(look, level, extra), F, O);
+  const sig = (look, level, extra) => JSON.stringify(fx(look, level, extra));
+  const active = (e) => ['stream', 'bolt', 'haze', 'wave'].filter((k) => e[k]).length;
+  check('같은 번호·같은 단계면 언제나 같은 이펙트', sig(123456, 55) === sig(123456, 55));
+  const first = Math.min(...F.layers.map((l) => l.level));
+  check(`+${first - 1}까지는 이펙트가 없다`, [0, 5, 10, first - 1].every((lv) => active(fx(777, lv)) === 0 && effectNames(mk(777, lv), F, O).length === 0));
+  const lvs = [15, 19, 20, 29, 30, 49, 50, 1000];
+  check('단계별 이펙트 수가 데이터의 단계표와 같다(쌓인다)', lvs.every((lv) => active(fx(4242, lv)) === F.layers.filter((l) => lv >= l.level).length),
+    lvs.map((lv) => `+${lv}:${active(fx(4242, lv))}`).join(' '));
+  check('색은 그 장비의 오라 색과 같고, +30부터 10단계마다 돈다', [20, 30, 45, 120].every((lv) => fx(5555, lv).hue === lookOf(mk(5555, lv), O).aura.hue)
+    && fx(5555, 30).hue !== fx(5555, 29).hue && fx(5555, 40).hue !== fx(5555, 30).hue);
+  const NL = 120000; const kinds = {};
+  for (let i = 0; i < NL; i++) { const k = fx(Math.floor(rnd() * PPM), 20).stream.kind.id; kinds[k] = (kinds[k] || 0) + 1; }
+  check('흐르는 입자 종류(불티·냉기·전기)가 장비마다 고르게 나뉜다', F.streamKinds.every((k) => within(kinds[k.id] || 0, 1 / F.streamKinds.length, NL)), Object.values(kinds).join(','));
+  let shapeOk = true; const usedShapes = new Set();
+  for (let look = 0; look < 200; look++) {
+    if (fx(look, F.shapeFromLevel - 1).stream.shape.id !== F.shapes[0].id) shapeOk = false;
+    let prev = F.shapes[0].id;
+    for (let lv = F.shapeFromLevel; lv <= F.shapeFromLevel + 300; lv += F.shapeEvery) {
+      const a = fx(look, lv).stream.shape.id, b = fx(look, lv + F.shapeEvery - 1).stream.shape.id;
+      if (a === prev || a !== b || a === F.shapes[0].id) shapeOk = false;
+      prev = a; usedShapes.add(a);
+    }
+  }
+  check(`+${F.shapeFromLevel}부터 ${F.shapeEvery}단계마다 입자 모양이 바뀐다(이웃한 구간은 항상 다름)`, shapeOk && usedShapes.size === F.shapes.length - 1, [...usedShapes].join(','));
+  let capOk = true;
+  for (const lv of [100, 1000, 1000000]) { const e = fx(31337, lv); if (e.stream.count > F.stream.maxCount || !(e.hue >= 0 && e.hue < 360) || !e.stream.shape) capOk = false; }
+  check(`+100만에서도 계산되고 흐르는 입자는 ${F.stream.maxCount}개를 넘지 않는다`, capOk && fx(1, 15).stream.count === F.stream.count && fx(1, 35).stream.count === F.stream.count + 2 * F.stream.countPer10Levels);
+  const allSpecials = [...M.specials.weapon, ...M.specials.armor];
+  check('각성 특수 효과 8종 모두 고유 이펙트가 있다(서로 다름)', allSpecials.every((n) => F.specials[n]) && new Set(allSpecials.map((n) => F.specials[n].fx)).size === allSpecials.length);
+  const sp = fx(9, 3, { specials: ['빙결', '빙결', '화염 폭발', '없는 효과'] });
+  check('특수 효과 이펙트는 강화 단계와 상관없이 붙고, 같은 효과는 한 번만', sp.specials.length === 2 && sp.specials[0].fx === 'crystal' && sp.specials[1].fx === 'flare' && !sp.stream
+    && effectNames(mk(9, 3, { specials: ['빙결'] }), F, O).join() === '빙결의 서리 결정');
+  const most = Math.max(M.specials.weapon.length, M.specials.armor.length);
+  const worst = F.stream.maxCount + most * F.specialCount + F.bursts.hit * F.sequence.hits + F.bursts.success + F.bursts.awaken + F.bursts.destroy;
+  check(`가장 많이 겹쳐도 입자 상한 ${F.maxParticles}개 안`, worst <= F.maxParticles, `최대 ${worst}개`);
+  check('다음 이펙트 단계 안내', nextEffectLevel(0, F) === 15 && nextEffectLevel(15, F) === 20 && nextEffectLevel(30, F) === 50 && nextEffectLevel(50, F) === 60 && nextEffectLevel(64, F) === 70 && nextEffectLevel(1005, F) === 1010);
+  check('이펙트 이름 목록', effectNames(mk(4242, 50), F, O).length === 4 && effectNames(mk(4242, 50), F, O)[0].startsWith('흐르는 '));
+  // 겉모습만: 이펙트가 있든 없든 확률·능력치·결과가 같다(판정 함수는 effects.json을 받지 않는다)
+  const a = mk(1, 56), b = mk(999999, 56);
+  check('이펙트가 달라도 확률·능력치가 같다(겉모습만)', sig(1, 56) !== sig(999999, 56) && JSON.stringify(previewAttempt(a, E, M)) === JSON.stringify(previewAttempt(b, E, M)) && itemStat(a, M, E) === itemStat(b, M, E));
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

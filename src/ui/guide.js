@@ -150,6 +150,7 @@ const PAGES = [
           line(colored(OUTCOME.down.name, OUTCOME.down.color), ` — 단계가 1 내려갑니다. +${E.downFromLevel}부터 생깁니다.`),
           line(colored(OUTCOME.destroy.name, OUTCOME.destroy.color), ` — 장비가 사라집니다. +${E.destroyFromLevel}부터 생깁니다. +${E.destroyFromLevel - 1}까지는 사라지지 않습니다.`),
         ]),
+        p(`누르면 망치질 ${app.F.sequence.hits}번 뒤에 결과가 나옵니다. 결과는 누른 순간 이미 정해져 저장되므로, 버튼을 한 번 더 눌러 건너뛰어도 똑같습니다. 매번 바로 보고 싶으면 강화 버튼 아래의 "연출 줄이기"를 켜세요.`),
         h3('단계별 확률 (아이템 없이)'),
         t,
         el('p', 'g-note', `아무리 높아져도 성공 확률은 ${formatPpm(E.minSuccessPpm)} 아래로 내려가지 않고, 파괴 확률은 ${formatPpm(E.maxDestroyPpm)}를 넘지 않습니다.`),

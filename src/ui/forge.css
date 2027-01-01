@@ -51,7 +51,7 @@ small { color: var(--muted); font-weight: 400; }
   background-size: cover; background-position: center 55%;
 }
 .stage.has-bg .anvil { visibility: hidden; height: 6px; }
-.stage.has-bg .item-name, .stage.has-bg .item-sub { text-shadow: 0 1px 3px #000, 0 0 12px #000; position: relative; z-index: 1; }
+.stage.has-bg .item-name, .stage.has-bg .item-sub { text-shadow: 0 1px 3px #000, 0 0 12px #000; }
 .stage.has-bg .item-sub { color: #e2d3bd; }
 .item-art.photo { position: absolute; left: 0; right: 0; top: 8px; bottom: 50px; height: auto; margin: 0; align-items: center; }
 .part-img { filter: var(--metal-filter, none); }
@@ -134,6 +134,7 @@ small { color: var(--muted); font-weight: 400; }
 /* 망치질 장면: 강화 버튼을 누르면 잠깐 보였다가 사라진다(결과와 확률에는 영향 없음) */
 .scene-hit { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: var(--hit-img) center 45% / cover no-repeat; }
 .stage.has-hit.hit .scene-hit { animation: hitscene 0.8s ease-out; }
+.stage.has-hit.seq.hit .scene-hit { animation-duration: 0.3s; } /* 연출의 망치 3타: 타격 사이에 장비가 보이게 짧게 */
 @keyframes hitscene { 0% { opacity: 1; scale: 1.06; } 45% { opacity: 0.92; scale: 1.02; } 100% { opacity: 0; scale: 1; } }
 @keyframes flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
 .item-art { position: relative; height: 96px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -14px; z-index: 1; }
@@ -151,6 +152,7 @@ small { color: var(--muted); font-weight: 400; }
 @keyframes hit { 0% { translate: 0 -10px; } 60% { translate: 0 3px; } 100% { translate: 0 0; } }
 .anvil { width: 130px; height: auto; fill: #4a4038; }
 .item-name { margin: 8px 0 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.item-name, .item-sub { position: relative; z-index: 5; } /* 이펙트 위에 글자가 보이게 */
 .item-name .lv { color: var(--accent); }
 .item-sub { margin: 2px 0 0; font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
 
@@ -236,6 +238,24 @@ small { color: var(--muted); font-weight: 400; }
 .info-list li b { color: var(--accent); }
 .info-list li small { flex: 1 0 100%; font-size: 12.5px; line-height: 1.45; }
 
+/* ── 강화 이펙트와 연출(겉모습만). 입자는 src/ui/fx.js가 캔버스에 그린다 ── */
+.fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.fx-tint { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 0.8s;
+  background: radial-gradient(90% 80% at 50% 50%, hsl(var(--fx-h, 40) 90% 55% / 0.5) 0%, hsl(var(--fx-h, 40) 90% 45% / 0.28) 55%, hsl(var(--fx-h, 40) 90% 40% / 0.12) 100%); }
+.stage.fx-wave .fx-tint { opacity: 1; }
+.fx-veil { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.25s;
+  background: radial-gradient(70% 60% at 50% 48%, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.78) 100%); }
+.stage.hush .fx-veil { opacity: 1; }
+.stage.fx-dim .fx-veil { animation: dim 1s ease-out; }
+@keyframes dim { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+.fx-dark { position: fixed; inset: 0; z-index: 24; pointer-events: none; background: #000; opacity: 0; transition: opacity 0.4s; }
+body.fx-darken .fx-dark { opacity: 0.82; }
+body.fx-darken .stage { z-index: 25; } /* 암전 중에도 모루 칸만 보인다 */
+.fx-less { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; color: var(--muted); font-size: 14px; cursor: pointer; }
+.fx-less input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.fx-less small { font-size: 12.5px; }
+.enhance.skip { background: linear-gradient(#5b4a3a, #45372b); color: #f1e6d6; box-shadow: 0 3px 0 #2a2119; }
+
 /* 강화 버튼 */
 .enhance {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -286,6 +306,7 @@ th { color: var(--accent); font-weight: 600; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .stage.has-hit.hit .scene-hit, .deco-aura, .deco-halo, .deco-circle i, .result-awaken { animation: none; }
+  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .stage.has-hit.hit .scene-hit, .deco-aura, .deco-halo, .deco-circle i, .result-awaken, .stage.fx-dim .fx-veil { animation: none; }
+  .fx-canvas { display: none; }
   .orb, .orb > i { animation-play-state: paused; }
 }

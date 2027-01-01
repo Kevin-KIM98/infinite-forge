@@ -1,0 +1,43 @@
+{
+  "_comment": "강화 이펙트(움직이는 입자)와 강화 연출. 겉모습만 바꾸며 능력치·확률에는 영향이 없다. 어떤 이펙트가 붙는지는 src/logic/look.js의 effectsOf가 정하고, 그리기는 src/ui/fx.js가 한다. 시간 단위는 ms(1000 = 1초).",
+  "layers": [
+    { "level": 15, "kind": "stream", "name": "흐르는 입자" },
+    { "level": 20, "kind": "bolt", "name": "번개 줄기" },
+    { "level": 30, "kind": "haze", "name": "공기 일렁임" },
+    { "level": 50, "kind": "wave", "name": "파동과 배경 물듦" }
+  ],
+  "streamKinds": [
+    { "id": "ember", "name": "불티" },
+    { "id": "frost", "name": "냉기" },
+    { "id": "spark", "name": "전기" }
+  ],
+  "stream": { "count": 48, "countPer10Levels": 6, "maxCount": 140 },
+  "shapeFromLevel": 60,
+  "shapeEvery": 10,
+  "shapes": [
+    { "id": "dot", "name": "둥근" },
+    { "id": "diamond", "name": "마름모" },
+    { "id": "star", "name": "별" },
+    { "id": "streak", "name": "줄기" },
+    { "id": "ring", "name": "고리" },
+    { "id": "cross", "name": "십자" }
+  ],
+  "boltEveryMs": [700, 1900],
+  "waveEveryMs": 3200,
+  "specialCount": 14,
+  "specials": {
+    "화염 폭발": { "fx": "flare", "name": "불씨", "hue": 18 },
+    "빙결": { "fx": "crystal", "name": "서리 결정", "hue": 195 },
+    "연쇄 번개": { "fx": "arc", "name": "작은 번개", "hue": 52 },
+    "이중 타격": { "fx": "twin", "name": "쌍둥이 칼자국", "hue": 40 },
+    "흡혈": { "fx": "drain", "name": "붉은 방울", "hue": 352 },
+    "가시 반사": { "fx": "thorn", "name": "가시", "hue": 95 },
+    "보호막": { "fx": "shield", "name": "육각 보호막", "hue": 210 },
+    "재생": { "fx": "regen", "name": "초록 빛", "hue": 140 }
+  },
+  "maxParticles": 600,
+  "slowFps": 40,
+  "minQuality": 0.25,
+  "sequence": { "hits": 3, "hitMs": 260, "hushMs": 320, "crackMs": 280, "darkMs": 450, "pillarMs": 1100, "lessBurst": 0.4 },
+  "bursts": { "hit": 12, "success": 70, "stay": 14, "down": 12, "destroy": 64, "awaken": 50 }
+}

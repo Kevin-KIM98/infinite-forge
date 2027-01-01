@@ -11,6 +11,14 @@ function frac(look, salt) {
 }
 const pick = (look, salt, list) => list[Math.floor(frac(look, salt) * list.length)];
 
+// +30부터 10단계마다 한 칸(tier)씩 오른다. 상한이 없다.
+const tierOf = (level, cfg) => (level >= cfg.repeatFromLevel ? Math.floor((level - cfg.repeatFromLevel) / cfg.repeatEvery) + 1 : 0);
+/** 항목의 색조(0~359). 칸(tier)이 오를 때마다 장비마다 정해진 폭만큼 돌아간다. */
+function hueOf(look, salt, level, cfg) {
+  const turn = tierOf(level, cfg) * pick(look, 'tierHue', cfg.tierHueStepChoices);
+  return ((Math.floor(frac(look, salt) * cfg.hueSteps) + turn) % cfg.hueSteps) * (360 / cfg.hueSteps);
+}
+
 /** 이 장비가 지금 단계에서 달고 있는 장식 전체 */
 export function lookOf(item, cfg) {
   const look = item.look ?? 0;
@@ -18,11 +26,8 @@ export function lookOf(item, cfg) {
   const count = (kind) => cfg.steps.filter((s) => s.kind === kind && level >= s.level).length;
   const has = (kind) => count(kind) > 0;
 
-  // +30부터 10단계마다 한 칸(tier)씩 오른다. 상한이 없다.
-  const tier = level >= cfg.repeatFromLevel ? Math.floor((level - cfg.repeatFromLevel) / cfg.repeatEvery) + 1 : 0;
-  const hueUnit = 360 / cfg.hueSteps;
-  const turn = tier * pick(look, 'tierHue', cfg.tierHueStepChoices); // 색조가 돌아간 칸 수
-  const hue = (salt) => ((Math.floor(frac(look, salt) * cfg.hueSteps) + turn) % cfg.hueSteps) * hueUnit;
+  const tier = tierOf(level, cfg);
+  const hue = (salt) => hueOf(look, salt, level, cfg);
 
   const gems = [];
   for (let i = 0; i < count('gem'); i++) {
@@ -65,4 +70,56 @@ export function nextOrnamentLevel(level, cfg) {
   if (next) return next;
   if (level < cfg.repeatFromLevel) return cfg.repeatFromLevel;
   return cfg.repeatFromLevel + (Math.floor((level - cfg.repeatFromLevel) / cfg.repeatEvery) + 1) * cfg.repeatEvery;
+}
+
+// ── 강화 이펙트(움직이는 입자). 장식과 같이 겉모습만 정한다. 숫자는 data/effects.json ──
+
+/** 이 장비가 지금 단계에서 내는 이펙트. cfg = effects.json, ornCfg = ornaments.json(색조 규칙) */
+export function effectsOf(item, cfg, ornCfg) {
+  const look = item.look ?? 0;
+  const level = item.level;
+  const layer = (kind) => cfg.layers.find((l) => l.kind === kind && level >= l.level) || null;
+  // 입자 모양: 처음에는 첫 모양, 그 뒤로 10단계마다 나머지 모양을 돌아가며 쓴다(이웃한 구간은 항상 다르다)
+  const stage = level >= cfg.shapeFromLevel ? Math.floor((level - cfg.shapeFromLevel) / cfg.shapeEvery) + 1 : 0;
+  const rest = cfg.shapes.length - 1;
+  const shape = stage === 0 ? cfg.shapes[0] : cfg.shapes[1 + ((Math.floor(frac(look, 'fxShape') * rest) + stage - 1) % rest)];
+  const streamAt = layer('stream');
+  const seen = new Set();
+  const specials = [];
+  for (const name of item.specials || []) {
+    if (seen.has(name) || !cfg.specials[name]) continue;
+    seen.add(name);
+    specials.push({ special: name, ...cfg.specials[name], count: cfg.specialCount });
+  }
+  return {
+    hue: hueOf(look, 'aura', level, ornCfg), // 그 장비의 오라 색과 같다
+    stream: streamAt ? {
+      kind: pick(look, 'fxStream', cfg.streamKinds),
+      shape,
+      count: Math.min(cfg.stream.maxCount, cfg.stream.count + Math.floor((level - streamAt.level) / 10) * cfg.stream.countPer10Levels),
+    } : null,
+    bolt: !!layer('bolt'),
+    haze: !!layer('haze'),
+    wave: !!layer('wave'),
+    specials,
+    stage,
+  };
+}
+
+/** 이펙트를 글로 적은 목록(화면의 "장식 보기"용) */
+export function effectNames(item, cfg, ornCfg) {
+  const fx = effectsOf(item, cfg, ornCfg);
+  const out = [];
+  if (fx.stream) out.push(`흐르는 ${fx.stream.kind.name}(${fx.stream.shape.name} 입자)`);
+  for (const l of cfg.layers) if (l.kind !== 'stream' && fx[l.kind]) out.push(l.name);
+  for (const s of fx.specials) out.push(`${s.special}의 ${s.name}`);
+  return out;
+}
+
+/** 다음 이펙트가 붙거나 입자 모양이 바뀌는 단계 */
+export function nextEffectLevel(level, cfg) {
+  const next = cfg.layers.map((l) => l.level).filter((l) => l > level).sort((a, b) => a - b)[0];
+  const shapeNext = level < cfg.shapeFromLevel ? cfg.shapeFromLevel
+    : cfg.shapeFromLevel + (Math.floor((level - cfg.shapeFromLevel) / cfg.shapeEvery) + 1) * cfg.shapeEvery;
+  return next ? Math.min(next, shapeNext) : shapeNext;
 }

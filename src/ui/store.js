@@ -9,7 +9,7 @@ const KEY = 'infinite-forge-save-v1';
 
 /** 화면들이 함께 쓰는 것: 데이터 5개, 상태, 화면 갱신·이동 함수 */
 export const app = {
-  E: null, M: null, C: null, Q: null, O: null, // data/enhance·metals·cards·equipment·ornaments.json
+  E: null, M: null, C: null, Q: null, O: null, F: null, // data/enhance·metals·cards·equipment·ornaments·effects.json
   state: null,
   testMode: new URLSearchParams(location.search).get('test') === '1',
   canRoll: !!globalThis.crypto?.subtle, // https(또는 localhost)에서만 난수를 만들 수 있다
@@ -34,6 +34,15 @@ export function save() {
   } catch {
     app.saveFailed = true;
   }
+}
+
+// 화면 설정(연출 줄이기). 게임 진행이 아니라 이 기기의 보기 설정이라 저장과 따로 둔다.
+const SETTINGS_KEY = 'infinite-forge-settings';
+export const settings = { lessFx: false };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* 저장이 막힌 브라우저 */ }
+settings.lessFx = settings.lessFx === true;
+export function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* 저장이 막힌 브라우저 */ }
 }
 
 export function resetSave() {

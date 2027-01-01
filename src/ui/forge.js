@@ -7,8 +7,9 @@ import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
 import { rangeOf } from '../logic/record.js';
-import { lookOf, ornamentNames, nextOrnamentLevel } from '../logic/look.js';
-import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook } from './store.js';
+import { lookOf, ornamentNames, nextOrnamentLevel, effectsOf, effectNames, nextEffectLevel } from '../logic/look.js';
+import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, settings, saveSettings } from './store.js';
+import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
 import { IMG, loaded, METAL_COLOR, hasPartImage, stageArt } from './art.js';
 import { initItems, renderSlots, clearSlots, closeSheet } from './items.js';
 
@@ -25,6 +26,7 @@ const ORDER = ['success', 'stay', 'down', 'destroy'];
 const TEST_LEVELS = [0, 7, 12, 20, 30, 56, 100, 1000]; // 시험 도구용(임시)
 
 let busy = false;
+let playing = false; // 강화 연출을 보여 주는 중(결과는 이미 정해져 저장됨). 이때 강화 버튼은 "건너뛰기"가 된다
 let awakenShownFor = null; // 각성 알림 띠를 띄운 장비(다른 장비를 올리면 내린다)
 let lockUntil = 0;
 
@@ -73,6 +75,7 @@ function drawBar(el, probs) {
 }
 
 export function renderForge() {
+  if (playing) return; // 연출이 끝난 뒤에 한꺼번에 다시 그린다(결과가 먼저 보이지 않게)
   const { E, M } = app;
   const item = anvilItem();
   const stones = countOf(app.state.bag, STONE);
@@ -80,6 +83,7 @@ export function renderForge() {
   const stage = $('stage');
   const art = $('itemArt');
   const btn = $('enhance');
+  btn.classList.remove('skip');
 
   stage.classList.toggle('has-bg', loaded.bg);
   stage.classList.toggle('has-hit', loaded.hit);
@@ -100,6 +104,7 @@ export function renderForge() {
     $('enhanceMain').textContent = '가방에서 장비 고르기';
     $('enhanceSub').textContent = app.state.items.length ? '가진 장비를 모루에 올립니다' : '금속 5개로 장비를 만들 수 있습니다';
     $('decoFold').hidden = true;
+    setAmbient(null);
     renderSlots(null);
     renderInfo(null);
     return;
@@ -121,6 +126,11 @@ export function renderForge() {
   $('decoList').replaceChildren(...names.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
   $('decoNext').textContent = names.length ? `모양 번호 ${item.look ?? '없음'} · 하락하면 마지막 장식이 빠지고, 다시 오르면 같은 장식이 돌아옵니다.` : `아직 장식이 없습니다. +${num(nextOrnamentLevel(item.level, app.O))}에 첫 장식이 붙습니다. 모양 번호 ${item.look ?? '없음'}`;
   art.className = 'item-art' + (photo ? ' photo' : '');
+  // 강화 이펙트(움직이는 입자): 무엇이 붙는지는 look.js, 그리기는 fx.js
+  setAmbient(effectsOf(item, app.F, app.O));
+  const fxNames = effectNames(item, app.F, app.O);
+  $('fxNote').textContent = `움직이는 이펙트 ${fxNames.length}개 · 다음 이펙트 +${num(nextEffectLevel(item.level, app.F))}` + (motionOff() ? ' · 기기의 "움직임 줄이기"가 켜져 있어 입자는 꺼져 있습니다' : '');
+  $('fxList').replaceChildren(...fxNames.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
 
   const name = $('itemName');
   name.textContent = itemTitle(item) + ' ';
@@ -157,7 +167,7 @@ export function renderForge() {
     : `${num(pv.cost)}개 필요 · 가진 것 ${num(stones)}개 — 카드에서 모으세요`;
 }
 
-function showResult(r) {
+function showResult(r, played) {
   const o = OUTCOME[r.outcome];
   const range = rangeText(rangeOf(r.probs, r.outcome));
   const move = r.destroyed ? `+${r.levelBefore} 장비가 사라졌습니다` : `+${r.levelBefore} → +${r.levelAfter}`;
@@ -187,10 +197,13 @@ function showResult(r) {
   stage.style.setProperty('--flash', r.awaken ? '#ffe9a8' : o.color);
   stage.classList.remove('flash', 'hit');
   void stage.offsetWidth; // 애니메이션 다시 시작
-  stage.classList.add('flash', 'hit');
+  stage.classList.add('flash');
+  if (!played) stage.classList.add('hit'); // 연출을 본 뒤에는 망치질을 다시 보여 주지 않는다
+  reveal({ outcome: r.outcome, awaken: !!r.awaken, less: settings.lessFx, color: METAL_COLOR[r.metalBefore] });
 }
 
 async function onEnhance() {
+  if (playing) { skipSequence(); return; } // 연출 중에 누르면 건너뛰기
   if (busy || Date.now() < lockUntil) return;
   const item = anvilItem();
   if (!item) { app.go('bag'); return; }
@@ -205,13 +218,28 @@ async function onEnhance() {
     logRolls(nonce, rolls, r.usedRolls, r.contexts);
     recordEnhance(app.state.stats, r);
     clearSlots(); // 한 번 쓰면 칸을 비운다(연타로 귀한 아이템이 나가지 않게)
-    if (r.destroyed) { buryItem(app.state, item, today()); lockUntil = Date.now() + 800; }
-    save();
-    showResult(r);
+    if (r.destroyed) buryItem(app.state, item, today());
+    save(); // 결과는 여기서 이미 정해지고 저장된다. 아래 연출은 보여 주는 순서일 뿐이다(건너뛰거나 창을 닫아도 결과는 같다).
+    let played = false;
+    if (!settings.lessFx && !motionOff()) {
+      playing = played = true;
+      const btn = $('enhance');
+      btn.disabled = false;
+      btn.classList.add('skip');
+      $('enhanceMain').textContent = '건너뛰기';
+      $('enhanceSub').textContent = '누르면 바로 결과가 나옵니다';
+      delete $('result').dataset.outcome;
+      $('resultText').textContent = '망치질 중… 결과는 이미 정해져 저장되었습니다.';
+      $('resultBar').hidden = true;
+      await playSequence({ outcome: r.outcome, awaken: !!r.awaken });
+      playing = false;
+    }
+    if (r.destroyed) lockUntil = Date.now() + 800;
+    showResult(r, played);
   } catch (err) {
     $('resultText').textContent = '오류: ' + err.message;
   } finally {
-    busy = false;
+    busy = playing = false;
     app.refresh();
   }
 }
@@ -311,6 +339,10 @@ function renderInfo(item) {
 export function initForge() {
   if (app.testMode) buildTools();
   initItems(anvilItem, () => busy);
+  initFx();
   $('enhance').addEventListener('click', onEnhance);
+  $('stage').addEventListener('click', () => { if (playing) skipSequence(); }); // 모루 칸을 눌러도 건너뛴다
+  $('lessFx').checked = settings.lessFx;
+  $('lessFx').addEventListener('change', (e) => { settings.lessFx = e.target.checked; saveSettings(); });
   $('seedLine').addEventListener('click', () => app.go('verify'));
 }
