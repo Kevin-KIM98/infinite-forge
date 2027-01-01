@@ -1,4 +1,4 @@
-/* 대장간 화면. 폰 세로(375×812) 기준. 그림은 전부 도형·색 자리표시. */
+/* 대장간 화면. 폰 세로(375×812) 기준. 이미지(assets/img)가 불러와지면 쓰고, 없으면 도형·색 자리표시로 그린다. */
 :root {
   --bg: #17130f; --panel: #221b15; --line: #3a2f24;
   --text: #f2e6d5; --muted: #bfae97; --accent: #e0a44a;
@@ -42,6 +42,27 @@ small { color: var(--muted); font-weight: 400; }
   background: radial-gradient(60% 50% at 50% 55%, var(--flash, #fff) 0%, transparent 70%);
 }
 .stage.flash .glow { animation: flash 0.55s ease-out; }
+
+/* 실사풍 이미지가 불러와졌을 때(forge.js가 클래스를 붙인다) */
+.stage.has-bg {
+  background-image:
+    linear-gradient(to top, rgba(14, 10, 7, 0.94) 0%, rgba(14, 10, 7, 0.55) 30%, rgba(14, 10, 7, 0.05) 62%),
+    var(--bg-img);
+  background-size: cover; background-position: center 55%;
+}
+.stage.has-bg .anvil { visibility: hidden; height: 6px; }
+.stage.has-bg .item-name, .stage.has-bg .item-sub { text-shadow: 0 1px 3px #000, 0 0 12px #000; position: relative; z-index: 1; }
+.stage.has-bg .item-sub { color: #e2d3bd; }
+.item-art.photo { position: absolute; left: 0; right: 0; top: 8px; bottom: 50px; height: auto; margin: 0; align-items: center; }
+.item-art img {
+  height: 108%; width: auto; transform: rotate(36deg); transform-origin: 50% 50%;
+  filter: var(--metal-filter, none) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 14px rgba(255, 170, 80, 0.35));
+}
+.stage.hit .item-art img { animation: hit 0.28s ease-out; }
+/* 망치질 장면: 강화 버튼을 누르면 잠깐 보였다가 사라진다(결과와 확률에는 영향 없음) */
+.scene-hit { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: var(--hit-img) center 45% / cover no-repeat; }
+.stage.has-hit.hit .scene-hit { animation: hitscene 0.8s ease-out; }
+@keyframes hitscene { 0% { opacity: 1; scale: 1.06; } 45% { opacity: 0.92; scale: 1.02; } 100% { opacity: 0; scale: 1; } }
 @keyframes flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
 .item-art { height: 96px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -14px; z-index: 1; }
 .item-art svg { height: 100%; width: auto; transform: rotate(38deg); transform-origin: 50% 70%; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
@@ -144,5 +165,5 @@ th { color: var(--accent); font-weight: 600; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage.flash .glow, .stage.hit .item-art svg { animation: none; }
+  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .item-art img, .stage.has-hit.hit .scene-hit { animation: none; }
 }

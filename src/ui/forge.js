@@ -8,6 +8,22 @@ import { newSeed, commitOf, fairRoll } from '../logic/fair.js';
 const $ = (id) => document.getElementById(id);
 const loadJson = async (name) => (await fetch(new URL('../../data/' + name, import.meta.url))).json();
 
+// ── 이미지(Higgsfield로 만든 실사풍). 안 불러와지면 아래 도형 자리표시로 그린다. ──
+const IMG = {
+  bg: new URL('../../assets/img/bg_forge.webp', import.meta.url).href,
+  hit: new URL('../../assets/img/scene_hammer.webp', import.meta.url).href,
+  sword: new URL('../../assets/img/item_sword.webp', import.meta.url).href,
+};
+// 검 이미지는 1장이고, 금속 5종은 색조만 바꿔 구분한다(전용 이미지는 나중에).
+const METAL_FILTER = {
+  iron: 'brightness(0.78) contrast(1.05)',
+  steel: 'brightness(1.08)',
+  mithril: 'sepia(1) saturate(2.6) hue-rotate(140deg) brightness(1.05)',
+  orichalcum: 'sepia(1) saturate(3) hue-rotate(-12deg) brightness(1.05)',
+  adamantium: 'sepia(1) saturate(2.8) hue-rotate(215deg) brightness(1.02)',
+};
+const loaded = { sword: false };
+
 // ── 자리표시(그림 대신 쓰는 색·이름). 확률이나 능력치가 아니다. ──
 const METAL_COLOR = { iron: '#8a8f98', steel: '#c3ccd6', mithril: '#7fd6e8', orichalcum: '#e0a44a', adamantium: '#b98af2' };
 const PART_NAME = { sword: '검' };
@@ -87,8 +103,20 @@ function render() {
 
   const metal = metalOf(item, M);
   $('stage').style.setProperty('--metal', METAL_COLOR[metal.id] || '#8a8f98');
-  if (art.dataset.kind !== item.part) { art.innerHTML = SWORD_SVG; art.dataset.kind = item.part; }
-  art.className = 'item-art';
+  const kind = item.part + (loaded.sword ? ':img' : ':shape');
+  if (art.dataset.kind !== kind) {
+    if (loaded.sword) {
+      const img = document.createElement('img');
+      img.src = IMG.sword;
+      img.alt = '';
+      art.replaceChildren(img);
+    } else {
+      art.innerHTML = SWORD_SVG;
+    }
+    art.dataset.kind = kind;
+  }
+  art.className = 'item-art' + (loaded.sword ? ' photo' : '');
+  $('stage').style.setProperty('--metal-filter', METAL_FILTER[metal.id] || 'none');
 
   const name = $('itemName');
   name.textContent = `${metal.name} ${PART_NAME[item.part]} `;
@@ -229,7 +257,17 @@ function buildTable() {
   }
 }
 
+/** 이미지를 미리 불러온다. 성공한 것만 화면에 쓴다(실패하면 도형 그대로). */
+function loadImages() {
+  const stage = $('stage');
+  const load = (src, done) => { const im = new Image(); im.onload = done; im.src = src; };
+  load(IMG.bg, () => { stage.style.setProperty('--bg-img', `url("${IMG.bg}")`); stage.classList.add('has-bg'); });
+  load(IMG.hit, () => { stage.style.setProperty('--hit-img', `url("${IMG.hit}")`); stage.classList.add('has-hit'); });
+  load(IMG.sword, () => { loaded.sword = true; if (E && M) render(); });
+}
+
 async function start() {
+  loadImages();
   try {
     [E, M] = await Promise.all([loadJson('enhance.json'), loadJson('metals.json')]);
   } catch {
