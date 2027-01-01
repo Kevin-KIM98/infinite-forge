@@ -9,7 +9,7 @@ import { app, save } from './store.js';
 import { IMG, loaded, GRADE_COLOR, METAL_COLOR, itemIcon } from './art.js';
 import { OUTCOME } from './forge.js';
 import { effectText } from './items.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -111,6 +111,10 @@ const PAGES = [
         body.appendChild(tr);
       }
       const runeGrade = C.grades.find((x) => x.id === grades[app.EL.elements[0].rune]);
+      const OP = app.OP;
+      const gemGrade = C.grades.find((x) => x.id === grades[OP.gem]);
+      const optT = table(['옵션', '나올 확률', '수치']);
+      fillOptionTable(optT);
       const partsOf = (slot) => Q.parts.filter((x) => x.slot === slot).map((x) => x.name).join(' · ');
       return [
         p(`같은 금속 ${M.craftCost}개로 장비 하나를 만듭니다. 가방 화면에서 금속과 부위를 골라 "만들기"를 누릅니다.`),
@@ -125,6 +129,10 @@ const PAGES = [
         h3('속성 룬'),
         p(`${runeGrade ? runeGrade.name + ' ' : ''}카드에서 나오는 룬(${app.EL.elements.map((e) => e.name).join(' · ')})을 대장간의 "속성" 버튼으로 장비에 바르면 그 속성이 붙습니다. 룬 ${num(app.EL.runeCost)}개를 쓰고 100% 확정입니다.`),
         el('p', 'g-note', '속성은 이펙트의 색과 이름표만 바꿉니다. 능력치와 확률은 그대로입니다. 다른 룬을 바르면 속성이 바뀌고, 전에 쓴 룬은 돌아오지 않습니다.'),
+        h3('옵션 보석'),
+        p(`${gemGrade ? gemGrade.name + ' ' : ''}카드에서 나오는 ${C.itemNames[OP.gem]}을 대장간의 "옵션" 버튼에서 쓰면, 장비의 옵션 칸(장비마다 ${num(OP.slots)}개) 하나에 아래 확률로 옵션이 붙습니다. 보석 ${num(OP.gemCost)}개를 씁니다.`),
+        optT,
+        el('p', 'g-note', '수치는 범위 안의 정수가 같은 확률입니다. 몇 번을 뽑아도 확률은 표 그대로입니다(숨은 보정·천장 없음). 이미 옵션이 있는 칸을 다시 뽑으면 전의 옵션은 사라집니다. 옵션은 전투가 생기면 작동하고, 지금은 기록만 됩니다.'),
       ];
     },
   },

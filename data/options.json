@@ -1,0 +1,16 @@
+{
+  "_comment": "옵션 보석(기획서 5-5). 보석 1개로 장비의 칸 하나에 옵션을 무작위로 붙인다. 확률 단위는 ppm(1% = 10000), table의 ppm 합계는 반드시 1000000. 수치는 min~max 사이의 정수가 같은 확률. legend = 전설 옵션(수치 구간이 일반의 2배). 옵션은 전투가 생길 때까지 기록만 되고 능력치·강화 확률에 쓰이지 않는다.",
+  "gem": "option_gem",
+  "gemCost": 1,
+  "slots": 3,
+  "table": [
+    { "id": "crit", "name": "치명타 확률", "unit": "%", "legend": false, "ppm": 250000, "min": 1, "max": 10 },
+    { "id": "speed", "name": "공격 속도", "unit": "%", "legend": false, "ppm": 250000, "min": 1, "max": 10 },
+    { "id": "leech", "name": "흡혈", "unit": "%", "legend": false, "ppm": 200000, "min": 1, "max": 5 },
+    { "id": "pierce", "name": "방어 관통", "unit": "%", "legend": false, "ppm": 200000, "min": 1, "max": 10 },
+    { "id": "crit_legend", "name": "치명타 확률", "unit": "%", "legend": true, "ppm": 25000, "min": 11, "max": 20 },
+    { "id": "speed_legend", "name": "공격 속도", "unit": "%", "legend": true, "ppm": 25000, "min": 11, "max": 20 },
+    { "id": "leech_legend", "name": "흡혈", "unit": "%", "legend": true, "ppm": 25000, "min": 6, "max": 10 },
+    { "id": "pierce_legend", "name": "방어 관통", "unit": "%", "legend": true, "ppm": 25000, "min": 11, "max": 20 }
+  ]
+}

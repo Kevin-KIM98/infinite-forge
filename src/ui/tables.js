@@ -3,6 +3,7 @@
 import { PPM, baseProbs, formatPpm } from '../logic/enhance.js';
 import { itemChances } from '../logic/cards.js';
 import { materialGrades } from '../logic/bag.js';
+import { optionSum, valueChances } from '../logic/option.js';
 import { app } from './store.js';
 import { GRADE_COLOR } from './art.js';
 
@@ -76,4 +77,26 @@ export function fillItemChanceTable(table, only = null) {
     rows.push(row([C.itemNames[id] + (qty ? ` ${qty}개` : ''), gradeName(grades[id]), formatPpm(Math.round(ppm))]));
   }
   table.querySelector('tbody').replaceChildren(...rows);
+}
+
+/** 옵션 보석 확률표: 옵션 | 나올 확률 | 수치(값마다의 확률). 마지막 줄은 합계 */
+export function fillOptionTable(table) {
+  const { OP } = app;
+  const rows = OP.table.map((t) => {
+    const name = document.createElement('span');
+    name.textContent = (t.legend ? '전설 · ' : '') + t.name;
+    if (t.legend) name.className = 'opt-legend';
+    const c = valueChances(t);
+    const each = c.low === c.high ? `값마다 ${formatPpm(c.low)}` : `값마다 ${formatPpm(c.low)}~${formatPpm(c.high)}`;
+    const value = document.createElement('span');
+    const sub = document.createElement('small');
+    sub.className = 'opt-each';
+    sub.textContent = each;
+    value.append(`+${t.min}~${t.max}${t.unit || ''}`, sub);
+    return row([name, formatPpm(t.ppm), value]);
+  });
+  const sum = optionSum(OP);
+  const total = row(['합계', formatPpm(sum), '']);
+  total.className = 'sum-row' + (sum === PPM ? '' : ' bad');
+  table.querySelector('tbody').replaceChildren(...rows, total);
 }

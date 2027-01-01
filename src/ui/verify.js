@@ -3,11 +3,12 @@
 import { formatPpm, formatRoll } from '../logic/enhance.js';
 import { dayLabel } from '../logic/daily.js';
 import { replayLog, verifyDay } from '../logic/record.js';
+import { optionText } from '../logic/option.js';
 import { OUTCOMES, SIGMA_LIMIT, enhanceRows, judge } from '../logic/stats.js';
 import { app, cfgs, passDayForTest } from './store.js';
 import { OUTCOME, rangeText } from './forge.js';
 import { GRADE_COLOR, METAL_COLOR } from './art.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -63,6 +64,18 @@ function attemptLine(a, tableChanged) {
     grade.style.color = GRADE_COLOR[g.id];
     head.append('카드 · ', grade, ` · ${C.itemNames[a.card.item]} ×${a.card.qty}`);
     subs.push(`등급 숫자 ${formatRoll(a.gradeRoll)} · 재료 숫자 ${formatRoll(a.itemRoll)}`);
+  } else if (a.kind === 'option') {
+    const where = a.slot != null ? ` · ${a.slot + 1}번 칸` : '';
+    if (a.def) {
+      const res = el('b', null, optionText(a.def, a.value));
+      if (a.def.legend) res.style.color = '#ffd76a';
+      head.append(`옵션 보석${where} · `, res);
+      subs.push(`종류 숫자 ${formatRoll(a.typeRoll)} · ${a.def.legend ? '전설 · ' : ''}${a.def.name} 구간 ${rangeText(a.ranges.type)}`);
+      subs.push(`수치 숫자 ${formatRoll(a.valueRoll)} · +${a.value}${a.def.unit || ''} 구간 ${rangeText(a.ranges.value)}`);
+    } else {
+      head.append(`옵션 보석${where}`);
+      subs.push(`종류 숫자 ${formatRoll(a.typeRoll)} · 수치 숫자 ${formatRoll(a.valueRoll)} · 이 뽑기 뒤에 옵션 확률표가 바뀌어 결과를 다시 계산할 수 없습니다`);
+    }
   } else if (a.kind === 'look') {
     head.append(`장비 모양 번호 · ${num(a.roll)}`);
     subs.push('새 장비의 강화 장식 조합을 정하는 번호입니다(능력치·확률과 무관)');
@@ -255,6 +268,7 @@ export function initVerify() {
   fillAwakenTypeList($('awakenTypeList'));
   fillGradeTable($('gradeTable2'));
   fillItemChanceTable($('itemTable2'));
+  fillOptionTable($('optTable2'));
   $('verifyBtn').addEventListener('click', onVerify);
   $('copyCommit').addEventListener('click', () => copy(app.state.fair.commit, $('copyMsg')));
   $('copyPrev').addEventListener('click', () => {

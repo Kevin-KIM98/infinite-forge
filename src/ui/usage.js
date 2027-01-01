@@ -9,7 +9,7 @@ const num = (n) => n.toLocaleString('ko-KR');
 
 /** 이 재료가 무엇에 쓰이는지, 어디서 쓰는지, 어디서 나오는지 */
 export function usageLines(id) {
-  const { E, M, C, EL } = app;
+  const { E, M, C, EL, OP } = app;
   const out = [];
   const metal = M.metals.find((m) => m.id === id);
   const def = E.items[id];
@@ -32,6 +32,11 @@ export function usageLines(id) {
   } else if (element) {
     out.push(`쓰임: 장비에 ${element.name} 속성을 붙입니다. 룬 ${num(EL.runeCost)}개를 쓰고 100% 확정입니다. 속성은 이펙트의 색과 이름표만 바꿉니다(능력치·확률은 그대로).`);
     out.push('쓰는 곳: 대장간 모루 칸 왼쪽 위의 "속성" 버튼');
+  } else if (id === OP.gem) {
+    const legend = OP.table.filter((t) => t.legend).reduce((a, t) => a + t.ppm, 0);
+    out.push(`쓰임: 장비의 옵션 칸(장비마다 ${num(OP.slots)}개) 하나에 옵션을 무작위로 붙입니다. 보석 ${num(OP.gemCost)}개를 쓰고, 전설 옵션이 나올 확률은 ${formatPpm(legend)}입니다. 종류별 확률과 수치 범위는 뽑는 화면과 "기록" 탭의 옵션 보석 확률표에 있습니다.`);
+    out.push('쓰는 곳: 대장간 모루 칸 왼쪽의 "옵션" 버튼. 칸을 골라 "뽑기"를 누릅니다.');
+    out.push('주의: 이미 옵션이 있는 칸에 다시 쓰면 전의 옵션은 사라집니다. 옵션은 전투가 생기면 작동하고, 지금은 기록만 됩니다(능력치·확률은 그대로).');
   } else {
     out.push('쓰임: 아직 쓸 곳이 없습니다. 이 재료를 쓰는 기능은 준비 중입니다. 모아 두면 나중에 쓸 수 있습니다.');
   }

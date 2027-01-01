@@ -1,0 +1,179 @@
+// 옵션 보석 쓰기: 모루 칸의 "옵션" 버튼과 칸을 골라 뽑는 목록.
+// 무엇이 나오는지·쓸 수 있는지는 전부 src/logic/option.js에 묻는다(화면의 확률표도 같은 함수).
+// 결과는 검증 가능한 난수 2개(종류·수치)로 정하고 기록에 남긴다.
+import { OPTION_ROLLS, optionSlots, optionTexts, canSocket, socketOption } from '../logic/option.js';
+import { optionContexts } from '../logic/record.js';
+import { formatRoll } from '../logic/enhance.js';
+import { countOf, materialGrades } from '../logic/bag.js';
+import { app, save, ensureToday, rollFor, logRolls } from './store.js';
+import { fillOptionTable } from './tables.js';
+
+const $ = (id) => document.getElementById(id);
+const num = (n) => n.toLocaleString('ko-KR');
+
+let getItem = () => null;
+let isBusy = () => false;
+let titleOf = () => '';
+let rangeText = () => '';
+let confirmSlot = null; // 이미 옵션이 있는 칸을 다시 뽑을 때 한 번 더 눌러야 하는 칸
+let rolling = false;    // 숫자를 뽑는 중(그동안 다른 칸을 누르지 못한다)
+let last = null;        // 방금 뽑은 결과 { itemId, r, rolls } — 목록을 다시 열거나 다른 장비를 올리면 지운다
+
+/** 목록에 붙이는 작은 이름표("옵션 2/3"). 옵션이 없으면 null */
+export function optTag(item) {
+  const slots = optionSlots(item, app.OP);
+  const n = slots.filter(Boolean).length;
+  if (!n) return null;
+  const tag = document.createElement('span');
+  tag.className = 'opt-tag' + (slots.some((o) => o && o.def && o.def.legend) ? ' legend' : '');
+  tag.textContent = `옵션 ${n}/${app.OP.slots}`;
+  return tag;
+}
+
+/** 장비 정보에 적는 옵션 한 줄 */
+export function optionInfoText(item) {
+  const texts = optionTexts(item, app.OP);
+  return texts.length
+    ? `옵션 ${texts.length}/${app.OP.slots}: ${texts.join(', ')} — 전투가 생기면 작동합니다. 지금은 기록만 됩니다(능력치·확률은 그대로).`
+    : '옵션: 없음 — 모루 칸의 "옵션" 버튼에서 옵션 보석으로 붙입니다.';
+}
+
+function resultLine(r, rolls) {
+  return `종류 숫자 ${formatRoll(rolls.optionType)} · ${r.def.legend ? '전설 · ' : ''}${r.def.name} 구간 ${rangeText(r.ranges.type)} / `
+    + `수치 숫자 ${formatRoll(rolls.optionValue)} · +${r.value}${r.def.unit || ''} 구간 ${rangeText(r.ranges.value)}`;
+}
+
+async function onSocket(slot) {
+  const item = getItem();
+  if (!item || isBusy() || rolling || !app.canRoll) return;
+  const can = canSocket(item, app.state.bag, app.OP, slot);
+  if (!can.ok) return;
+  if (can.replaces && confirmSlot !== slot) { confirmSlot = slot; app.refresh(); return; } // 다시 뽑을 때는 한 번 더
+  rolling = true;
+  confirmSlot = null;
+  app.refresh();
+  try {
+    await ensureToday();
+    const { nonce, rolls } = await rollFor(OPTION_ROLLS);
+    const r = socketOption(app.state, item, app.OP, slot, rolls);
+    logRolls(nonce, rolls, OPTION_ROLLS, optionContexts(r, app.OP));
+    save();
+    last = { itemId: item.id, r, rolls };
+    // 대장간의 결과 칸에도 남긴다(목록을 닫은 뒤에도 보이게)
+    delete $('result').dataset.outcome;
+    $('resultBar').hidden = true;
+    $('resultText').textContent = `${app.C.itemNames[app.OP.gem]} ${num(app.OP.gemCost)}개 사용 · ${titleOf(item)} ${slot + 1}번 칸: ${r.text}`
+      + (r.replaced ? ` (전의 옵션 "${r.replaced.text}"은 사라졌습니다)` : '') + ` · ${resultLine(r, rolls)}`;
+    const stage = $('stage');
+    stage.style.setProperty('--flash', r.def.legend ? '#ffd76a' : '#b9a7ff');
+    stage.classList.remove('flash', 'hit');
+    void stage.offsetWidth; // 애니메이션 다시 시작
+    stage.classList.add('flash');
+  } catch (err) {
+    last = null;
+    $('resultText').textContent = '오류: ' + err.message;
+  } finally {
+    rolling = false;
+    app.refresh();
+  }
+}
+
+function renderSheet(item) {
+  const sheet = $('optSheet');
+  if (sheet.hidden) return;
+  if (!item) { sheet.hidden = true; return; }
+  const { OP, C, state } = app;
+  if (last && last.itemId !== item.id) last = null;
+  const have = countOf(state.bag, OP.gem);
+  const slots = optionSlots(item, OP);
+  const gemName = C.itemNames[OP.gem];
+  const grade = C.grades.find((g) => g.id === materialGrades(C)[OP.gem]);
+  $('optNow').textContent = `${titleOf(item)} +${num(item.level)} · 가진 ${gemName} ${num(have)}개 · 한 번에 ${num(OP.gemCost)}개 사용`
+    + (have < OP.gemCost ? ` · ${grade ? grade.name + ' ' : ''}카드에서 나옵니다` : '');
+  $('optList').replaceChildren(...slots.map((o, i) => {
+    const can = canSocket(item, state.bag, OP, i);
+    const asking = can.ok && confirmSlot === i;
+    const fresh = !!last && last.r.slot === i;
+    const li = document.createElement('li');
+    li.className = (o ? '' : 'none') + (fresh ? ' fresh' : '') + (o && o.def && o.def.legend ? ' legend' : '');
+    li.dataset.slot = i;
+    const ico = document.createElement('span');
+    ico.className = 'elem-ico opt-no';
+    ico.textContent = i + 1;
+    const text = document.createElement('span');
+    text.className = 'sheet-text';
+    const name = document.createElement('b');
+    name.textContent = o ? o.text : '비어 있음';
+    const sub = document.createElement('small');
+    sub.className = 'own';
+    sub.textContent = `${i + 1}번 칸` + (asking ? ' · 지금의 옵션이 사라집니다(더 나쁜 것이 나올 수도 있음). 한 번 더 누르면 뽑습니다'
+      : fresh ? ' · 방금 뽑았습니다' : o ? ' · 다시 뽑으면 지금의 옵션은 사라집니다' : '');
+    text.append(name, sub);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sheet-add' + (asking ? ' ask' : '');
+    btn.textContent = asking ? '정말 다시 뽑기' : o ? '다시 뽑기' : '뽑기';
+    btn.disabled = !can.ok || isBusy() || rolling || !app.canRoll;
+    btn.addEventListener('click', () => onSocket(i));
+    li.append(ico, text, btn);
+    return li;
+  }));
+  const res = $('optResult');
+  res.hidden = !last;
+  if (last) {
+    const head = document.createElement('strong');
+    head.textContent = `${last.r.slot + 1}번 칸: ${last.r.text}`;
+    res.className = 'opt-result' + (last.r.def.legend ? ' legend' : '');
+    res.replaceChildren(head, document.createElement('br'), resultLine(last.r, last.rolls),
+      ...(last.r.replaced ? [document.createElement('br'), `전의 옵션 "${last.r.replaced.text}"은 사라졌습니다.`] : []));
+  }
+}
+
+export function openOptSheet() {
+  if (!getItem() || isBusy()) return;
+  confirmSlot = null;
+  last = null;
+  $('optSheet').hidden = false;
+  app.refresh();
+  $('optClose').focus({ preventScroll: true });
+}
+
+export function closeOptSheet() {
+  if (rolling) return; // 뽑는 중에는 닫지 않는다(결과를 보여 준 뒤에 닫을 수 있다)
+  $('optSheet').hidden = true;
+  confirmSlot = null;
+}
+
+/** 모루 칸의 옵션 버튼을 그린다 */
+export function renderOption(item) {
+  const btn = $('optBtn');
+  btn.hidden = !item;
+  if (!item) { $('optSheet').hidden = true; confirmSlot = null; return; }
+  const { OP } = app;
+  const slots = optionSlots(item, OP);
+  const n = slots.filter(Boolean).length;
+  const legend = slots.some((o) => o && o.def && o.def.legend);
+  const dot = document.createElement('span');
+  dot.className = 'elem-dot opt-dot' + (n ? (legend ? ' legend' : '') : ' none');
+  dot.textContent = `${n}/${OP.slots}`;
+  const label = document.createElement('span');
+  label.textContent = '옵션';
+  btn.replaceChildren(dot, label);
+  btn.disabled = isBusy();
+  const gems = countOf(app.state.bag, OP.gem);
+  btn.setAttribute('aria-label', `옵션 ${n}/${OP.slots} · 가진 옵션 보석 ${num(gems)}개 · 눌러서 옵션 뽑기`);
+  btn.classList.toggle('has-rune', n < OP.slots && gems >= OP.gemCost); // 빈 칸이 있고 보석이 있으면 살짝 강조
+  renderSheet(item);
+}
+
+export function initOptions(getAnvilItem, busyCheck, itemTitle, rangeTextOf) {
+  getItem = getAnvilItem;
+  isBusy = busyCheck;
+  titleOf = itemTitle;
+  rangeText = rangeTextOf;
+  fillOptionTable($('optTable'));
+  $('optBtn').addEventListener('click', (e) => { e.stopPropagation(); openOptSheet(); });
+  $('optClose').addEventListener('click', closeOptSheet);
+  $('optSheet').addEventListener('click', (e) => { if (e.target === $('optSheet')) closeOptSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOptSheet(); });
+}

@@ -6,6 +6,8 @@ import { app, save, today, rollLook } from './store.js';
 import { METAL_COLOR, GRADE_COLOR, partArt, gemBadge, hasItemIcon, itemIcon } from './art.js';
 import { itemTitle, statText, fmtStat } from './forge.js';
 import { elemTag } from './elements.js';
+import { optTag } from './options.js';
+import { optionTexts } from '../logic/option.js';
 import { usageLines } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,6 +44,8 @@ function renderItems() {
     sub.textContent = statText(it);
     const tag = elemTag(it);
     if (tag) sub.append(' · ', tag);
+    const opt = optTag(it);
+    if (opt) sub.append(' · ', opt);
     text.append(name, sub);
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -60,6 +64,10 @@ function graveLines(g, part) {
   const out = [`파괴 당시 ${statName}: ` + (g.statBig ? '셀 수 없이 큼' : g.stat != null ? fmtStat(g.stat) : '기록 없음')];
   const element = app.EL.elements.find((e) => e.id === g.element);
   out.push(`속성: ${element ? element.name : '없음'}`);
+  if (g.options) { // 옵션 기능이 생긴 뒤에 파괴된 장비만
+    const opts = optionTexts(g, app.OP);
+    out.push(`옵션: ${opts.length ? opts.join(', ') : '없음'}`);
+  }
   if (g.specials) {
     const got = [...g.specials];
     if (g.ancient) got.push('고대의 힘 ×' + g.ancient);

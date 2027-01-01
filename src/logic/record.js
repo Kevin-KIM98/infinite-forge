@@ -7,15 +7,15 @@
 //   awakenType { o: 적용된 종류, had: 1이면 신화 각인을 이미 갖고 있었음 }
 //   awakenPick { s: 'weapon' | 'armor', o: 특수 효과 이름 }
 //   cardGrade  { o: 등급 }      cardItem { o: 재료, q: 수량 }
+//   optionType { s: 칸 번호(0부터), o: 옵션 id, t: 그때의 옵션 확률표 지문 }      optionValue { o: 수치 }
 import { finalProbs, resolve } from './enhance.js';
 import { awakenTypeOf, specialOf } from './awaken.js';
 import { drawCard } from './cards.js';
+import { optionOf, valueOf, optionRange, valueRange } from './option.js';
 import { commitOf, fairRoll } from './fair.js';
 import { OUTCOMES } from './stats.js';
 
-/** 확률 데이터의 지문(짧은 해시). 그날의 기록과 함께 남겨, 나중에 확률표가 바뀌었는지 알아본다. */
-export function dataTag({ E, M, C }) {
-  const text = JSON.stringify([E, M, C]);
+function hashText(text) {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -23,6 +23,15 @@ export function dataTag({ E, M, C }) {
   }
   return (h >>> 0).toString(16).padStart(8, '0');
 }
+
+/** 확률 데이터의 지문(짧은 해시). 그날의 기록과 함께 남겨, 나중에 확률표가 바뀌었는지 알아본다. */
+export const dataTag = ({ E, M, C }) => hashText(JSON.stringify([E, M, C]));
+
+/**
+ * 옵션 확률표의 지문. 옵션을 뽑을 때마다 그 기록에 함께 남긴다.
+ * (그날의 지문 dataTag에 넣지 않는 이유: 넣으면 옵션 기능이 생기기 전의 기록이 전부 "확률표가 바뀜"으로 보인다)
+ */
+export const optionTag = (OP) => hashText(JSON.stringify([OP.slots, OP.table]));
 
 /** 판정에 실제로 쓰인 숫자만 기록에 덧붙인다. contexts = 용도마다 함께 남길 내용 */
 export function appendLog(log, nonce, rolls, usedLabels, contexts = {}) {
@@ -36,6 +45,11 @@ export function appendLog(log, nonce, rolls, usedLabels, contexts = {}) {
 /** 카드 한 장의 결과를 기록에 남길 내용으로 바꾼다. */
 export function cardContexts(card) {
   return { cardGrade: { o: card.grade }, cardItem: { o: card.item, q: card.qty } };
+}
+
+/** 옵션 뽑기 한 번(socketOption이 돌려준 값)을 기록에 남길 내용으로 바꾼다. */
+export function optionContexts(r, OP) {
+  return { optionType: { s: r.slot, o: r.def.id, t: optionTag(OP) }, optionValue: { o: r.value } };
 }
 
 /** 결과가 떨어진 구간 [시작, 끝) (ppm) */
@@ -58,8 +72,9 @@ const cmp = (recorded, again) => (recorded === undefined || recorded === null ? 
  *   kind 'card':    gradeRoll, itemRoll, card, recorded
  *   kind 'look':    roll
  *   kind 'awakenOnly'(시험 도구): awakenType?, awakenPick?
+ *   kind 'option':  typeRoll, valueRoll, slot, recorded { id, value }, 그리고 표가 그대로면 def, value, ranges / 바뀌었으면 tableChanged
  */
-export function replayLog(log, { E, M, C }) {
+export function replayLog(log, { E, M, C, OP = null }) {
   const byNonce = new Map();
   for (const [nonce, label, roll, ctx] of log) {
     if (!byNonce.has(nonce)) byNonce.set(nonce, {});
@@ -96,6 +111,22 @@ export function replayLog(log, { E, M, C }) {
       a.recorded = cg && ci ? { grade: cg.o, item: ci.o, qty: ci.q } : null;
       a.checks.push(!a.recorded ? 'none'
         : a.recorded.grade === a.card.grade && a.recorded.item === a.card.item && a.recorded.qty === a.card.qty ? 'ok' : 'diff');
+    } else if (g.optionType && g.optionValue) {
+      a.kind = 'option';
+      a.typeRoll = g.optionType.roll;
+      a.valueRoll = g.optionValue.roll;
+      const ct = g.optionType.ctx, cv = g.optionValue.ctx;
+      a.slot = ct && Number.isInteger(ct.s) ? ct.s : null;
+      a.recorded = ct && cv ? { id: ct.o, value: cv.o } : null;
+      if (OP && ct && ct.t === optionTag(OP)) {
+        a.def = optionOf(OP, a.typeRoll);
+        a.value = valueOf(a.def, a.valueRoll);
+        a.ranges = { type: optionRange(OP, a.def.id), value: valueRange(a.def, a.value) };
+        a.checks.push(!a.recorded ? 'none' : a.recorded.id === a.def.id && a.recorded.value === a.value ? 'ok' : 'diff');
+      } else {
+        a.tableChanged = true; // 그 뒤에 옵션 확률표가 바뀌어(또는 표를 넘겨받지 못해) 결과를 다시 계산할 수 없다
+        a.checks.push('none');
+      }
     } else if (g.look) {
       a.kind = 'look';
       a.roll = g.look.roll;

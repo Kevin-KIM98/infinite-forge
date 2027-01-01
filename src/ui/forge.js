@@ -14,6 +14,7 @@ import { IMG, loaded, METAL_COLOR, hasPartImage, stageArt } from './art.js';
 import { initItems, renderSlots, clearSlots, closeSheet } from './items.js';
 import { initElements, renderElement, closeElemSheet } from './elements.js';
 import { elementOf } from '../logic/element.js';
+import { initOptions, renderOption, closeOptSheet, optionInfoText } from './options.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -111,6 +112,7 @@ export function renderForge() {
     setAmbient(null);
     renderSlots(null);
     renderElement(null);
+    renderOption(null);
     renderInfo(null);
     return;
   }
@@ -152,6 +154,7 @@ export function renderForge() {
   // 올려 둔 강화 아이템까지 반영한 최종 확률
   const slots = renderSlots(item);
   renderElement(item);
+  renderOption(item);
   const pv = previewAttempt(item, E, M, slots);
   renderInfo(item);
   const p = pv.probs;
@@ -234,6 +237,7 @@ async function onEnhance() {
   busy = true;
   closeSheet();
   closeElemSheet();
+  closeOptSheet();
   renderForge();
   try {
     await ensureToday();
@@ -309,6 +313,7 @@ function buildTools() {
   }
   $('toolCards').addEventListener('click', () => { app.state.cards.left += app.C.dailyCards; save(); app.refresh(); });
   $('toolRunes').addEventListener('click', () => { for (const e of app.EL.elements) addMaterial(app.state.bag, e.rune, 1); save(); app.refresh(); });
+  $('toolGems').addEventListener('click', () => { addMaterial(app.state.bag, app.OP.gem, 5); save(); app.refresh(); });
   $('toolItems').addEventListener('click', () => { for (const id of Object.keys(app.E.items)) addMaterial(app.state.bag, id, 3); save(); app.refresh(); });
   $('toolAwaken').addEventListener('click', async () => {
     const item = anvilItem();
@@ -345,6 +350,7 @@ function renderInfo(item) {
   $('infoElement').textContent = element
     ? `속성: ${element.name} — 겉모습(이펙트 색)과 이름표만 바꿉니다. 능력치·확률은 그대로입니다.`
     : '속성: 없음 — 모루 칸의 "속성" 버튼에서 룬을 바르면 붙습니다.';
+  $('infoOptions').textContent = optionInfoText(item);
   const list = $('infoAwaken');
   if (!aw.length) {
     const li = document.createElement('li');
@@ -370,6 +376,7 @@ export function initForge() {
   if (app.testMode) buildTools();
   initItems(anvilItem, () => busy);
   initElements(anvilItem, () => busy, itemTitle);
+  initOptions(anvilItem, () => busy, itemTitle, rangeText);
   initFx();
   $('enhance').addEventListener('click', onEnhance);
   $('stage').addEventListener('click', () => { if (playing) skipSequence(); }); // 모루 칸을 눌러도 건너뛴다

@@ -12,7 +12,8 @@ import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
 import { lookOf, ornamentNames, nextOrnamentLevel, effectsOf, effectNames, nextEffectLevel } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
-import { dataTag, appendLog, cardContexts, replayLog, verifyDay } from '../src/logic/record.js';
+import { dataTag, optionTag, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
+import { OPTION_ROLLS, optionSum, optionRange, optionOf, valueCount, valueOf, valueRange, valueChances, optionText, optionSlots, optionTexts, canSocket, socketOption } from '../src/logic/option.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json');
@@ -650,6 +651,121 @@ console.log('\n[15] 속성 룬: 확정으로 붙고, 겉모습과 이름표만 �
   check('속성은 저장했다 불러와도 그대로, 속성이 없던 예전 저장도 열린다', back.items[0].element === 'ice' && parse(serialize({ ...newState(), items: [{ id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 0 }], nextId: 2 })).items[0].element === undefined);
   const g = buryItem(st, it, 140, itemStat(it, M, E));
   check('파괴되면 묘지에 속성도 남는다(없던 장비는 null)', g.element === 'ice' && buryItem(st, { id: 9, slot: 'armor', part: 'helmet', metal: 'iron', level: 12 }, 140).element === null);
+}
+
+console.log('\n[16] 옵션 보석: 표의 확률대로 나오고, 기록만 된다');
+{
+  const OP = load('options.json');
+  const T = OP.table;
+  check('옵션 확률 합계 100%, 확률·범위가 정수, 이름표 중복 없음', optionSum(OP) === PPM && T.every((t) => Number.isInteger(t.ppm) && t.ppm > 0 && Number.isInteger(t.min) && Number.isInteger(t.max) && t.min >= 1 && t.max >= t.min)
+    && new Set(T.map((t) => t.id)).size === T.length && Number.isInteger(OP.slots) && OP.slots >= 1 && Number.isInteger(OP.gemCost) && OP.gemCost >= 1);
+  const ppmOf = (id) => T.find((t) => t.id === id).ppm;
+  const legendSum = T.filter((t) => t.legend).reduce((a, t) => a + t.ppm, 0);
+  check('기획서 표와 같다: 치명타 25%, 공격 속도 25%, 흡혈 20%, 방어 관통 20%, 전설 10%(네 가지 각 2.5%)', ppmOf('crit') === 250000 && ppmOf('speed') === 250000 && ppmOf('leech') === 200000 && ppmOf('pierce') === 200000
+    && legendSum === 100000 && T.filter((t) => t.legend).length === 4 && T.filter((t) => t.legend).every((t) => t.ppm === 25000));
+  check('전설 옵션의 수치는 같은 옵션의 일반 범위 바로 위(겹치지 않음)', T.filter((t) => t.legend).every((t) => { const base = T.find((b) => !b.legend && b.name === t.name); return base && t.min === base.max + 1 && valueCount(t) === valueCount(base); }));
+  check('옵션 보석이 카드에서 나오고 이름이 있다', C.grades.some((g) => g.pool.some((x) => x.item === OP.gem)) && !!C.itemNames[OP.gem]);
+
+  // 숫자 100만 개를 전부 넣어 본다: 종류가 나오는 횟수 = 표의 확률 그대로
+  const seen = Object.fromEntries(T.map((t) => [t.id, 0]));
+  let rangeOk = true;
+  for (let roll = 0; roll < PPM; roll++) {
+    const t = optionOf(OP, roll);
+    seen[t.id]++;
+  }
+  for (const t of T) { const [a, b] = optionRange(OP, t.id); if (optionOf(OP, a) !== t || optionOf(OP, b - 1) !== t || b - a !== t.ppm) rangeOk = false; }
+  check('0~999,999 숫자 전부를 넣으면 옵션마다 표의 확률만큼 정확히 나온다', T.every((t) => seen[t.id] === t.ppm) && rangeOk);
+  let valuesOk = true, equalOk = true;
+  for (const t of T) {
+    const cnt = new Map();
+    for (let roll = 0; roll < PPM; roll++) { const v = valueOf(t, roll); cnt.set(v, (cnt.get(v) || 0) + 1); }
+    if (cnt.size !== valueCount(t) || Math.min(...cnt.keys()) !== t.min || Math.max(...cnt.keys()) !== t.max) valuesOk = false;
+    for (const [v, n] of cnt) { const [a, b] = valueRange(t, v); if (b - a !== n || valueOf(t, a) !== v || valueOf(t, b - 1) !== v) valuesOk = false; }
+    const c = valueChances(t);
+    if (c.low !== c.high || c.low * valueCount(t) !== PPM) equalOk = false;
+  }
+  check('수치는 범위 안의 정수만 나오고, 화면에 적는 구간과 실제가 같다', valuesOk);
+  check('지금의 표에서는 범위 안의 모든 수치가 정확히 같은 확률', equalOk);
+
+  const st = newState();
+  const it = { id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 20, look: 4242, element: 'fire', history: { attempts: 3, success: 2, stay: 1, down: 0 } };
+  st.items.push(it); st.nextId = 2;
+  check('예전 장비(옵션 기록 없음)는 빈 칸으로 보인다', optionSlots(it, OP).length === OP.slots && optionSlots(it, OP).every((o) => o === null) && optionTexts(it, OP).length === 0);
+  let threw = false; try { socketOption(st, it, OP, 0, { optionType: 0, optionValue: 0 }); } catch { threw = true; }
+  check('보석이 없으면 뽑을 수 없고 아무것도 바뀌지 않는다', threw && canSocket(it, st.bag, OP, 0).ok === false && it.options === undefined && countOf(st.bag, OP.gem) === 0);
+  addMaterial(st.bag, OP.gem, 10);
+  check('없는 칸에는 쓸 수 없다', [-1, OP.slots, 1.5, '0'].every((x) => canSocket(it, st.bag, OP, x).ok === false));
+  threw = false; try { socketOption(st, it, OP, 0, { optionType: PPM, optionValue: 0 }); } catch { threw = true; }
+  check('범위를 벗어난 숫자는 받지 않는다(보석도 줄지 않음)', threw && countOf(st.bag, OP.gem) === 10 && it.options === undefined);
+  const before = { stat: itemStat(it, M, E), pv: JSON.stringify(previewAttempt(it, E, M)), look: JSON.stringify(lookOf(it, O)), fx: JSON.stringify(effectsOf(it, F, O, EL)) };
+  const r1 = socketOption(st, it, OP, 1, { optionType: 0, optionValue: 650000 });
+  check(`보석 ${OP.gemCost}개를 쓰면 고른 칸에 옵션이 붙는다`, r1.def.id === 'crit' && r1.value === 7 && r1.text === '치명타 확률 +7%' && r1.replaced === null && r1.slot === 1
+    && countOf(st.bag, OP.gem) === 10 - OP.gemCost && optionSlots(it, OP)[1].text === '치명타 확률 +7%' && optionSlots(it, OP)[0] === null && optionSlots(it, OP)[2] === null);
+  check('옵션이 붙어도 능력치·강화 확률·장식·이펙트는 그대로(기록만)', itemStat(it, M, E) === before.stat && JSON.stringify(previewAttempt(it, E, M)) === before.pv && JSON.stringify(lookOf(it, O)) === before.look && JSON.stringify(effectsOf(it, F, O, EL)) === before.fx && it.element === 'fire');
+  const r2 = socketOption(st, it, OP, 1, { optionType: 999999, optionValue: 999999 });
+  check('찬 칸을 다시 뽑으면 전의 옵션이 사라지고 새 옵션이 된다(보석은 또 든다)', r2.replaced.text === '치명타 확률 +7%' && r2.def.legend === true && r2.text === '전설 · 방어 관통 +20%' && canSocket(it, st.bag, OP, 1).replaces.text === r2.text
+    && countOf(st.bag, OP.gem) === 10 - 2 * OP.gemCost && optionTexts(it, OP).length === 1);
+  socketOption(st, it, OP, 0, { optionType: 999999, optionValue: 0 });
+  socketOption(st, it, OP, 2, { optionType: 999999, optionValue: 0 });
+  check('같은 옵션이 여러 칸에 나올 수 있다(막지 않음)', optionTexts(it, OP).filter((t) => t.startsWith('전설 · 방어 관통')).length === 3);
+  const back = parse(serialize(st));
+  check('저장했다 불러와도 옵션이 그대로', back && JSON.stringify(back.items[0].options) === JSON.stringify(it.options) && optionTexts(back.items[0], OP).join() === optionTexts(it, OP).join());
+  const ghost = { ...it, options: [{ id: 'gone_option', v: 3 }, null, { id: 'crit', v: 2 }] };
+  check('표에서 사라진 옵션은 "알 수 없는 옵션"으로 보이고 칸은 찬 것으로 본다', optionSlots(ghost, OP)[0].text === '알 수 없는 옵션' && optionSlots(ghost, OP)[0].def === null && canSocket(ghost, st.bag, OP, 0).replaces !== null && optionSlots(ghost, OP)[2].text === '치명타 확률 +2%');
+  const grave = buryItem(st, it, 100, 5);
+  check('파괴되면 묘지에 옵션이 남는다', JSON.stringify(grave.options) === JSON.stringify(it.options) && grave.options !== it.options && optionTexts(grave, OP).length === 3);
+
+  // 난수로 20만 번 뽑기: 종류 비율이 표와 맞는가(표준편차 4배 안), 몇 번을 뽑아도 같은 표인가
+  const rnd = mulberry32(20270101);
+  const N = 200000;
+  const st2 = newState();
+  const it2 = { id: 1, slot: 'armor', part: 'armor', metal: 'steel', level: 0 };
+  st2.items.push(it2); addMaterial(st2.bag, OP.gem, N * OP.gemCost);
+  const got = Object.fromEntries(T.map((t) => [t.id, 0]));
+  const half = Object.fromEntries(T.map((t) => [t.id, 0]));
+  let dry = 0, afterDry = 0, afterDryLegend = 0; // dry = 전설이 연속으로 안 나온 횟수
+  for (let i = 0; i < N; i++) {
+    const r = socketOption(st2, it2, OP, i % OP.slots, { optionType: Math.floor(rnd() * PPM), optionValue: Math.floor(rnd() * PPM) });
+    got[r.def.id]++;
+    if (i >= N / 2) half[r.def.id]++;
+    if (dry >= 20) { afterDry++; if (r.def.legend) afterDryLegend++; }
+    dry = r.def.legend ? 0 : dry + 1;
+  }
+  check(`${N.toLocaleString('ko-KR')}번 뽑은 비율이 표와 같다(표준편차 4배 안)`, T.every((t) => within(got[t.id], t.ppm / PPM, N)) && countOf(st2.bag, OP.gem) === 0,
+    T.map((t) => `${t.legend ? '전설 ' : ''}${t.name} ${(got[t.id] / N * 100).toFixed(2)}%`).join(' · '));
+  check('뒤쪽 절반만 봐도 같은 비율(뽑을수록 달라지지 않음)', T.every((t) => within(half[t.id], t.ppm / PPM, N / 2)));
+  check('전설이 20번 넘게 안 나온 뒤에도 전설 확률은 그대로(숨은 보정 없음)', afterDry > 5000 && within(afterDryLegend, legendSum / PPM, afterDry), `${afterDry}번 중 ${(afterDryLegend / afterDry * 100).toFixed(2)}%`);
+  check('무기와 갑옷이 같은 표를 쓴다', optionSlots(it2, OP).every((o) => o && T.includes(o.def)));
+
+  // 기록과 검증: 실제 난수 방식(fair.js)으로 뽑고 하루 기록을 검증한다
+  const serverSeed = newSeed(), clientSeed = 'option-test';
+  const rec = { serverSeed, clientSeed, commit: await commitOf(serverSeed), nonce: 0, log: [], tags: [dataTag({ E, M, C })] };
+  const st3 = newState();
+  const it3 = { id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 0 };
+  st3.items.push(it3); addMaterial(st3.bag, OP.gem, 50);
+  for (let i = 0; i < 12; i++) {
+    const nonce = rec.nonce++;
+    const rolls = {};
+    for (const l of OPTION_ROLLS) rolls[l] = await fairRoll(serverSeed, clientSeed, nonce, l);
+    const r = socketOption(st3, it3, OP, i % OP.slots, rolls);
+    appendLog(rec.log, nonce, rolls, OPTION_ROLLS, optionContexts(r, OP));
+  }
+  const cf = { E, M, C, OP };
+  const v = await verifyDay(rec, cf);
+  const attempts = replayLog(rec.log, cf);
+  check('옵션 뽑기가 기록에 남고 지난 기록 검증을 통과한다', v.ok && v.rolls === 24 && v.attempts === 12 && v.outcomes === 12 && v.unknown === 0 && !v.tableChanged
+    && attempts.every((a) => a.kind === 'option' && a.checks[0] === 'ok' && a.ranges.type[0] <= a.typeRoll && a.typeRoll < a.ranges.type[1] && a.ranges.value[0] <= a.valueRoll && a.valueRoll < a.ranges.value[1]));
+  check('기록의 마지막 옵션 3개가 장비에 붙은 옵션과 같다', [0, 1, 2].every((sl) => { const a = attempts.filter((x) => x.slot === sl).pop(); return optionSlots(it3, OP)[sl].text === optionText(a.def, a.value); }));
+  const t1 = structuredClone(rec); t1.log[0][3].o = t1.log[0][3].o === 'crit' ? 'speed' : 'crit';
+  check('기록의 옵션 종류를 고치면 잡아낸다', (await verifyDay(t1, cf)).badOutcomes.length === 1 && !(await verifyDay(t1, cf)).ok);
+  const t2 = structuredClone(rec); t2.log[1][3].o += 1;
+  check('기록의 수치를 고치면 잡아낸다', (await verifyDay(t2, cf)).badOutcomes.length === 1);
+  const t3 = structuredClone(rec); t3.log[0][2] = (t3.log[0][2] + 1) % PPM;
+  check('기록의 숫자를 고치면 잡아낸다', (await verifyDay(t3, cf)).badRolls.length === 1);
+  const OP2 = structuredClone(OP); OP2.table[0].ppm -= 10000; OP2.table[1].ppm += 10000;
+  const v2 = await verifyDay(rec, { E, M, C, OP: OP2 });
+  check('그 뒤에 옵션 확률표가 바뀌면 "다시 계산할 수 없음"으로 센다(틀렸다고 하지 않음)', optionTag(OP2) !== optionTag(OP) && v2.ok && v2.badOutcomes.length === 0 && v2.unknown === 12 && replayLog(rec.log, { E, M, C, OP: OP2 }).every((a) => a.tableChanged && a.recorded));
+  check('옵션 기능이 생겨도 그날의 확률표 지문은 그대로(예전 기록이 "표가 바뀜"으로 보이지 않음)', dataTag({ E, M, C, OP }) === dataTag({ E, M, C }));
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);
