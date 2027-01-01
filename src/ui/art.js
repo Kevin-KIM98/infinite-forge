@@ -6,7 +6,7 @@ export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), hammer: url(
 export const loaded = { bg: false, hit: false, cardBack: false, items: false, parts: {} }; // parts의 이름은 그림 파일 이름(item_sword, item_sword_f1 …)
 
 const PART_IDS = ['sword', 'spear', 'bow', 'staff', 'helmet', 'armor', 'gloves', 'boots'];
-const PART_SHAPE = { sword: 'long', spear: 'long', staff: 'long', bow: 'tilt' }; // 나머지는 똑바로
+const PART_SHAPE = { sword: 'long', spear: 'long top', staff: 'long top', bow: 'tilt' }; // 나머지는 똑바로. top = 머리 쪽이 넓어지는 무기(넓은 형태는 덜 기울여 그린다)
 
 export const METAL_COLOR = { iron: '#8a8f98', steel: '#c3ccd6', mithril: '#7fd6e8', orichalcum: '#e0a44a', adamantium: '#b98af2' };
 // 부위 이미지는 1장씩이고, 금속 5종은 색조만 바꿔 구분한다(전용 이미지는 나중에).
@@ -25,13 +25,14 @@ const SWORD_SVG = '<svg viewBox="0 0 40 140"><polygon class="blade" points="20,0
 
 let notify = () => {};
 const requested = new Set();
+const ratio = {}; // 그림의 가로÷세로(넓은 형태를 칸 안에 맞춰 그리는 데 쓴다)
 /** 형태 그림 파일 이름: 기본은 item_부위, 그 위 형태는 item_부위_f1 … */
 const partImage = (partId, form) => 'item_' + partId + (form > 0 ? '_f' + form : '');
 function loadPart(name) {
   if (requested.has(name)) return;
   requested.add(name);
   const im = new Image();
-  im.onload = () => { loaded.parts[name] = true; notify(); };
+  im.onload = () => { loaded.parts[name] = true; ratio[name] = im.naturalWidth / im.naturalHeight; notify(); };
   im.src = url(name);
 }
 
@@ -107,6 +108,7 @@ export function stageArt(partId, metalId, partName, look) {
   if (art.tagName === 'IMG') {
     const wrap = document.createElement('span');
     wrap.className = 'part-wrap ' + (PART_SHAPE[partId] || 'flat');
+    wrap.style.setProperty('--ar', String(ratio[partImage(partId, Number(art.dataset.form))] || 0));
     wrap.appendChild(art);
     nodes.push(wrap);
   } else nodes.push(art);

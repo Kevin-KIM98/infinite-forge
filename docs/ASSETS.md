@@ -15,9 +15,11 @@
 | item_금속별 | 금속 5종 전용 장비 이미지 | - | - | 필요(지금은 색조 필터) |
 | icon_stone | 강화석 아이콘 | - | 128×128 | 필요 — 지금은 하늘색 마름모 자리표시 |
 | item_sword_f1 / f2 / f3 | 검의 형태 3단계(+10 단련 · +20 명장 · +30 전설, 배경 투명) | assets/img/item_sword_f*.webp | 높이 720 | 완료(2027-01-01) — 금속 5종은 색조 필터로 구분 |
-| item_부위_f1~f3 (검 외 7부위) | 나머지 부위의 형태 3단계 | - | - | 필요 — 지금은 기본 형태 그림 그대로(data/equipment.json의 forms로 켬) |
+| item_spear_f1~f3 / item_bow_f1~f3 / item_staff_f1~f3 | 창·활·지팡이의 형태 3단계씩(+10 단련 · +20 명장 · +30 전설, 배경 투명) | assets/img/item_*_f*.webp | 높이 720(폭 67~345) | 완료(2027-01-01) — 머리가 넓은 형태는 화면에서 덜 기울이고 조금 작게 그림 |
+| item_부위_f1~f3 (갑옷 4부위) | 투구·갑옷·장갑·신발의 형태 | - | - | 만들지 않음 — 갑옷류는 형태 변화에서 뺌(기획서 v0.20) |
 | model sword_f0~f3 | 검 네 형태의 3D 모델("3D로 보기"용) | assets/models/sword_f*.glb | 약 1.2만 삼각형, 250~460KB | 완료(2027-01-01) |
-| model 부위_f* (검 외 7부위) | 나머지 부위의 3D 모델 | - | - | 필요 — 없으면 3D 버튼이 안 보임(data/equipment.json의 models로 켬) |
+| model spear_f0~f3 / bow_f0~f3 / staff_f0~f3 | 창·활·지팡이 네 형태의 3D 모델 12개 | assets/models/*.glb | 약 1.2만 삼각형, 350~650KB(12개 합 5.3MB) | 완료(2027-01-01) — 3D 화면을 열 때 그 모델 1개만 내려받음 |
+| model 부위_f* (갑옷 4부위) | 갑옷류의 3D 모델 | - | - | 만들지 않음 — 3D 버튼이 안 보임 |
 | 빛·오라·광륜·마법진·옵션 빛 | 장비 뒤와 둘레의 빛 | 코드(CSS) | - | 코드로 그림 |
 | card_back | 카드 뒷면 | assets/img/card_back.webp | 480×720 | 완료(2027-01-01) |
 | card_front | 카드 앞면 | 코드 | - | 지금은 등급 색 테두리 + 도형 자리표시 |
@@ -60,6 +62,23 @@
 > (f2, +20 명장) Photorealistic ornate fantasy greatsword, product photograph. The whole sword is visible from pommel to blade tip, pointing straight up, perfectly centered with margin around it. Wide polished plain steel blade with a double fuller, the blade flares slightly just above the guard with two small parrying hooks, an elaborate layered steel crossguard shaped like swept-back wings, long two-handed dark leather-wrapped grip with steel bands, large sculpted steel pommel. All bare polished steel, no gold, no gemstones, no glow. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.
 
 > (f3, +30 전설) Photorealistic legendary fantasy greatsword, product photograph. The whole sword is visible from pommel to blade tip, pointing straight up, perfectly centered with margin around it. Massive majestic polished plain steel blade that widens into a leaf shape toward the tip, with a long hollow cut-out channel down the center and a serrated section just above the guard, a monumental steel crossguard shaped like spread dragon wings made of layered feather plates, long grip wrapped in dark leather with a steel spiral, crown-shaped spiked steel pommel. Entirely bare polished steel, no gold, no gemstones, no glow, no magic effects. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.
+
+**item_spear_f1~f3 / item_bow_f1~f3 / item_staff_f1~f3** — 9:16. 생성 후 배경 제거 → 무기만 잘라 높이 720으로 축소. 공통 끝 문구:
+`All bare polished steel, no gold, no gemstones, no glow. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.` (지팡이는 `no colored gemstones, no glow effects`)
+- 창 공통 앞 문구: `…, product photograph. The whole spear is visible from butt cap to spear tip, pointing straight up, perfectly vertical and centered with margin around it.`
+  - f1(단련): Photorealistic fantasy war spear … Longer and broader polished plain steel spearhead with a raised central ridge and fine engraved line work, two small upward-curving steel lugs at the base of the spearhead, steel socket with a collar ring, shaft wrapped in dark leather with steel bands, faceted steel butt spike.
+  - f2(명장): Photorealistic ornate fantasy partisan polearm spear … Wide polished plain steel spearhead with a double fuller, flanked at its base by two crescent-shaped side blades swept back like wings, an elaborate layered steel socket with long langets, shaft wrapped in dark leather with steel bands, large sculpted steel butt cap.
+  - f3(전설): Photorealistic legendary fantasy glaive spear … Massive majestic polished plain steel leaf-shaped spearhead with a long hollow cut-out channel down its center and a serrated section near its base, monumental side blades shaped like spread dragon wings made of layered feather plates, shaft wrapped in dark leather with a steel spiral, crown-shaped spiked steel butt cap.
+- 활 공통 앞 문구: `…, product photograph. The whole bow stands perfectly vertical, strung, centered with margin around it, the grip bulging to the left and the thin bowstring on the right side.` (끝에 `no arrows`)
+  - f1(단련): Photorealistic fantasy recurve war bow … Broader limbs built from two layers of polished plain steel plates with fine engraved line work, limb tips curving sharply forward with small steel hooks, dark leather-wrapped grip with two steel rings and a small steel arrow rest.
+  - f2(명장): Photorealistic ornate fantasy great war bow … Limbs built from overlapping polished plain steel plates shaped like swept-back feathers, a pair of short blade-like steel spurs just above and below the grip, elaborate layered steel riser, long dark leather-wrapped grip with steel bands, sculpted steel limb tips.
+  - f3(전설): Photorealistic legendary fantasy great war bow … Massive majestic polished plain steel limbs shaped like spread dragon wings made of layered feather plates, with hollow cut-out openings along the limbs, spiked crown-like steel limb tips, a monumental layered steel riser, grip wrapped in dark leather with a steel spiral.
+- 지팡이 공통 앞 문구: `…, product photograph. The whole staff is visible from foot cap to head, standing perfectly vertical and centered with margin around it.`
+  - f1(단련): Photorealistic fantasy mage staff … Polished plain steel shaft with fine engraved line work and two steel collars, dark leather-wrapped grip, a larger head of four curved steel prongs rising into an open cage around a big clear colorless faceted crystal, faceted steel foot cap.
+  - f2(명장): Photorealistic ornate fantasy archmage staff … Polished plain steel shaft with layered steel collars, long dark leather-wrapped grip with steel bands, an elaborate head where a steel crescent flanked by a pair of swept-back steel wings cradles a large clear colorless faceted crystal, a ring of small steel spikes beneath the head, sculpted steel foot cap.
+  - f3(전설): Photorealistic legendary fantasy archmage staff … Massive majestic polished plain steel head shaped like spread dragon wings made of layered feather plates, surrounding a tall crown of steel spikes that holds a large clear colorless faceted crystal, hollow cut-out channels in the head, polished steel shaft wrapped in dark leather with a steel spiral, crown-shaped spiked steel foot cap.
+
+**3D 모델 spear / bow / staff _f0~f3** — 검과 같은 방법(아래). 배경을 지우기 전의 그림 12장을 그대로 넣어 만들었다. 모델 1개에 19.75크레딧 × 12 = 237크레딧.
 
 **3D 모델 sword_f0~f3** — 문구 없이 위의 검 그림 4장을 그대로 넣어 Higgsfield "그림 → 3D"(가벼운 게임용, 삼각형 12,000개, 질감 포함)로 생성. 모델 1개에 19.75크레딧.
 내려받은 파일(2.5~6.5MB)은 저장소에 올리지 않고, 질감을 1024px webp로 줄인 파일만 `assets/models/`에 둔다:

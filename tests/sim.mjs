@@ -1,6 +1,6 @@
 // 확률 시뮬레이션 시험. 실행: npm test
 // 표에 적힌 확률과 실제 판정 결과가 통계 오차 범위(표준편차의 4배) 안에서 같은지 확인한다.
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { PPM, baseProbs, finalProbs, resolve } from '../src/logic/enhance.js';
 import { drawCard, itemChances, gradeSum } from '../src/logic/cards.js';
 import { rollAwaken, applyAwaken, itemStat, awakenTypeOf } from '../src/logic/awaken.js';
@@ -318,7 +318,7 @@ console.log('\n[9] 가방·카드 받기·제작·저장');
 console.log('\n[10] 장비의 모습: 강화하면 형태와 빛이 바뀌고, 붙는 물건은 없으며, 겉모습만 바꾼다');
 {
   const mk = (look, level, metal = 'iron', part = 'sword') => ({ id: 1, slot: 'weapon', part, metal, level, look });
-  const sword = Q.parts.find((p) => p.id === 'sword'), spear = Q.parts.find((p) => p.id === 'spear');
+  const sword = Q.parts.find((p) => p.id === 'sword'), spear = Q.parts.find((p) => p.id === 'spear'), helmet = Q.parts.find((p) => p.id === 'helmet');
   const ctx = { part: sword, elemCfg: EL, optCfg: OP };
   const sig = (it) => JSON.stringify(lookOf(it, O, ctx));
   check('같은 번호·같은 단계면 언제나 같은 모습', sig(mk(123456, 20)) === sig(mk(123456, 20)));
@@ -337,8 +337,16 @@ console.log('\n[10] 장비의 모습: 강화하면 형태와 빛이 바뀌고, �
     && formAt(1000000).index === Math.min(sword.forms, O.forms.length) - 1,
     O.forms.map((f) => `+${f.level}:${formAt(f.level).name}`).join(' '));
   check('하락해서 단계가 내려가면 형태도 그 단계의 것으로 돌아간다', formAt(O.forms[1].level).index === 1 && formAt(O.forms[1].level - 1).index === 0);
-  check('형태 그림이 없는 부위는 언제나 기본 형태', [0, 10, 20, 30, 999].every((lv) => formAt(lv, spear).index === 0 && formAt(lv, spear).count === 1 && formAt(lv, null).index === 0)
-    && !lookNames(mk(5, 30, 'iron', 'spear'), O, { part: spear }).some((n) => n.includes('형태')));
+  check('형태 그림이 없는 부위(갑옷류)는 언제나 기본 형태', [0, 10, 20, 30, 999].every((lv) => formAt(lv, helmet).index === 0 && formAt(lv, helmet).count === 1 && formAt(lv, null).index === 0)
+    && !lookNames(mk(5, 30, 'iron', 'helmet'), O, { part: helmet }).some((n) => n.includes('형태')));
+  check('무기 4종은 모두 네 형태와 3D 모델이 있고, 갑옷 4부위는 기본 형태만 있다(기획서 5-6-1)', Q.parts.filter((p) => p.slot === 'weapon').length === 4
+    && Q.parts.every((p) => (p.slot === 'weapon' ? p.forms === O.forms.length && p.models === O.forms.length : p.forms === undefined && p.models === undefined)));
+  check('무기마다 형태가 데이터의 단계에서 바뀐다', Q.parts.filter((p) => p.slot === 'weapon').every((p) => O.forms.every((f, i) => formAt(f.level, p).index === i && (i === 0 || formAt(f.level - 1, p).index === i - 1))));
+  const asset = (rel) => existsSync(new URL('../assets/' + rel, import.meta.url));
+  const missing = Q.parts.flatMap((p) => [
+    ...Array.from({ length: p.forms || 1 }, (_, i) => `img/item_${p.id}${i ? '_f' + i : ''}.webp`),
+    ...Array.from({ length: p.models || 0 }, (_, i) => `models/${p.id}_f${i}.glb`)]).filter((f) => !asset(f));
+  check('데이터에 적힌 형태 그림·3D 모델 파일이 모두 있다', missing.length === 0, missing.join(' '));
   check('형태 수·3D 모델 수가 데이터 범위 안', Q.parts.every((p) => (p.forms === undefined || (Number.isInteger(p.forms) && p.forms >= 1 && p.forms <= O.forms.length))
     && (p.models === undefined || (Number.isInteger(p.models) && p.models >= 0 && p.models <= (p.forms || 1)))));
 
@@ -403,9 +411,9 @@ console.log('\n[10] 장비의 모습: 강화하면 형태와 빛이 바뀌고, �
   let capOk = true;
   for (const lv of [100, 1000, 1000000]) { const L = lookOf(mk(31337, lv), O, ctx); if (!(L.aura.hue >= 0 && L.aura.hue < 360) || L.form.index !== sword.forms - 1) capOk = false; }
   check('+100만에서도 계산된다(형태는 마지막 형태, 색조는 0~359)', capOk);
-  check('다음에 모습이 바뀌는 단계 안내(검: 형태 단계 포함, 창: 빛 단계만)', nextLookLevel(0, O, sword) === 5 && nextLookLevel(5, O, sword) === 10 && nextLookLevel(10, O, sword) === 20
+  check('다음에 모습이 바뀌는 단계 안내(검: 형태 단계 포함, 투구: 빛 단계만)', nextLookLevel(0, O, sword) === 5 && nextLookLevel(5, O, sword) === 10 && nextLookLevel(10, O, sword) === 20
     && nextLookLevel(20, O, sword) === 30 && nextLookLevel(30, O, sword) === 40 && nextLookLevel(1005, O, sword) === 1010
-    && nextLookLevel(20, O, spear) === 30 && nextLookLevel(10, O, spear) === 20 && nextLookLevel(0, O, null) === 5);
+    && nextLookLevel(20, O, helmet) === 30 && nextLookLevel(10, O, helmet) === 20 && nextLookLevel(0, O, null) === 5);
   const st = newState(); st.bag.materials.iron = M.craftCost;
   check('제작할 때 모양 번호가 장비에 저장된다', craft(st, 'iron', 'sword', M, Q, 1, 654321).look === 654321 && parse(serialize(st)).items[0].look === 654321);
 }

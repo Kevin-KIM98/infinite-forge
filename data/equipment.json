@@ -3,9 +3,9 @@
   "statNames": { "weapon": "공격력", "armor": "방어력" },
   "parts": [
     { "id": "sword", "name": "검", "slot": "weapon", "forms": 4, "models": 4 },
-    { "id": "spear", "name": "창", "slot": "weapon" },
-    { "id": "bow", "name": "활", "slot": "weapon" },
-    { "id": "staff", "name": "지팡이", "slot": "weapon" },
+    { "id": "spear", "name": "창", "slot": "weapon", "forms": 4, "models": 4 },
+    { "id": "bow", "name": "활", "slot": "weapon", "forms": 4, "models": 4 },
+    { "id": "staff", "name": "지팡이", "slot": "weapon", "forms": 4, "models": 4 },
     { "id": "helmet", "name": "투구", "slot": "armor" },
     { "id": "armor", "name": "갑옷", "slot": "armor" },
     { "id": "gloves", "name": "장갑", "slot": "armor" },
