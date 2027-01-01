@@ -30,7 +30,8 @@ export function parse(text) {
     && s.bag && s.bag.materials && typeof s.bag.materials === 'object'
     && Object.values(s.bag.materials).every(isCount)
     && Array.isArray(s.items) && s.items.every((it) => it && isCount(it.id) && isCount(it.level)
-      && typeof it.metal === 'string' && typeof it.part === 'string' && typeof it.slot === 'string')
+      && typeof it.metal === 'string' && typeof it.part === 'string' && typeof it.slot === 'string'
+      && (it.look === undefined || isCount(it.look)))
     && s.cards && isCount(s.cards.left) && (s.cards.day === null || Number.isInteger(s.cards.day))
     && Array.isArray(s.graveyard) && typeof s.starterGiven === 'boolean'
     && s.fair && Array.isArray(s.fair.log) && isCount(s.fair.nonce);

@@ -9,9 +9,10 @@ import { previewAttempt, attemptEnhance } from '../src/logic/attempt.js';
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
+import { lookOf, ornamentNames, nextOrnamentLevel } from '../src/logic/look.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
-const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json');
+const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json');
 
 let pass = 0, fail = 0;
 function check(name, ok, info = '') {
@@ -288,6 +289,68 @@ console.log('\n[9] 가방·카드 받기·제작·저장');
   buryItem(st, it2, 124);
   check('파괴된 장비는 목록에서 빠지고 묘지에 기록된다', st.items.length === 1 && st.anvilId === null
     && st.graveyard.length === 1 && st.graveyard[0].id === it2.id && st.graveyard[0].level === 1);
+}
+
+console.log('\n[10] 강화 장식: 장비마다 다르고, 겉모습만 바꾼다');
+{
+  const mk = (look, level, metal = 'iron') => ({ id: 1, slot: 'weapon', part: 'sword', metal, level, look });
+  const sig = (it) => JSON.stringify(lookOf(it, O));
+  check('같은 번호·같은 단계면 언제나 같은 장식', sig(mk(123456, 20)) === sig(mk(123456, 20)));
+  check('+0~+2에는 장식이 없다', [0, 1, 2].every((lv) => ornamentNames(mk(777, lv), O).length === 0));
+  const expectCount = (lv) => O.steps.filter((s) => lv >= s.level).length;
+  check('단계별 장식 수가 데이터의 단계표와 같다', [3, 5, 7, 10, 15, 20].every((lv) => ornamentNames(mk(4242, lv), O).length === expectCount(lv)),
+    [3, 5, 7, 10, 15, 20].map((lv) => `+${lv}:${ornamentNames(mk(4242, lv), O).length}`).join(' '));
+  // 단계가 올라도 이미 붙은 장식은 바뀌지 않는다(하락했다 다시 오르면 같은 장식)
+  let stable = true;
+  for (let look = 0; look < 300; look++) {
+    const a = lookOf(mk(look, 7), O), b = lookOf(mk(look, 29), O), c = lookOf(mk(look, 3), O);
+    if (JSON.stringify(a.gems) !== JSON.stringify(b.gems) || JSON.stringify(c.gems[0]) !== JSON.stringify(b.gems[0])
+      || a.crest.id !== b.crest.id || lookOf(mk(look, 5), O).rim.hue !== b.rim.hue) stable = false;
+  }
+  check('이미 붙은 장식은 단계가 바뀌어도 그대로(내려갔다 올라와도 같음)', stable);
+
+  // 개성: 번호가 다르면 조합이 다르다
+  const N = 20000; const seen = new Set();
+  for (let i = 0; i < N; i++) seen.add(sig(mk(Math.floor(rnd() * PPM), 20)));
+  check(`+20 장비 ${N.toLocaleString()}개의 조합이 거의 전부 서로 다르다`, seen.size > N * 0.97, `서로 다른 조합 ${seen.size.toLocaleString()}개`);
+  // 각 가짓수가 고르게 나온다
+  const NL = 200000; const cnt = { color: {}, shape: {}, crest: {}, engraving: {}, halo: {} };
+  for (let i = 0; i < NL; i++) {
+    const L = lookOf(mk(Math.floor(rnd() * PPM), 20), O);
+    cnt.color[L.gems[0].color.id] = (cnt.color[L.gems[0].color.id] || 0) + 1;
+    cnt.shape[L.gems[1].shape.id] = (cnt.shape[L.gems[1].shape.id] || 0) + 1;
+    cnt.crest[L.crest.id] = (cnt.crest[L.crest.id] || 0) + 1;
+    cnt.engraving[L.engraving.id] = (cnt.engraving[L.engraving.id] || 0) + 1;
+    cnt.halo[L.halo.id] = (cnt.halo[L.halo.id] || 0) + 1;
+  }
+  const even = (obj, list) => list.every((x) => within(obj[x.id] || 0, 1 / list.length, NL));
+  check('보석 색·모양, 금장식, 문양, 광륜이 종류별로 고르게 나온다', even(cnt.color, O.gemColors) && even(cnt.shape, O.gemShapes)
+    && even(cnt.crest, O.crests) && even(cnt.engraving, O.engravings) && even(cnt.halo, O.halos),
+    Object.values(cnt.color).join(','));
+
+  // 겉모습만: 번호가 달라도 능력치·확률·판정이 같다
+  let same = true;
+  for (const lv of [0, 7, 12, 20, 56]) {
+    const a = mk(1, lv), b = mk(999999, lv);
+    if (itemStat(a, M, E) !== itemStat(b, M, E)) same = false;
+    if (JSON.stringify(previewAttempt(a, E, M)) !== JSON.stringify(previewAttempt(b, E, M))) same = false;
+    const r = { enhance: 123456, awaken: 50000, awakenType: 700000, awakenPick: 1 };
+    const ra = attemptEnhance(a, { materials: { stone: 999 } }, E, M, [], r), rb = attemptEnhance(b, { materials: { stone: 999 } }, E, M, [], r);
+    if (ra.outcome !== rb.outcome || a.level !== b.level || JSON.stringify(ra.awaken) !== JSON.stringify(rb.awaken)) same = false;
+  }
+  check('모양 번호가 달라도 능력치·확률·강화 결과·각성이 똑같다(겉모습만)', same);
+
+  // +30 이후: 상한 없이 계속 달라진다
+  const t29 = lookOf(mk(5555, 29), O), t30 = lookOf(mk(5555, 30), O), t40 = lookOf(mk(5555, 40), O);
+  check('+30부터 10단계마다 도는 보석이 늘고 색조가 돈다', t30.tier === 1 && t40.tier === 2 && t30.orbit.count === t29.orbit.count + 1
+    && t30.aura.hue !== t29.aura.hue && t40.aura.hue !== t30.aura.hue);
+  let capOk = true;
+  for (const lv of [100, 1000, 1000000]) { const L = lookOf(mk(31337, lv), O); if (L.orbit.count > O.maxOrbit || !(L.aura.hue >= 0 && L.aura.hue < 360)) capOk = false; }
+  check(`+100만에서도 계산되고 도는 보석은 ${O.maxOrbit}개를 넘지 않는다`, capOk);
+  check('다음 장식 단계 안내', nextOrnamentLevel(0, O) === 3 && nextOrnamentLevel(7, O) === 10 && nextOrnamentLevel(20, O) === 30
+    && nextOrnamentLevel(30, O) === 40 && nextOrnamentLevel(1005, O) === 1010);
+  const st = newState(); st.bag.materials.iron = M.craftCost;
+  check('제작할 때 모양 번호가 장비에 저장된다', craft(st, 'iron', 'sword', M, Q, 1, 654321).look === 654321 && parse(serialize(st)).items[0].look === 654321);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

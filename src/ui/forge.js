@@ -4,8 +4,9 @@ import { PPM, baseProbs, formatPpm, formatRoll } from '../logic/enhance.js';
 import { previewAttempt, attemptEnhance } from '../logic/attempt.js';
 import { itemStat, metalOf } from '../logic/awaken.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
-import { app, save, resetSave, today, ensureToday, rollFor, logRolls } from './store.js';
-import { IMG, loaded, METAL_COLOR, hasPartImage, partArt } from './art.js';
+import { lookOf, ornamentNames, nextOrnamentLevel } from '../logic/look.js';
+import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook } from './store.js';
+import { IMG, loaded, METAL_COLOR, hasPartImage, stageArt } from './art.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -89,17 +90,25 @@ export function renderForge() {
     btn.disabled = busy;
     $('enhanceMain').textContent = '가방에서 장비 고르기';
     $('enhanceSub').textContent = app.state.items.length ? '가진 장비를 모루에 올립니다' : '금속 5개로 장비를 만들 수 있습니다';
+    $('decoFold').hidden = true;
     return;
   }
 
   const metal = metalOf(item, M);
   stage.style.setProperty('--metal', METAL_COLOR[metal.id] || '#8a8f98');
   const photo = hasPartImage(item.part);
-  const kind = `${item.part}:${metal.id}:${photo}`;
+  // 강화 장식: 무엇이 붙는지는 look.js가 정하고(겉모습만), 장식이 달라졌을 때만 다시 그린다
+  const look = lookOf(item, app.O);
+  const kind = `${item.id}:${item.part}:${metal.id}:${photo}:${loaded.gems}:${loaded.crests}:${JSON.stringify(look)}`;
   if (art.dataset.kind !== kind) {
-    art.replaceChildren(partArt(item.part, metal.id, partOf(item).name));
+    art.replaceChildren(...stageArt(item.part, metal.id, partOf(item).name, look, partOf(item).deco, app.O));
     art.dataset.kind = kind;
   }
+  const names = ornamentNames(item, app.O);
+  $('decoFold').hidden = false;
+  $('decoSummary').textContent = `이 장비의 장식 ${names.length}개 · 다음 장식 +${num(nextOrnamentLevel(item.level, app.O))}`;
+  $('decoList').replaceChildren(...names.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
+  $('decoNext').textContent = names.length ? `모양 번호 ${item.look ?? '없음'} · 하락하면 마지막 장식이 빠지고, 다시 오르면 같은 장식이 돌아옵니다.` : `아직 장식이 없습니다. +${num(nextOrnamentLevel(item.level, app.O))}에 첫 장식이 붙습니다. 모양 번호 ${item.look ?? '없음'}`;
   art.className = 'item-art' + (photo ? ' photo' : '');
 
   const name = $('itemName');
@@ -201,8 +210,10 @@ export function renderSeedLine() {
 function buildTools() {
   const { M } = app;
   $('tools').hidden = false;
-  const give = (metalId) => {
+  const give = async (metalId) => {
     const it = { id: app.state.nextId++, slot: 'weapon', part: 'sword', metal: metalId, level: 0, madeDay: today() };
+    const look = await rollLook();
+    if (look != null) it.look = look;
     app.state.items.push(it);
     app.state.anvilId = it.id;
     return it;
@@ -214,14 +225,14 @@ function buildTools() {
     sw.className = 'sw';
     sw.style.background = METAL_COLOR[m.id];
     b.append(sw, m.name);
-    b.addEventListener('click', () => { give(m.id); save(); app.refresh(); });
+    b.addEventListener('click', async () => { await give(m.id); save(); app.refresh(); });
     $('metalChips').appendChild(b);
   }
   for (const lv of TEST_LEVELS) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = '+' + lv;
-    b.addEventListener('click', () => { (anvilItem() || give(M.metals[0].id)).level = lv; save(); app.refresh(); });
+    b.addEventListener('click', async () => { (anvilItem() || await give(M.metals[0].id)).level = lv; save(); app.refresh(); });
     $('levelChips').appendChild(b);
   }
   for (const b of document.querySelectorAll('[data-stones]')) {

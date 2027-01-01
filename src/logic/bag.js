@@ -44,8 +44,11 @@ export function canCraft(bag, metalId, metalCfg) {
   return countOf(bag, metalId) >= metalCfg.craftCost;
 }
 
-/** 금속 craftCost개로 장비 하나를 만든다. 만든 장비를 돌려준다. */
-export function craft(state, metalId, partId, metalCfg, equipCfg, dayIdx = null) {
+/**
+ * 금속 craftCost개로 장비 하나를 만든다. 만든 장비를 돌려준다.
+ * lookRoll(0~999,999) = 이 장비의 모양 번호. 강화 장식 조합을 정하며 능력치·확률과는 무관하다.
+ */
+export function craft(state, metalId, partId, metalCfg, equipCfg, dayIdx = null, lookRoll = null) {
   const metal = metalCfg.metals.find((m) => m.id === metalId);
   const part = equipCfg.parts.find((p) => p.id === partId);
   if (!metal) throw new Error('알 수 없는 금속: ' + metalId);
@@ -53,6 +56,7 @@ export function craft(state, metalId, partId, metalCfg, equipCfg, dayIdx = null)
   if (!canCraft(state.bag, metalId, metalCfg)) throw new Error(`${metal.name}이(가) 부족합니다`);
   addMaterial(state.bag, metalId, -metalCfg.craftCost);
   const item = { id: state.nextId++, slot: part.slot, part: part.id, metal: metal.id, level: 0, madeDay: dayIdx };
+  if (lookRoll != null) item.look = lookRoll;
   state.items.push(item);
   return item;
 }
@@ -63,6 +67,6 @@ export function buryItem(state, item, dayIdx = null) {
   if (state.anvilId === item.id) state.anvilId = null;
   state.graveyard.push({
     id: item.id, part: item.part, metal: item.metal, level: item.level, day: dayIdx,
-    awakenings: (item.awakenings || []).length, attempts: item.history ? item.history.attempts : 0,
+    look: item.look ?? null, awakenings: (item.awakenings || []).length, attempts: item.history ? item.history.attempts : 0,
   });
 }

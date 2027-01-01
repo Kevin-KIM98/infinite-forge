@@ -1,6 +1,6 @@
 // 시작점: 데이터·저장을 불러오고 세 화면(대장간·카드·가방)을 잇는다.
 import { STONE, countOf, grantStarter } from '../logic/bag.js';
-import { app, loadState, save, ensureToday } from './store.js';
+import { app, loadState, save, ensureToday, assignLooks } from './store.js';
 import { preloadImages } from './art.js';
 import { initForge, renderForge, renderSeedLine } from './forge.js';
 import { initCards, renderCards } from './cards.js';
@@ -36,7 +36,7 @@ function go(tab) {
 
 async function start() {
   try {
-    [app.E, app.M, app.C, app.Q] = await Promise.all(['enhance.json', 'metals.json', 'cards.json', 'equipment.json'].map(loadJson));
+    [app.E, app.M, app.C, app.Q, app.O] = await Promise.all(['enhance.json', 'metals.json', 'cards.json', 'equipment.json', 'ornaments.json'].map(loadJson));
   } catch {
     $('itemName').textContent = '데이터를 불러오지 못했습니다';
     return;
@@ -46,6 +46,7 @@ async function start() {
   app.go = go;
   if (grantStarter(app.state, app.C)) save();
   await ensureToday();
+  await assignLooks();
 
   initForge();
   initCards();

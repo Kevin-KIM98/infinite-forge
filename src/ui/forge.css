@@ -57,17 +57,86 @@ small { color: var(--muted); font-weight: 400; }
 .part-img { filter: var(--metal-filter, none); }
 .item-art img {
   height: 100%; width: auto; max-width: 78%; object-fit: contain;
-  filter: var(--metal-filter, none) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 14px rgba(255, 170, 80, 0.35));
+  filter: var(--metal-filter, none) var(--rim-filter, opacity(1)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 14px rgba(255, 170, 80, 0.35));
 }
-.item-art img.long { height: 108%; rotate: 36deg; }
-.item-art img.tilt { height: 104%; rotate: 20deg; }
-.stage.hit .item-art img { animation: hit 0.28s ease-out; }
+/* 장비 이미지와 그 위의 장식(보석·금장식·문양)을 한 덩어리로 묶어 함께 기울인다 */
+.part-wrap { position: relative; z-index: 3; display: block; flex: none; height: 100%; }
+.part-wrap img { display: block; max-width: none; }
+.part-wrap.long { height: 108%; rotate: 36deg; }
+.part-wrap.tilt { height: 104%; rotate: 20deg; }
+.stage.hit .part-wrap { animation: hit 0.28s ease-out; }
+
+/* ── 강화 장식(겉모습만, 능력치·확률과 무관). 무엇이 붙는지는 src/logic/look.js ── */
+.gem-o, .crest-o {
+  position: absolute; display: block; translate: -50% -50%; pointer-events: none;
+  background: center / contain no-repeat;
+}
+.part-wrap .gem-o { height: var(--size); aspect-ratio: 1; filter: drop-shadow(0 0 3px var(--gem)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); }
+.part-wrap .crest-o { height: var(--size); aspect-ratio: 1; background-size: 200% 200%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.75)); }
+.part-wrap.long .gem-o, .part-wrap.long .crest-o { rotate: -36deg; }
+.part-wrap.tilt .gem-o, .part-wrap.tilt .crest-o { rotate: -20deg; }
+/* 장식 이미지가 없을 때의 도형 자리표시 */
+.gem-o.ph { background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--gem) 45%, #0008 130%); border: 1px solid #f3d27a; border-radius: 50%; }
+.gem-o.ph.square { border-radius: 18%; }
+.gem-o.ph.kite { border-radius: 12%; rotate: 45deg; scale: 0.8; }
+.gem-o.ph.oval { scale: 0.8 1; }
+.crest-o.ph { background: radial-gradient(circle, #ffe9a8 0 30%, #d9a23c 32% 60%, transparent 62%); }
+.deco-engrave {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0.6; mix-blend-mode: screen;
+  background: var(--pattern) center / auto var(--tile) repeat;
+  -webkit-mask: var(--mask) center / 100% 100% no-repeat; mask: var(--mask) center / 100% 100% no-repeat;
+}
+.deco-back, .deco-orbit { position: absolute; inset: 0; pointer-events: none; }
+.deco-back { z-index: 1; }
+.deco-aura {
+  position: absolute; left: 50%; top: 50%; height: 150%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, hsl(var(--h) 95% 62% / 0.6) 0%, hsl(var(--h) 95% 55% / 0.22) 38%, transparent 66%);
+  animation: auraPulse 2.6s ease-in-out infinite alternate;
+}
+@keyframes auraPulse { from { scale: 0.9; opacity: 0.75; } to { scale: 1.06; opacity: 1; } }
+.deco-halo {
+  position: absolute; left: 50%; top: 46%; height: 112%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  --c: hsl(var(--h) 90% 76%);
+}
+.deco-halo.ring { border: 3px solid var(--c); box-shadow: 0 0 12px var(--c), inset 0 0 10px var(--c); }
+.deco-halo.double { border: 2px solid var(--c); outline: 2px solid var(--c); outline-offset: -11px; box-shadow: 0 0 10px var(--c), inset 0 0 16px hsl(var(--h) 90% 70% / 0.7); }
+.deco-halo.rays {
+  height: 150%;
+  background: repeating-conic-gradient(hsl(var(--h) 95% 80% / 0.85) 0 2.5deg, transparent 2.5deg 12deg);
+  -webkit-mask: radial-gradient(circle, transparent 34%, #000 38%, transparent 70%); mask: radial-gradient(circle, transparent 34%, #000 38%, transparent 70%);
+  animation: spin 40s linear infinite;
+}
+.deco-halo.spiked {
+  height: 136%;
+  background: repeating-conic-gradient(from -3deg, var(--c) 0 6deg, transparent 6deg 22.5deg);
+  -webkit-mask: radial-gradient(circle, transparent 40%, #000 41%, #000 46%, rgba(0, 0, 0, 0.9) 47%, transparent 69%); mask: radial-gradient(circle, transparent 40%, #000 41%, #000 46%, rgba(0, 0, 0, 0.9) 47%, transparent 69%);
+  animation: spin 60s linear infinite reverse;
+}
+@keyframes spin { to { rotate: 360deg; } }
+.deco-circle { position: absolute; left: 50%; bottom: -10%; height: 112%; aspect-ratio: 1; translate: -50% 38%; transform: rotateX(72deg); }
+.deco-circle i { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed hsl(var(--h) 95% 72%); box-shadow: 0 0 12px hsl(var(--h) 95% 60%), inset 0 0 18px hsl(var(--h) 95% 60% / 0.6); animation: spin 14s linear infinite; }
+.deco-circle i::before, .deco-circle i::after { content: ""; position: absolute; inset: 15%; border: 2px solid hsl(var(--h) 95% 72% / 0.85); }
+.deco-circle i::after { rotate: 45deg; }
+/* 도는 보석: 가로·세로를 따로 흔들어 타원으로 돈다. 뒤로 갈 때는 장비 뒤에 가려진다. */
+.deco-orbit { --dur: 2.8s; }
+.orb, .orb > i { position: absolute; inset: 0; display: block; }
+.orb { z-index: 5; animation: orbX var(--dur) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate, orbZ calc(var(--dur) * 2) linear infinite; animation-delay: calc((-1 - var(--ph)) * var(--dur) * 2); }
+.orb > i { animation: orbY var(--dur) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; animation-delay: calc((-1 - var(--ph)) * var(--dur) * 2 + var(--dur) / 2); }
+.deco-orbit.rev .orb { animation-name: orbX, orbZrev; }
+.deco-orbit.rev .orb > i { animation-delay: calc((-1 - var(--ph)) * var(--dur) * 2 - var(--dur) / 2); }
+.orb .gem-o { left: 50%; top: 46%; height: 15%; aspect-ratio: 1; filter: drop-shadow(0 0 4px var(--gem)) drop-shadow(0 0 9px var(--gem)); }
+@keyframes orbX { from { translate: -25% 0; } to { translate: 25% 0; } }
+@keyframes orbY { from { translate: 0 -17%; scale: 0.7; } to { translate: 0 17%; scale: 1.15; } }
+@keyframes orbZ { 0%, 49.9% { z-index: 2; } 50%, 100% { z-index: 5; } }
+@keyframes orbZrev { 0%, 49.9% { z-index: 5; } 50%, 100% { z-index: 2; } }
+.deco-list { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.deco-list li { padding: 5px 10px; border-radius: 999px; background: #2d241c; border: 1px solid var(--line); font-size: 13px; }
 /* 망치질 장면: 강화 버튼을 누르면 잠깐 보였다가 사라진다(결과와 확률에는 영향 없음) */
 .scene-hit { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: var(--hit-img) center 45% / cover no-repeat; }
 .stage.has-hit.hit .scene-hit { animation: hitscene 0.8s ease-out; }
 @keyframes hitscene { 0% { opacity: 1; scale: 1.06; } 45% { opacity: 0.92; scale: 1.02; } 100% { opacity: 0; scale: 1; } }
 @keyframes flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
-.item-art { height: 96px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -14px; z-index: 1; }
+.item-art { position: relative; height: 96px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -14px; z-index: 1; }
 .part-ph { display: contents; }
 .part-ph.box { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 14px; background: var(--metal); color: #1b140e; font-weight: 700; font-size: 14px; }
 .item-art svg { height: 100%; width: auto; transform: rotate(38deg); transform-origin: 50% 70%; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
@@ -170,5 +239,6 @@ th { color: var(--accent); font-weight: 600; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .item-art img, .stage.has-hit.hit .scene-hit { animation: none; }
+  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .stage.has-hit.hit .scene-hit, .deco-aura, .deco-halo, .deco-circle i { animation: none; }
+  .orb, .orb > i { animation-play-state: paused; }
 }

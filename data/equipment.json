@@ -1,14 +1,14 @@
 {
-  "_comment": "장비 부위. slot = weapon(무기, 공격력) 또는 armor(갑옷, 방어력). 제작 비용은 data/metals.json의 craftCost.",
+  "_comment": "장비 부위. slot = weapon(무기, 공격력) 또는 armor(갑옷, 방어력). 제작 비용은 data/metals.json의 craftCost. deco = 강화 장식을 붙이는 자리(그림용): gems·crest는 이미지 안 위치 [가로%, 세로%], gem·crestW는 이미지 높이 대비 크기(%), tile은 문양 한 칸 크기(%).",
   "statNames": { "weapon": "공격력", "armor": "방어력" },
   "parts": [
-    { "id": "sword", "name": "검", "slot": "weapon" },
-    { "id": "spear", "name": "창", "slot": "weapon" },
-    { "id": "bow", "name": "활", "slot": "weapon" },
-    { "id": "staff", "name": "지팡이", "slot": "weapon" },
-    { "id": "helmet", "name": "투구", "slot": "armor" },
-    { "id": "armor", "name": "갑옷", "slot": "armor" },
-    { "id": "gloves", "name": "장갑", "slot": "armor" },
-    { "id": "boots", "name": "신발", "slot": "armor" }
+    { "id": "sword", "name": "검", "slot": "weapon", "deco": { "gems": [[50, 74.5], [50, 95.5]], "crest": [50, 72], "gem": 6, "crestW": 19, "tile": 9 } },
+    { "id": "spear", "name": "창", "slot": "weapon", "deco": { "gems": [[50, 20], [50, 52]], "crest": [50, 24], "gem": 5.5, "crestW": 20, "tile": 8 } },
+    { "id": "bow", "name": "활", "slot": "weapon", "deco": { "gems": [[24, 50], [70, 6]], "crest": [24, 50], "gem": 6, "crestW": 22, "tile": 8 } },
+    { "id": "staff", "name": "지팡이", "slot": "weapon", "deco": { "gems": [[50, 17], [50, 57]], "crest": [50, 21], "gem": 6, "crestW": 22, "tile": 8 } },
+    { "id": "helmet", "name": "투구", "slot": "armor", "deco": { "gems": [[41, 33], [79, 39]], "crest": [47, 15], "gem": 13, "crestW": 40, "tile": 15 } },
+    { "id": "armor", "name": "갑옷", "slot": "armor", "deco": { "gems": [[50, 44], [50, 70]], "crest": [50, 40], "gem": 14, "crestW": 46, "tile": 15 } },
+    { "id": "gloves", "name": "장갑", "slot": "armor", "deco": { "gems": [[23, 56], [75, 56]], "crest": [23, 82], "gem": 12, "crestW": 30, "tile": 15 } },
+    { "id": "boots", "name": "신발", "slot": "armor", "deco": { "gems": [[30, 42], [72, 47]], "crest": [30, 18], "gem": 12, "crestW": 30, "tile": 15 } }
   ]
 }

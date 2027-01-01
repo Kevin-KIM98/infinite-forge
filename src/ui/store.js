@@ -6,9 +6,9 @@ import { newSeed, commitOf, fairRoll } from '../logic/fair.js';
 
 const KEY = 'infinite-forge-save-v1';
 
-/** 화면들이 함께 쓰는 것: 데이터 4개, 상태, 화면 갱신·이동 함수 */
+/** 화면들이 함께 쓰는 것: 데이터 5개, 상태, 화면 갱신·이동 함수 */
 export const app = {
-  E: null, M: null, C: null, Q: null, // data/enhance·metals·cards·equipment.json
+  E: null, M: null, C: null, Q: null, O: null, // data/enhance·metals·cards·equipment·ornaments.json
   state: null,
   testMode: new URLSearchParams(location.search).get('test') === '1',
   canRoll: !!globalThis.crypto?.subtle, // https(또는 localhost)에서만 난수를 만들 수 있다
@@ -73,4 +73,24 @@ export async function rollFor(labels) {
 /** 실제로 판정에 쓰인 숫자만 기록한다(5단계 검증 화면에서 다시 계산해 본다). */
 export function logRolls(nonce, rolls, usedLabels) {
   for (const label of usedLabels) app.state.fair.log.push([nonce, label, rolls[label]]);
+}
+
+/** 장비의 모양 번호(강화 장식 조합)를 하나 뽑는다. 난수를 못 만드는 주소에서는 null(나중에 채운다). */
+export async function rollLook() {
+  if (!app.canRoll) return null;
+  const { nonce, rolls } = await rollFor(['look']);
+  logRolls(nonce, rolls, ['look']);
+  return rolls.look;
+}
+
+/** 모양 번호가 없는 장비(예전에 만든 것)에 번호를 준다. 바뀐 게 있으면 true. */
+export async function assignLooks() {
+  let changed = false;
+  for (const it of app.state.items) {
+    if (it.look != null || !app.canRoll) continue;
+    it.look = await rollLook();
+    changed = true;
+  }
+  if (changed) save();
+  return changed;
 }

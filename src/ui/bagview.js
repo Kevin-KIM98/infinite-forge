@@ -1,7 +1,8 @@
 // 가방 화면: 가진 장비, 장비 만들기, 재료 목록. 제작 비용·능력치는 data와 src/logic에서 가져온다.
 import { countOf, canCraft, craft, materialGrades } from '../logic/bag.js';
-import { app, save, today } from './store.js';
-import { METAL_COLOR, GRADE_COLOR, partArt } from './art.js';
+import { lookOf } from '../logic/look.js';
+import { app, save, today, rollLook } from './store.js';
+import { METAL_COLOR, GRADE_COLOR, partArt, gemBadge } from './art.js';
 import { itemTitle, statText } from './forge.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,10 +10,13 @@ const num = (n) => n.toLocaleString('ko-KR');
 const pick = { metal: null, part: null }; // 만들기 칸에서 고른 것
 let notice = '';
 
-function thumb(partId, metalId, partName) {
+/** 작은 장비 그림. look(강화 장식)을 주면 테두리 빛·오라 색·첫 보석만 간단히 보여 준다. */
+function thumb(partId, metalId, partName, look = null) {
   const box = document.createElement('span');
   box.className = 'thumb';
-  box.appendChild(partArt(partId, metalId, partName));
+  box.appendChild(partArt(partId, metalId, partName, look && look.rim ? look.rim.hue : null));
+  if (look && look.aura) { box.classList.add('aura'); box.style.setProperty('--h', look.aura.hue); }
+  if (look && look.gems[0]) box.appendChild(gemBadge(look.gems[0], app.O));
   return box;
 }
 
@@ -36,7 +40,7 @@ function renderItems() {
     btn.textContent = onAnvil ? '모루 위 · 보기' : '모루에 올리기';
     btn.classList.toggle('on', onAnvil);
     btn.addEventListener('click', () => { state.anvilId = it.id; save(); app.go('forge'); });
-    li.append(thumb(it.part, it.metal, part.name), text, btn);
+    li.append(thumb(it.part, it.metal, part.name, lookOf(it, app.O)), text, btn);
     return li;
   }));
 }
@@ -116,15 +120,21 @@ export function renderBag() {
   renderMaterials();
 }
 
-function onCraft() {
+let crafting = false;
+async function onCraft() {
   const { state } = app;
+  if (crafting || !canCraft(state.bag, pick.metal, app.M)) return;
+  crafting = true;
   try {
-    const item = craft(state, pick.metal, pick.part, app.M, app.Q, today());
+    // 모양 번호: 강화 장식 조합을 정한다(겉모습만). 검증 가능한 난수로 뽑아 기록에 남긴다.
+    const item = craft(state, pick.metal, pick.part, app.M, app.Q, today(), await rollLook());
     if (state.anvilId == null) state.anvilId = item.id;
     save();
     notice = `${itemTitle(item)}을(를) 만들었습니다.` + (state.anvilId === item.id ? ' 모루에 올려 두었습니다.' : '');
   } catch (err) {
     notice = err.message;
+  } finally {
+    crafting = false;
   }
   app.refresh();
 }

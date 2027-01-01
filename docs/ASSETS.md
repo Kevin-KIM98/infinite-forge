@@ -13,6 +13,9 @@
 | item_helmet / armor / gloves / boots | 투구·갑옷·장갑·신발(배경 투명) | assets/img/item_*.webp | 긴 쪽 480 | 완료(2027-01-01) |
 | item_금속별 | 금속 5종 전용 장비 이미지 | - | - | 필요(지금은 색조 필터) |
 | icon_stone | 강화석 아이콘 | - | 128×128 | 필요 — 지금은 하늘색 마름모 자리표시 |
+| deco_gems | 장식 보석 4종(둥근·타원·사각·마름모, 2×2 한 장, 배경 투명) | assets/img/deco_gems.webp | 256×256 | 완료(2027-01-01) — 색 8종은 코드가 바꿈 |
+| deco_crests | 금장식 4종(날개·왕관·태양·덩굴, 2×2 한 장, 배경 투명) | assets/img/deco_crests.webp | 384×384 | 완료(2027-01-01) |
+| 장식의 빛·문양·광륜·마법진 | 강화 장식 나머지 | 코드(CSS·SVG) | - | 코드로 그림 |
 | card_back | 카드 뒷면 | assets/img/card_back.webp | 480×720 | 완료(2027-01-01) |
 | card_front | 카드 앞면 | 코드 | - | 지금은 등급 색 테두리 + 도형 자리표시 |
 | icon_material | 재료 17종 아이콘 | - | 128×128 | 필요 — 지금은 색 도형 |
@@ -42,3 +45,9 @@
 
 **card_back** — 2:3
 > Photorealistic ornate fantasy trading card back, flat straight-on view, the card design fills the entire frame edge to edge with no background and no perspective. Dark worn leather surface with an embossed antique bronze border and corner ornaments, and in the center a round bronze emblem showing an anvil with a crossed hammer and flames. Warm ember-orange glow in the engraved lines, rich texture, symmetrical design. No text, no letters, no numbers, no watermark, no logos.
+
+**deco_gems** — 1:1. 생성 후 회색 배경을 지우고 4칸(왼쪽 위부터 둥근·타원·사각·마름모 = data/ornaments.json의 gemShapes 순서)으로 잘라 2×2 한 장으로 합침
+> Photorealistic set of four cut gemstones arranged in a 2 by 2 grid with generous empty space between them, product photograph, straight top-down view. Top left: round brilliant cut. Top right: oval cut. Bottom left: square emerald cut. Bottom right: kite-shaped diamond cut pointing up. All four are the same vivid pure red ruby color with bright sparkling facets and strong highlights, each set in a thin polished gold bezel. Soft even studio lighting, plain solid light gray background, no cast shadow, no text, no watermark, no logos.
+
+**deco_crests** — 1:1. 같은 방법으로 처리(왼쪽 위부터 날개·왕관·태양·덩굴 = crests 순서)
+> Photorealistic set of four different ornate polished gold jewelry ornaments arranged in a 2 by 2 grid with generous empty space between them, product photograph, straight front view. Top left: a pair of small spread wings. Top right: a small royal crown. Bottom left: a round sunburst medallion with rays. Bottom right: a symmetrical filigree crest with curling vines. All made of the same bright polished yellow gold with fine engraved detail. Soft even studio lighting, plain solid light gray background, no cast shadow, no gemstones, no text, no watermark, no logos.
