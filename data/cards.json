@@ -1,0 +1,43 @@
+{
+  "_comment": "등급 확률은 ppm. 등급 안의 재료는 weight 비율로 나온다. 숨은 보정·천장 없음.",
+  "dailyCards": 10,
+  "maxStoredDays": 3,
+  "grades": [
+    { "id": "common", "name": "일반", "ppm": 600000, "pool": [
+      { "item": "iron", "qty": 1, "weight": 50 },
+      { "item": "stone", "qty": 1, "weight": 50 }
+    ]},
+    { "id": "uncommon", "name": "고급", "ppm": 250000, "pool": [
+      { "item": "steel", "qty": 1, "weight": 50 },
+      { "item": "stone", "qty": 3, "weight": 50 }
+    ]},
+    { "id": "rare", "name": "희귀", "ppm": 100000, "pool": [
+      { "item": "mithril", "qty": 1, "weight": 40 },
+      { "item": "rune_fire", "qty": 1, "weight": 15 },
+      { "item": "rune_ice", "qty": 1, "weight": 15 },
+      { "item": "rune_lightning", "qty": 1, "weight": 15 },
+      { "item": "rune_poison", "qty": 1, "weight": 15 }
+    ]},
+    { "id": "heroic", "name": "영웅", "ppm": 40000, "pool": [
+      { "item": "orichalcum", "qty": 1, "weight": 30 },
+      { "item": "blessing_dust", "qty": 1, "weight": 25 },
+      { "item": "ward_charm", "qty": 1, "weight": 20 },
+      { "item": "fixing_nail", "qty": 1, "weight": 15 },
+      { "item": "option_gem", "qty": 1, "weight": 10 }
+    ]},
+    { "id": "legendary", "name": "전설", "ppm": 9000, "pool": [
+      { "item": "adamantium", "qty": 1, "weight": 2 },
+      { "item": "blessing_hammer", "qty": 1, "weight": 1 }
+    ]},
+    { "id": "mythic", "name": "신화", "ppm": 1000, "pool": [
+      { "item": "divine_ember", "qty": 1, "weight": 4 },
+      { "item": "genesis_flame", "qty": 1, "weight": 1 }
+    ]}
+  ],
+  "itemNames": {
+    "iron": "철", "steel": "강철", "mithril": "미스릴", "orichalcum": "오리하르콘", "adamantium": "아다만티움",
+    "stone": "강화석", "rune_fire": "화염 룬", "rune_ice": "냉기 룬", "rune_lightning": "번개 룬", "rune_poison": "독 룬",
+    "option_gem": "옵션 보석", "blessing_dust": "축복의 가루", "blessing_hammer": "축복의 망치",
+    "divine_ember": "신의 불씨", "genesis_flame": "창세의 불꽃", "ward_charm": "보호 부적", "fixing_nail": "고정 못"
+  }
+}
