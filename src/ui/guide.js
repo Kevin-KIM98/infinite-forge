@@ -148,7 +148,7 @@ const PAGES = [
           line(colored(OUTCOME.success.name, OUTCOME.success.color), ` — 단계가 1 오르고 능력치가 ${E.statMultiplierPerLevel}배가 됩니다.`),
           line(colored(OUTCOME.stay.name, OUTCOME.stay.color), ' — 그대로입니다.'),
           line(colored(OUTCOME.down.name, OUTCOME.down.color), ` — 단계가 1 내려갑니다. +${E.downFromLevel}부터 생깁니다.`),
-          line(colored(OUTCOME.destroy.name, OUTCOME.destroy.color), ` — 장비가 사라집니다. +${E.destroyFromLevel}부터 생깁니다. +${E.destroyFromLevel - 1}까지는 사라지지 않습니다.`),
+          line(colored(OUTCOME.destroy.name, OUTCOME.destroy.color), ` — 장비가 사라집니다. +${E.destroyFromLevel}부터 생깁니다. +${E.destroyFromLevel - 1}까지는 사라지지 않습니다. 사라진 장비의 기록은 가방의 "묘지"에 남습니다.`),
         ]),
         p(`누르면 망치질 ${app.F.sequence.hits}번 뒤에 결과가 나옵니다. 결과는 누른 순간 이미 정해져 저장되므로, 버튼을 한 번 더 눌러 건너뛰어도 똑같습니다. 매번 바로 보고 싶으면 강화 버튼 아래의 "연출 줄이기"를 켜세요.`),
         h3('단계별 확률 (아이템 없이)'),

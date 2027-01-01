@@ -93,6 +93,19 @@
 .item-list, .mat-list { list-style: none; margin: 0; padding: 0; }
 .item-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .item-list li:last-child { border-bottom: 0; }
+/* 묘지: 파괴된 장비 기록(가방 화면) */
+.grave-sort { padding: 0 12px 8px; }
+.grave-list { list-style: none; margin: 0; padding: 0 12px; }
+.grave-list > li { border-bottom: 1px solid var(--line); }
+.grave-list > li:last-child { border-bottom: 0; }
+.fold .grave-list summary { display: flex; align-items: center; gap: 10px; padding: 8px 0; min-height: 52px; list-style: none; }
+.grave-list summary::-webkit-details-marker { display: none; }
+.grave-list summary::after { content: "›"; flex: none; width: 16px; text-align: center; color: var(--muted); font-size: 20px; transition: rotate 0.15s; }
+.grave-list details[open] > summary::after { rotate: 90deg; }
+.thumb.dead { filter: grayscale(1) brightness(0.8); }
+.grave-list .item-text small, .grave-more li { word-break: keep-all; }
+.grave-more { list-style: none; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #221b15; font-size: 13px; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
+#graveMore { width: calc(100% - 24px); margin: 8px 12px 0; }
 .item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .item-text b { font-size: 15px; }
 .item-text small { font-size: 13px; }

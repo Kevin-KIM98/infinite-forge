@@ -218,7 +218,7 @@ async function onEnhance() {
     logRolls(nonce, rolls, r.usedRolls, r.contexts);
     recordEnhance(app.state.stats, r);
     clearSlots(); // 한 번 쓰면 칸을 비운다(연타로 귀한 아이템이 나가지 않게)
-    if (r.destroyed) buryItem(app.state, item, today());
+    if (r.destroyed) buryItem(app.state, item, today(), itemStat(item, app.M, app.E)); // 묘지에 파괴 당시 모습을 남긴다
     save(); // 결과는 여기서 이미 정해지고 저장된다. 아래 연출은 보여 주는 순서일 뿐이다(건너뛰거나 창을 닫아도 결과는 같다).
     let played = false;
     if (!settings.lessFx && !motionOff()) {

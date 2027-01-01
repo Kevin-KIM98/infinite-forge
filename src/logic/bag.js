@@ -61,12 +61,30 @@ export function craft(state, metalId, partId, metalCfg, equipCfg, dayIdx = null,
   return item;
 }
 
-/** 파괴된 장비를 목록에서 빼고 묘지에 기록한다. */
-export function buryItem(state, item, dayIdx = null) {
+/**
+ * 파괴된 장비를 목록에서 빼고 묘지에 기록한다.
+ * stat = 파괴 당시 능력치(부르는 쪽이 itemStat으로 계산해 넘긴다). 너무 커서 숫자로 못 남기면 statBig만 남긴다.
+ */
+export function buryItem(state, item, dayIdx = null, stat = null) {
   state.items = state.items.filter((it) => it.id !== item.id);
   if (state.anvilId === item.id) state.anvilId = null;
-  state.graveyard.push({
+  const h = item.history || { attempts: 0, success: 0, stay: 0, down: 0 };
+  const grave = {
     id: item.id, part: item.part, metal: item.metal, level: item.level, day: dayIdx,
-    look: item.look ?? null, awakenings: (item.awakenings || []).length, attempts: item.history ? item.history.attempts : 0,
-  });
+    look: item.look ?? null, awakenings: (item.awakenings || []).length, attempts: h.attempts,
+    // 여기부터는 묘지 화면이 생기면서 더 남기는 것(그 전에 파괴된 장비에는 없다)
+    madeDay: item.madeDay ?? null,
+    history: { success: h.success, stay: h.stay, down: h.down },
+    specials: [...(item.specials || [])], ancient: item.ancient || 0, transcend: item.transcend || 0, mythicMark: !!item.mythicMark,
+  };
+  if (stat != null) { if (Number.isFinite(stat)) grave.stat = stat; else grave.statBig = true; }
+  state.graveyard.push(grave);
+  return grave;
+}
+
+/** 묘지 요약과 정렬된 목록. order = 'new'(최신순) | 'level'(단계 높은 순, 같으면 최신순) */
+export function graveView(state, order = 'new') {
+  const list = state.graveyard.map((g, i) => ({ g, i }));
+  list.sort((a, b) => (order === 'level' ? b.g.level - a.g.level : 0) || b.i - a.i);
+  return { count: list.length, best: list.reduce((m, x) => Math.max(m, x.g.level), 0), list: list.map((x) => x.g) };
 }

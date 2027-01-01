@@ -7,7 +7,7 @@ import { rollAwaken, applyAwaken, itemStat, awakenTypeOf } from '../src/logic/aw
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
 import { previewAttempt, attemptEnhance, canAddItem } from '../src/logic/attempt.js';
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
-import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem } from '../src/logic/bag.js';
+import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem, graveView } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { lookOf, ornamentNames, nextOrnamentLevel, effectsOf, effectNames, nextEffectLevel } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
@@ -291,6 +291,26 @@ console.log('\n[9] 가방·카드 받기·제작·저장');
   buryItem(st, it2, 124);
   check('파괴된 장비는 목록에서 빠지고 묘지에 기록된다', st.items.length === 1 && st.anvilId === null
     && st.graveyard.length === 1 && st.graveyard[0].id === it2.id && st.graveyard[0].level === 1);
+
+  // 묘지에 남기는 내용
+  const dead = { id: 77, slot: 'weapon', part: 'sword', metal: 'steel', level: 23, look: 4242, madeDay: 100,
+    history: { attempts: 61, success: 30, stay: 21, down: 9 }, awakenings: [{ type: 'special', detail: '빙결', atLevel: 4 }, { type: 'ancient', detail: '', atLevel: 9 }],
+    specials: ['빙결'], ancient: 1 };
+  st.items.push(dead);
+  const g = buryItem(st, dead, 130, itemStat(dead, M, E));
+  check('묘지 기록: 단계·날짜·모양 번호·시도 횟수·각성 횟수', g.level === 23 && g.day === 130 && g.look === 4242 && g.attempts === 61 && g.awakenings === 2 && g.madeDay === 100);
+  check('묘지 기록: 파괴 당시 능력치, 각성 효과, 성공·유지·하락 횟수', g.stat === itemStat(dead, M, E) && g.specials.join() === '빙결' && g.ancient === 1 && g.transcend === 0 && g.mythicMark === false
+    && g.history.success === 30 && g.history.stay === 21 && g.history.down === 9 && g.attempts === g.history.success + g.history.stay + g.history.down + 1);
+  const big = buryItem(st, { id: 78, slot: 'armor', part: 'helmet', metal: 'iron', level: 9000 }, 131, itemStat({ metal: 'iron', level: 9000 }, M, E));
+  check('능력치가 숫자로 셀 수 없이 크면 "너무 큼" 표시만 남긴다(저장해도 깨지지 않음)', big.statBig === true && !('stat' in big) && parse(serialize(st)).graveyard.slice(-1)[0].statBig === true && big.attempts === 0);
+  buryItem(st, { id: 79, slot: 'weapon', part: 'spear', metal: 'iron', level: 12 }, 131);
+  const vNew = graveView(st), vLv = graveView(st, 'level');
+  check('묘지 보기: 요약(개수·가장 높았던 단계), 최신순, 단계 높은 순', vNew.count === 4 && vNew.best === 9000 && vNew.list.map((x) => x.id).join() === `79,78,77,${it2.id}`
+    && vLv.list.map((x) => x.level).join() === '9000,23,12,1' && st.graveyard[0].id === it2.id);
+  const old = JSON.parse(serialize(st)); old.graveyard = [{ id: 5, part: 'sword', metal: 'iron', level: 14, day: 120, look: null, awakenings: 1, attempts: 20 }];
+  const oldBack = parse(JSON.stringify(old));
+  check('묘지 화면이 생기기 전의 기록도 그대로 열린다', oldBack && graveView(oldBack).best === 14 && graveView(oldBack).list[0].history === undefined);
+  check('묘지가 비어 있으면 0개', graveView(newState()).count === 0 && graveView(newState()).best === 0);
 }
 
 console.log('\n[10] 강화 장식: 장비마다 다르고, 겉모습만 바꾼다');

@@ -1,14 +1,18 @@
-// 가방 화면: 가진 장비, 장비 만들기, 재료 목록. 제작 비용·능력치는 data와 src/logic에서 가져온다.
-import { countOf, canCraft, craft, materialGrades } from '../logic/bag.js';
+// 가방 화면: 가진 장비, 묘지(파괴된 장비 기록), 장비 만들기, 재료 목록. 제작 비용·능력치는 data와 src/logic에서 가져온다.
+import { countOf, canCraft, craft, materialGrades, graveView } from '../logic/bag.js';
+import { dayLabel } from '../logic/daily.js';
 import { lookOf } from '../logic/look.js';
 import { app, save, today, rollLook } from './store.js';
 import { METAL_COLOR, GRADE_COLOR, partArt, gemBadge, hasItemIcon, itemIcon } from './art.js';
-import { itemTitle, statText } from './forge.js';
+import { itemTitle, statText, fmtStat } from './forge.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
 const pick = { metal: null, part: null }; // 만들기 칸에서 고른 것
 let notice = '';
+const GRAVE_PAGE = 20; // 묘지를 한 번에 보여 주는 줄 수
+let graveOrder = 'new', graveShown = GRAVE_PAGE;
+const graveOpen = new Set(); // 자세히 펼쳐 둔 줄(화면을 다시 그려도 유지)
 
 /** 작은 장비 그림. look(강화 장식)을 주면 테두리 빛·오라 색·첫 보석만 간단히 보여 준다. */
 function thumb(partId, metalId, partName, look = null) {
@@ -43,6 +47,67 @@ function renderItems() {
     li.append(thumb(it.part, it.metal, part.name, lookOf(it, app.O)), text, btn);
     return li;
   }));
+}
+
+/** 묘지 한 줄을 펼쳤을 때 보이는 글. 묘지 화면이 생기기 전에 파괴된 장비에는 일부 기록이 없다. */
+function graveLines(g, part) {
+  const statName = part ? app.Q.statNames[part.slot] : '능력치';
+  const out = [`파괴 당시 ${statName}: ` + (g.statBig ? '셀 수 없이 큼' : g.stat != null ? fmtStat(g.stat) : '기록 없음')];
+  if (g.specials) {
+    const got = [...g.specials];
+    if (g.ancient) got.push('고대의 힘 ×' + g.ancient);
+    if (g.transcend) got.push('초월 ×' + g.transcend);
+    if (g.mythicMark) got.push('신화 각인');
+    const tierUps = g.awakenings - g.specials.length - g.ancient - g.transcend - (g.mythicMark ? 1 : 0);
+    if (tierUps > 0) got.push('재질 승급 ' + tierUps + '회');
+    out.push(g.awakenings ? `각성 ${g.awakenings}회: ${got.join(', ')}` : '각성 없음');
+  } else out.push(g.awakenings ? `각성 ${g.awakenings}회 (내용 기록 없음)` : '각성 없음');
+  out.push(g.history
+    ? `강화 ${num(g.attempts)}회: 성공 ${num(g.history.success)} · 유지 ${num(g.history.stay)} · 하락 ${num(g.history.down)} · 파괴 1`
+    : `강화 ${num(g.attempts)}회 (성공·유지·하락 기록 없음)`);
+  if (g.madeDay != null) out.push(`만든 날 ${dayLabel(g.madeDay)}` + (g.day != null && g.day >= g.madeDay ? ` · ${num(g.day - g.madeDay + 1)}일째에 파괴` : ''));
+  out.push(`모양 번호 ${g.look ?? '없음'}`);
+  return out;
+}
+
+function renderGraves() {
+  const { state, E, M, Q } = app;
+  const v = graveView(state, graveOrder);
+  $('graveSummary').textContent = v.count ? `묘지 · 파괴된 장비 ${num(v.count)}개 · 가장 높았던 것 +${num(v.best)}` : '묘지 · 아직 파괴된 장비가 없습니다';
+  $('graveNote').textContent = v.count
+    ? '파괴된 장비의 마지막 모습과 기록입니다. 줄을 누르면 자세히 보입니다.'
+    : `강화 +${E.destroyFromLevel}부터 파괴가 생깁니다. 파괴된 장비는 사라지고 여기에 기록이 남습니다.`;
+  $('graveSort').hidden = v.count < 2;
+  for (const b of $('graveSort').children) { b.classList.toggle('on', b.dataset.order === graveOrder); b.setAttribute('aria-pressed', b.dataset.order === graveOrder); }
+  $('graveList').replaceChildren(...v.list.slice(0, graveShown).map((g) => {
+    const part = Q.parts.find((p) => p.id === g.part), metal = M.metals.find((m) => m.id === g.metal);
+    const partName = part ? part.name : g.part;
+    const li = document.createElement('li');
+    const box = document.createElement('details');
+    box.open = graveOpen.has(g.id);
+    box.addEventListener('toggle', () => { if (box.open) graveOpen.add(g.id); else graveOpen.delete(g.id); });
+    const row = document.createElement('summary');
+    // 마지막 모습: 그 단계의 장식이 붙은 그림을 흑백으로
+    const th = thumb(g.part, g.metal, partName, g.look != null ? lookOf({ look: g.look, level: g.level }, app.O) : null);
+    th.classList.add('dead');
+    const text = document.createElement('span');
+    text.className = 'item-text';
+    const name = document.createElement('b');
+    name.textContent = `${metal ? metal.name : g.metal} ${partName} +${num(g.level)}`;
+    const sub = document.createElement('small');
+    sub.textContent = `${g.day != null ? dayLabel(g.day) : '날짜 기록 없음'} · 시도 ${num(g.attempts)}회 · 각성 ${num(g.awakenings)}회`;
+    text.append(name, sub);
+    row.append(th, text);
+    const more = document.createElement('ul');
+    more.className = 'grave-more';
+    more.append(...graveLines(g, part).map((t) => { const x = document.createElement('li'); x.textContent = t; return x; }));
+    box.append(row, more);
+    li.appendChild(box);
+    return li;
+  }));
+  const left = v.count - graveShown;
+  $('graveMore').hidden = left <= 0;
+  $('graveMore').textContent = `더 보기 (${num(Math.min(GRAVE_PAGE, left))}개)`;
 }
 
 function renderCraft() {
@@ -116,6 +181,7 @@ function renderMaterials() {
 
 export function renderBag() {
   renderItems();
+  renderGraves();
   renderCraft();
   renderMaterials();
 }
@@ -141,4 +207,6 @@ async function onCraft() {
 
 export function initBag() {
   $('craftBtn').addEventListener('click', onCraft);
+  for (const b of $('graveSort').children) b.addEventListener('click', () => { graveOrder = b.dataset.order; graveShown = GRAVE_PAGE; renderGraves(); });
+  $('graveMore').addEventListener('click', () => { graveShown += GRAVE_PAGE; renderGraves(); });
 }
