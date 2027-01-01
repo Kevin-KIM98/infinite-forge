@@ -39,6 +39,14 @@
   "maxCanvasPixels": 450000,
   "slowFps": 40,
   "minQuality": 0.25,
-  "sequence": { "hits": 3, "hitMs": 260, "hushMs": 320, "crackMs": 280, "darkMs": 450, "pillarMs": 1100, "lessBurst": 0.4 },
-  "bursts": { "hit": 12, "success": 70, "stay": 14, "down": 12, "destroy": 64, "awaken": 50 }
+  "sequence": {
+    "_comment": "강화 연출(기획서 5-6). 달구기 heatMs → 망치 hits번(hitMs 간격, 내려치는 데 strikeMs, 닿는 순간 stopMs 멈춤) → 숨 고르기 hushMs → (하락·파괴 crackMs, 파괴는 tenseMs 더) → (각성 darkMs) → 결과. 세기·흔들림은 타격 차례대로",
+    "hits": 3, "heatMs": 550, "hitMs": 320, "strikeMs": 90, "stopMs": [60, 60, 90], "hitPower": [0.6, 0.8, 1.3], "shakePx": [3, 5, 9],
+    "hushMs": 550, "hushSlow": 0.35, "zoom": 0.05, "squashPx": 7,
+    "crackMs": 280, "tenseMs": 320, "tensePx": 3, "darkMs": 450, "pillarMs": 1100,
+    "pop": 1, "raysMs": 950, "morphMs": 900, "shiverPx": 4, "destroySlowMs": 420, "destroySlow": 0.22, "revealShakePx": { "success": 4, "destroy": 10 },
+    "lessBurst": 0.4,
+    "hammer": { "_comment": "망치 그림의 크기(모루 칸 높이의 비율)와 각도(0 = 똑바로 섬, 음수 = 왼쪽으로 기움). handleX·faceX·faceY는 그림 안에서 손잡이 가운데와 때리는 면의 자리(0~1), along은 타격마다 장비의 어디를 치는지(장비 반지름의 비율)", "size": 0.5, "minPx": 140, "maxPx": 280, "upDeg": -40, "hitDeg": -88, "handleX": 0.48, "faceX": 0.02, "faceY": 0.09, "along": [0.3, -0.05, 0.14] }
+  },
+  "bursts": { "heat": 22, "hit": 18, "success": 70, "stay": 14, "steam": 10, "down": 12, "wisp": 12, "destroy": 64, "awaken": 50 }
 }

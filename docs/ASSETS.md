@@ -7,7 +7,8 @@
 | id | 종류 | 파일 | 크기 | 상태 |
 |---|---|---|---|---|
 | bg_forge | 대장간 배경 | assets/img/bg_forge.webp | 1200×800 | 완료(2027-01-01) |
-| scene_hammer | 망치질 장면(화염·불꽃) | assets/img/scene_hammer.webp | 1200×800 | 완료(2027-01-01) — 강화 버튼을 누를 때 0.8초 보임 |
+| scene_hammer | 망치질 장면(화염·불꽃) | assets/img/scene_hammer.webp | 1200×800 | 완료(2027-01-01) — 시작 화면 배경(v0.18부터 강화 중에는 쓰지 않음) |
+| fx_hammer | 강화 연출에서 내 장비를 내려치는 망치(배경 투명) | assets/img/fx_hammer.webp | 223×560 | 완료(2027-01-01) — 없으면 도형 망치 |
 | item_sword | 검(배경 투명) | assets/img/item_sword.webp | 158×720 | 완료(2027-01-01) — 금속 5종은 색조 필터로 구분 |
 | item_spear / bow / staff | 창·활·지팡이(배경 투명) | assets/img/item_*.webp | 긴 쪽 720 | 완료(2027-01-01) |
 | item_helmet / armor / gloves / boots | 투구·갑옷·장갑·신발(배경 투명) | assets/img/item_*.webp | 긴 쪽 480 | 완료(2027-01-01) |
@@ -48,6 +49,9 @@
 
 **card_back** — 2:3
 > Photorealistic ornate fantasy trading card back, flat straight-on view, the card design fills the entire frame edge to edge with no background and no perspective. Dark worn leather surface with an embossed antique bronze border and corner ornaments, and in the center a round bronze emblem showing an anvil with a crossed hammer and flames. Warm ember-orange glow in the engraved lines, rich texture, symmetrical design. No text, no letters, no numbers, no watermark, no logos.
+
+**fx_hammer** — 9:16. 생성 후 배경 제거 → 망치만 잘라 높이 560으로 축소. 머리가 위, 때리는 면이 왼쪽을 보게(코드가 이 방향을 기준으로 돌린다 — `data/effects.json`의 `sequence.hammer`)
+> Photorealistic medieval blacksmith forging hammer, product photograph, exact side view. The hammer stands perfectly vertical: heavy dark forged steel cross-peen head at the top with its flat striking face pointing to the left, worn scuffed steel with soot marks, long straight hickory wooden handle pointing straight down, slightly darkened from use. The whole hammer is visible and centered with margin around it. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.
 
 **item_sword_f1 / f2 / f3** — 9:16. item_sword와 같은 끝 문구(금·보석·빛 없이 강철만). 생성 후 배경 제거 → 검만 잘라 높이 720으로 축소
 > (f1, +10 단련) Photorealistic fantasy knightly longsword, product photograph. The whole sword is visible from pommel to blade tip, pointing straight up, perfectly centered with margin around it. Broader polished plain steel blade with a deep central fuller and fine engraved line work along the fuller, a wide steel crossguard whose ends curve upward toward the blade, dark leather-wrapped grip with two steel rings, faceted steel pommel. All bare polished steel, no gold, no gemstones, no glow. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.

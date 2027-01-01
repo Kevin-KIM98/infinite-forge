@@ -2,7 +2,7 @@
 // 여기 있는 색은 그림용이다. 확률이나 능력치가 아니다.
 const url = (name) => new URL(`../../assets/img/${name}.webp`, import.meta.url).href;
 
-export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), cardBack: url('card_back'), items: url('icons_items') };
+export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), hammer: url('fx_hammer'), cardBack: url('card_back'), items: url('icons_items') };
 export const loaded = { bg: false, hit: false, cardBack: false, items: false, parts: {} }; // parts의 이름은 그림 파일 이름(item_sword, item_sword_f1 …)
 
 const PART_IDS = ['sword', 'spear', 'bow', 'staff', 'helmet', 'armor', 'gloves', 'boots'];

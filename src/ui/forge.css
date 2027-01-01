@@ -118,10 +118,6 @@ small { color: var(--muted); font-weight: 400; }
 .deco-list { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .deco-list li { padding: 5px 10px; border-radius: 999px; background: #2d241c; border: 1px solid var(--line); font-size: 13px; }
 /* 망치질 장면: 강화 버튼을 누르면 잠깐 보였다가 사라진다(결과와 확률에는 영향 없음) */
-.scene-hit { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: var(--hit-img) center 45% / cover no-repeat; }
-.stage.has-hit.hit .scene-hit { animation: hitscene 0.8s ease-out; }
-.stage.has-hit.seq.hit .scene-hit { animation-duration: 0.3s; } /* 연출의 망치 3타: 타격 사이에 장비가 보이게 짧게 */
-@keyframes hitscene { 0% { opacity: 1; scale: 1.06; } 45% { opacity: 0.92; scale: 1.02; } 100% { opacity: 0; scale: 1; } }
 @keyframes flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
 .item-art { position: relative; height: clamp(96px, 26vh, 220px); display: flex; align-items: flex-end; justify-content: center; margin-bottom: -14px; z-index: 1; }
 .part-ph { display: contents; }
@@ -173,6 +169,12 @@ small { color: var(--muted); font-weight: 400; }
 .stamp[data-outcome='down'] { --stamp: var(--down); }
 .stamp[data-outcome='destroy'] { --stamp: var(--destroy); }
 .stamp.show { animation: stamp 1.5s ease-out forwards; }
+/* 형태 변화 문구: 결과 도장 바로 아래에 조금 늦게 뜬다 */
+.form-stamp { position: absolute; left: 0; right: 0; top: calc(42% + clamp(24px, 7.5vw, 34px)); z-index: 7; margin: 0; text-align: center; pointer-events: none; opacity: 0;
+  font-size: clamp(16px, 5vw, 21px); font-weight: 800; letter-spacing: 0.02em; color: #ffe9a8; text-shadow: 0 1px 0 #000, 0 0 14px rgba(255, 210, 110, 0.95), 0 0 3px #000; }
+.form-stamp[data-up='false'] { color: #b9c4dc; text-shadow: 0 1px 0 #000, 0 0 12px rgba(120, 150, 210, 0.8), 0 0 3px #000; }
+.form-stamp.show { animation: formStamp 1.9s ease-out forwards; }
+@keyframes formStamp { 0%, 14% { opacity: 0; translate: 0 10px; } 28% { opacity: 1; translate: 0 0; } 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes stamp { 0% { opacity: 0; scale: 2.2; } 12% { opacity: 1; scale: 0.94; } 20% { scale: 1; } 70% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.04; } }
 
 /* 각성 알림 띠: 왼쪽 위의 속성 버튼과 오른쪽 위의 정보 버튼 사이에 둔다(좁으면 두 줄) */
@@ -277,7 +279,12 @@ small { color: var(--muted); font-weight: 400; }
 .stage.fx-wave .fx-tint { opacity: 1; }
 .fx-veil { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.25s;
   background: radial-gradient(70% 60% at 50% 48%, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.78) 100%); }
+.stage.seq .fx-veil { opacity: 0.55; } /* 연출 중: 둘레가 어두워져 장비에 눈이 간다 */
 .stage.hush .fx-veil { opacity: 1; }
+/* 연출 중에는 모루 칸의 버튼을 잠깐 감춘다(모루 칸을 누르면 건너뛴다) */
+.elem-btn, .info-btn, .item-sub { transition: opacity 0.2s; }
+.stage.seq .elem-btn, .stage.seq .info-btn { opacity: 0; pointer-events: none; }
+.stage.seq .item-sub { opacity: 0.35; }
 .stage.fx-dim .fx-veil { animation: dim 1s ease-out; }
 @keyframes dim { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
 .fx-dark { position: fixed; inset: 0; z-index: 24; pointer-events: none; background: #000; opacity: 0; transition: opacity 0.4s; }
@@ -339,9 +346,9 @@ th { color: var(--accent); font-weight: 600; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .stage.has-hit.hit .scene-hit, .deco-aura, .deco-halo, .deco-circle i, .deco-optglow, .result-awaken, .stage.fx-dim .fx-veil { animation: none; }
+  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .deco-aura, .deco-halo, .deco-circle i, .deco-optglow, .result-awaken, .stage.fx-dim .fx-veil { animation: none; }
   .fx-canvas { display: none; }
-  .stamp.show { animation: none; opacity: 0; }
+  .stamp.show, .form-stamp.show { animation: none; opacity: 0; }
 }
 
 /* 옵션 보석(기획서 5-5): 속성 버튼 아래의 옵션 버튼, 칸 목록, 결과 */

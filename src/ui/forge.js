@@ -7,7 +7,7 @@ import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
 import { rangeOf } from '../logic/record.js';
-import { lookOf, lookNames, nextLookLevel, effectsOf, effectNames, nextEffectLevel } from '../logic/look.js';
+import { formOf, lookOf, lookNames, nextLookLevel, effectsOf, effectNames, nextEffectLevel } from '../logic/look.js';
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, settings, saveSettings } from './store.js';
 import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
 import { IMG, loaded, METAL_COLOR, shownForm, stageArt } from './art.js';
@@ -90,9 +90,7 @@ export function renderForge() {
   btn.classList.remove('skip');
 
   stage.classList.toggle('has-bg', loaded.bg);
-  stage.classList.toggle('has-hit', loaded.hit);
   if (loaded.bg) stage.style.setProperty('--bg-img', `url("${IMG.bg}")`);
-  if (loaded.hit) stage.style.setProperty('--hit-img', `url("${IMG.hit}")`);
 
   if (!item) {
     art.className = 'item-art empty';
@@ -195,7 +193,7 @@ function applyProbsOpen() {
   $('probsToggleText').textContent = settings.probsOpen ? '접기' : '자세히';
 }
 
-function showResult(r, played) {
+function showResult(r, played, morph) {
   const o = OUTCOME[r.outcome];
   const range = rangeText(rangeOf(r.probs, r.outcome));
   const move = r.destroyed ? `+${r.levelBefore} 장비가 사라졌습니다` : `+${r.levelBefore} → +${r.levelAfter}`;
@@ -205,7 +203,7 @@ function showResult(r, played) {
   text.textContent = '';
   const strong = document.createElement('strong');
   strong.textContent = o.name;
-  text.append(strong, ` · ${move}` + (r.itemIds.length ? ` · 아이템 ${r.itemIds.length}개 사용` : ''), document.createElement('br'),
+  text.append(strong, ` · ${move}` + (morph ? ` · ${morph.name} 형태로` : '') + (r.itemIds.length ? ` · 아이템 ${r.itemIds.length}개 사용` : ''), document.createElement('br'),
     `나온 숫자 ${formatRoll(r.roll)} · ${o.name} 구간 ${range}`);
 
   const bar = $('resultBar');
@@ -228,14 +226,17 @@ function showResult(r, played) {
   stamp.classList.remove('show');
   void stamp.offsetWidth;
   stamp.classList.add('show');
+  const fs = $('formStamp'); // 형태가 바뀐 단계: 도장 아래에 한 줄 더
+  fs.classList.remove('show');
+  if (morph) { fs.textContent = `형태 변화 · ${morph.name}`; fs.dataset.up = morph.up; void fs.offsetWidth; fs.classList.add('show'); }
 
   const stage = $('stage');
   stage.style.setProperty('--flash', r.awaken ? '#ffe9a8' : o.color);
   stage.classList.remove('flash', 'hit');
   void stage.offsetWidth; // 애니메이션 다시 시작
   stage.classList.add('flash');
-  if (!played) stage.classList.add('hit'); // 연출을 본 뒤에는 망치질을 다시 보여 주지 않는다
-  reveal({ outcome: r.outcome, awaken: !!r.awaken, less: settings.lessFx, color: METAL_COLOR[r.metalBefore] });
+  if (!played) stage.classList.add('hit'); // 연출 없이 바로 결과: 장비가 한 번 튄다
+  reveal({ outcome: r.outcome, awaken: !!r.awaken, less: settings.lessFx, color: METAL_COLOR[r.metalBefore], morph });
 }
 
 async function onEnhance() {
@@ -253,12 +254,17 @@ async function onEnhance() {
     await ensureToday();
     const { nonce, rolls } = await rollFor(['enhance', 'awaken', 'awakenType', 'awakenPick']);
     const used = [...renderSlots(item)];
+    const part = app.Q.parts.find((p) => p.id === item.part), formBefore = formOf(item, app.O, part);
     const r = attemptEnhance(item, app.state.bag, app.E, app.M, used, rolls);
     logRolls(nonce, rolls, r.usedRolls, r.contexts);
     recordEnhance(app.state.stats, r);
     clearSlots(); // 한 번 쓰면 칸을 비운다(연타로 귀한 아이템이 나가지 않게)
     if (r.destroyed) buryItem(app.state, item, today(), itemStat(item, app.M, app.E)); // 묘지에 파괴 당시 모습을 남긴다
     save(); // 결과는 여기서 이미 정해지고 저장된다. 아래 연출은 보여 주는 순서일 뿐이다(건너뛰거나 창을 닫아도 결과는 같다).
+    // 형태가 바뀌는 단계인가(겉모습만. 판정과 무관하다). 새 형태 그림은 연출 동안 미리 불러 둔다
+    const formAfter = r.destroyed ? null : formOf(item, app.O, part);
+    const morph = formAfter && formAfter.index !== formBefore.index ? { up: formAfter.index > formBefore.index, name: formAfter.name } : null;
+    if (morph) shownForm(item.part, formAfter.index);
     let played = false;
     if (!settings.lessFx && !motionOff()) {
       playing = played = true;
@@ -268,13 +274,13 @@ async function onEnhance() {
       $('enhanceMain').textContent = '건너뛰기';
       $('enhanceSub').textContent = '누르면 바로 결과가 나옵니다';
       delete $('result').dataset.outcome;
-      $('resultText').textContent = '망치질 중… 결과는 이미 정해져 저장되었습니다.';
+      $('resultText').textContent = '달구고 두드리는 중… 결과는 이미 정해져 저장되었습니다.';
       $('resultBar').hidden = true;
       await playSequence({ outcome: r.outcome, awaken: !!r.awaken });
       playing = false;
     }
     if (r.destroyed) lockUntil = Date.now() + 800;
-    showResult(r, played);
+    showResult(r, played, morph);
   } catch (err) {
     $('resultText').textContent = '오류: ' + err.message;
   } finally {
