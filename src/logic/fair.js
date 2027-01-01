@@ -18,10 +18,20 @@ export async function commitOf(serverSeed) {
   return hex(await globalThis.crypto.subtle.digest('SHA-256', enc.encode(serverSeed)));
 }
 
-/** label: 'enhance' | 'awaken' | 'awakenType' | 'awakenPick' | 'cardGrade' | 'cardItem' */
+let keyCache = { seed: null, key: null }; // 같은 시드로 여러 번 계산할 때 키를 다시 만들지 않는다
+function keyOf(serverSeed) {
+  if (keyCache.seed !== serverSeed) {
+    keyCache = {
+      seed: serverSeed,
+      key: globalThis.crypto.subtle.importKey('raw', enc.encode(serverSeed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
+    };
+  }
+  return keyCache.key;
+}
+
+/** label: 'enhance' | 'awaken' | 'awakenType' | 'awakenPick' | 'cardGrade' | 'cardItem' | 'look' */
 export async function fairRoll(serverSeed, clientSeed, nonce, label) {
-  const key = await globalThis.crypto.subtle.importKey(
-    'raw', enc.encode(serverSeed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const key = await keyOf(serverSeed);
   const sig = hex(await globalThis.crypto.subtle.sign('HMAC', key, enc.encode(`${clientSeed}:${nonce}:${label}`)));
   const x = parseInt(sig.slice(0, 13), 16) / 2 ** 52; // 0 이상 1 미만
   return Math.floor(x * PPM);

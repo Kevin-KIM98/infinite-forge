@@ -13,16 +13,28 @@ export function awakenChance(item, cfg) {
 /** chanceRoll < 각성 확률이면 각성. typeRoll로 종류, pickRoll로 특수 효과를 고른다. 없으면 null */
 export function rollAwaken(item, cfg, chanceRoll, typeRoll, pickRoll) {
   if (chanceRoll >= awakenChance(item, cfg)) return null;
+  return applyAwaken(item, cfg, awakenTypeOf(cfg, typeRoll), pickRoll);
+}
+
+/** typeRoll이 고르는 각성 종류(id). 판정과 검증 화면이 함께 쓴다. */
+export function awakenTypeOf(cfg, typeRoll) {
   const total = cfg.awakenTypes.reduce((a, t) => a + t.weight, 0);
   const pick = (typeRoll / PPM) * total;
   let w = 0;
-  let type = cfg.awakenTypes[cfg.awakenTypes.length - 1];
   for (const t of cfg.awakenTypes) {
     w += t.weight;
-    if (pick < w) { type = t; break; }
+    if (pick < w) return t.id;
   }
-  return applyAwaken(item, cfg, type.id, pickRoll);
+  return cfg.awakenTypes[cfg.awakenTypes.length - 1].id;
 }
+
+/** pickRoll이 고르는 특수 효과 이름. group = 'weapon' | 'armor' */
+export function specialOf(cfg, group, pickRoll) {
+  const list = cfg.specials[group];
+  return list[Math.min(list.length - 1, Math.floor((pickRoll / PPM) * list.length))];
+}
+
+export const specialGroup = (item) => (item.slot === 'weapon' ? 'weapon' : 'armor');
 
 /** 각성 효과를 장비에 적용하고 기록을 돌려준다(장비 객체를 직접 바꾼다). */
 export function applyAwaken(item, cfg, typeId, pickRoll) {
@@ -30,8 +42,7 @@ export function applyAwaken(item, cfg, typeId, pickRoll) {
   let detail = '';
   if (typeId === 'mythic_mark' && item.mythicMark) typeId = 'ancient'; // 신화 각인은 1회만
   if (typeId === 'special') {
-    const list = cfg.specials[item.slot === 'weapon' ? 'weapon' : 'armor'];
-    detail = list[Math.min(list.length - 1, Math.floor((pickRoll / PPM) * list.length))];
+    detail = specialOf(cfg, specialGroup(item), pickRoll);
     item.specials ||= [];
     item.specials.push(detail);
   } else if (typeId === 'tier_up') {

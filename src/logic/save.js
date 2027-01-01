@@ -1,4 +1,6 @@
 // 저장 내용의 모양. 실제로 기기에 쓰고 읽는 일(localStorage)은 화면 쪽(src/ui/store.js)이 한다.
+import { newStats, validStats } from './stats.js';
+
 export const SAVE_VERSION = 1;
 
 export function newState() {
@@ -11,8 +13,11 @@ export function newState() {
     cards: { left: 0, day: null },
     starterGiven: false,
     graveyard: [],
-    // 검증 가능한 난수: 하루 단위 시드와 그날의 기록. prev = 어제 것(검증 화면은 5단계)
-    fair: { day: null, serverSeed: '', clientSeed: '', commit: '', nonce: 0, log: [], prev: null },
+    // 검증 가능한 난수: 하루 단위 시드와 그날의 기록. prev = 지난 플레이 날의 것(검증 화면에서 시드를 공개)
+    // tags = 그날 쓰인 확률 데이터의 지문. 둘 이상이면 그날 확률표가 바뀐 것
+    fair: { day: null, serverSeed: '', clientSeed: '', commit: '', nonce: 0, log: [], tags: [], prev: null },
+    // 기대치 대 실제 통계(확률·검증 화면)
+    stats: newStats(),
   };
 }
 
@@ -36,6 +41,7 @@ export function parse(text) {
     && Array.isArray(s.graveyard) && typeof s.starterGiven === 'boolean'
     && s.fair && Array.isArray(s.fair.log) && isCount(s.fair.nonce);
   if (!ok) return null;
+  if (!validStats(s.stats)) s.stats = newStats(); // 통계가 없던 예전 저장, 또는 통계만 깨진 저장
   if (!s.items.some((it) => it.id === s.anvilId)) s.anvilId = null;
   return s;
 }

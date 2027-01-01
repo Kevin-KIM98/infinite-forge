@@ -3,6 +3,7 @@
 import { newState, serialize, parse } from '../logic/save.js';
 import { dayIndex, refreshCards } from '../logic/daily.js';
 import { newSeed, commitOf, fairRoll } from '../logic/fair.js';
+import { appendLog, dataTag } from '../logic/record.js';
 
 const KEY = 'infinite-forge-save-v1';
 
@@ -41,6 +42,27 @@ export function resetSave() {
 
 export const today = () => dayIndex(Date.now());
 
+/** 확률 판정에 쓰는 데이터 묶음(기록을 다시 계산할 때 넘긴다) */
+export const cfgs = () => ({ E: app.E, M: app.M, C: app.C });
+
+/** 새 시드로 하루를 시작한다. 지금까지의 시드와 기록은 "지난 기록"이 되어 검증 화면에서 공개된다. */
+async function startDay() {
+  const s = app.state;
+  const { prev: _dropped, ...last } = s.fair;
+  const serverSeed = newSeed();
+  s.fair = {
+    day: today(), serverSeed, clientSeed: newSeed().slice(0, 16), commit: await commitOf(serverSeed),
+    nonce: 0, log: [], tags: [dataTag(cfgs())], prev: last.serverSeed ? last : null,
+  };
+}
+
+/** 시험 도구: 날이 바뀐 것처럼 시드를 넘긴다(검증 화면을 바로 써 볼 수 있게). 카드는 충전하지 않는다. */
+export async function passDayForTest() {
+  if (!app.canRoll) return;
+  await startDay();
+  save();
+}
+
 let dayJob = null;
 /** 날이 바뀌었으면 카드를 충전하고 그날의 시드를 새로 만든다(시드 해시를 먼저 정해 둔다). */
 export function ensureToday() {
@@ -48,13 +70,13 @@ export function ensureToday() {
     const s = app.state;
     let changed = refreshCards(s.cards, Date.now(), app.C) > 0;
     if (app.canRoll && (s.fair.day !== today() || !s.fair.serverSeed)) {
-      const { prev: _dropped, ...yesterday } = s.fair;
-      const serverSeed = newSeed();
-      s.fair = {
-        day: today(), serverSeed, clientSeed: newSeed().slice(0, 16), commit: await commitOf(serverSeed),
-        nonce: 0, log: [], prev: yesterday.serverSeed ? yesterday : null,
-      };
+      await startDay();
       changed = true;
+    } else if (app.canRoll) {
+      // 하루 중에 확률 데이터가 바뀌었으면(게임 업데이트) 지문을 하나 더 남긴다
+      const tag = dataTag(cfgs());
+      s.fair.tags ||= [];
+      if (s.fair.tags[s.fair.tags.length - 1] !== tag) { s.fair.tags.push(tag); changed = true; }
     }
     if (changed) save();
     return changed;
@@ -70,14 +92,10 @@ export async function rollFor(labels) {
   return { nonce, rolls: Object.fromEntries(labels.map((l, i) => [l, values[i]])) };
 }
 
-/** 실제로 판정에 쓰인 숫자만 기록한다(5단계 검증 화면에서 다시 계산해 본다). */
-/** context = 강화 판정 때의 단계와 올린 아이템. 확률 구간을 다시 계산할 수 있게 함께 남긴다. */
-export function logRolls(nonce, rolls, usedLabels, context = null) {
-  for (const label of usedLabels) {
-    const entry = [nonce, label, rolls[label]];
-    if (context && label === 'enhance') entry.push(context);
-    app.state.fair.log.push(entry);
-  }
+/** 실제로 판정에 쓰인 숫자만 기록한다(검증 화면에서 다시 계산해 본다). */
+/** contexts = 용도마다 함께 남길 내용(그때의 단계·아이템·결과 등). 확률 구간과 결과를 다시 계산할 수 있게 한다. */
+export function logRolls(nonce, rolls, usedLabels, contexts = {}) {
+  appendLog(app.state.fair.log, nonce, rolls, usedLabels, contexts);
 }
 
 /** 장비의 모양 번호(강화 장식 조합)를 하나 뽑는다. 난수를 못 만드는 주소에서는 null(나중에 채운다). */

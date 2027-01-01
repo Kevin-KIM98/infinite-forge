@@ -1,7 +1,7 @@
 // 강화 한 번의 전체 처리. 화면 코드 없이 숫자만 다룬다(나중에 서버로 그대로 옮긴다).
 // 화면에 미리 보여 주는 확률(previewAttempt)과 실제 판정(attemptEnhance)이 같은 함수를 쓴다.
 import { PPM, finalProbs, resolve, stoneCost } from './enhance.js';
-import { awakenChance, rollAwaken } from './awaken.js';
+import { awakenChance, rollAwaken, specialGroup } from './awaken.js';
 import { STONE, countOf, addMaterial } from './bag.js';
 
 /** 강화 버튼을 누르기 전에 보여 줄 값: 최종 확률 4개, 성공 시 각성 확률, 강화석 비용 */
@@ -49,6 +49,7 @@ export function canAddItem(item, bag, enhanceCfg, itemIds, newId) {
  * itemIds = 이번 시도에 올린 강화 아이템. 결과와 상관없이 가방에서 빠진다.
  * bag = { materials: { stone: 수량, ... } }, rolls = { enhance, awaken, awakenType, awakenPick } (각각 0 이상 1,000,000 미만 정수)
  * 돌려주는 값의 usedRolls = 이번 판정에 실제로 쓰인 난수 이름(검증 기록용).
+ * contexts = 난수 이름마다 기록에 함께 남길 내용(그때의 단계·아이템·금속과 결과). 검증 화면이 이것으로 다시 계산한다.
  */
 export function attemptEnhance(item, bag, enhanceCfg, metalCfg, itemIds, rolls) {
   const { probs, awakenPpm, cost } = previewAttempt(item, enhanceCfg, metalCfg, itemIds);
@@ -60,8 +61,11 @@ export function attemptEnhance(item, bag, enhanceCfg, metalCfg, itemIds, rolls) 
   for (const id of itemIds) addMaterial(bag, id, -1);
 
   const levelBefore = item.level;
+  const metalBefore = item.metal;
+  const hadMark = !!item.mythicMark;
   const outcome = resolve(probs, rolls.enhance);
   const usedRolls = ['enhance'];
+  const contexts = { enhance: { lv: levelBefore, items: [...itemIds], o: outcome } };
   let awaken = null;
 
   item.history ||= { attempts: 0, success: 0, stay: 0, down: 0 };
@@ -72,17 +76,22 @@ export function attemptEnhance(item, bag, enhanceCfg, metalCfg, itemIds, rolls) 
     item.level += 1;
     usedRolls.push('awaken');
     awaken = rollAwaken(item, metalCfg, rolls.awaken, rolls.awakenType, rolls.awakenPick);
+    contexts.awaken = { m: metalBefore, o: awaken ? 1 : 0 };
     if (awaken) {
       usedRolls.push('awakenType');
-      if (awaken.type === 'special') usedRolls.push('awakenPick');
+      contexts.awakenType = { o: awaken.type, had: hadMark ? 1 : 0 };
+      if (awaken.type === 'special') {
+        usedRolls.push('awakenPick');
+        contexts.awakenPick = { s: specialGroup(item), o: awaken.detail };
+      }
     }
   } else if (outcome === 'down') {
     item.level -= 1;
   }
 
   return {
-    outcome, probs, awakenPpm, cost, awaken, usedRolls, itemIds: [...itemIds],
-    roll: rolls.enhance, levelBefore, levelAfter: item.level,
+    outcome, probs, awakenPpm, cost, awaken, usedRolls, contexts, itemIds: [...itemIds],
+    roll: rolls.enhance, levelBefore, levelAfter: item.level, metalBefore,
     destroyed: outcome === 'destroy',
   };
 }

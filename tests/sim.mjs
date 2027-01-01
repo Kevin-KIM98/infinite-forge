@@ -3,13 +3,15 @@
 import { readFileSync } from 'node:fs';
 import { PPM, baseProbs, finalProbs, resolve } from '../src/logic/enhance.js';
 import { drawCard, itemChances, gradeSum } from '../src/logic/cards.js';
-import { rollAwaken, applyAwaken, itemStat } from '../src/logic/awaken.js';
+import { rollAwaken, applyAwaken, itemStat, awakenTypeOf } from '../src/logic/awaken.js';
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
 import { previewAttempt, attemptEnhance, canAddItem } from '../src/logic/attempt.js';
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { lookOf, ornamentNames, nextOrnamentLevel } from '../src/logic/look.js';
+import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
+import { dataTag, appendLog, cardContexts, replayLog, verifyDay } from '../src/logic/record.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json');
@@ -410,6 +412,133 @@ console.log('\n[11] 강화 아이템 올리기: 차감, 제한, 헛되이 쓰는
     if (r.ok !== changed) sound = false;
   }
   check('올릴 수 있음 = 최종 확률이 바뀜 (10개 단계 × 모든 2개 조합 × 6종)', sound);
+}
+
+console.log('\n[12] 기대치 대 실제 통계: 정상 범위 판단과 저장');
+{
+  const mk = (level, metal = 'iron') => ({ id: 1, slot: 'weapon', part: 'sword', metal, level });
+  const R = () => ({ enhance: roll(), awaken: roll(), awakenType: roll(), awakenPick: roll() });
+  const st = newStats();
+  const n = 200000; const bag = { materials: { stone: 1e12, divine_ember: n, ward_charm: n } };
+  let succ = 0, awk = 0;
+  for (let i = 0; i < n; i++) {
+    const lv = [3, 9, 10, 20, 56][i % 5];
+    const r = attemptEnhance(mk(lv, i % 2 ? 'iron' : 'adamantium'), bag, E, M, lv === 56 ? ['divine_ember', 'ward_charm'] : [], R());
+    recordEnhance(st, r);
+    if (r.outcome === 'success') succ++; if (r.awaken) awk++;
+  }
+  const { rows, total } = enhanceRows(st);
+  check('단계를 10단계씩 묶는다(+0~9, +10~19, +20~29, +50~59)', rows.map((r) => r.label).join(' ') === '+0~9 +10~19 +20~29 +50~59' && bandOf(9) === 0 && bandOf(10) === 1, rows.map((r) => `${r.label}:${r.n}`).join(' '));
+  check('묶음별 시도 수의 합 = 전체, 실제 횟수의 합 = 시도 수', total.n === n && rows.reduce((a, r) => a + r.n, 0) === n && OUTCOMES.reduce((a, k) => a + total[k].actual, 0) === n && total.success.actual === succ);
+  const p20 = finalProbs(20, E, []), p56 = finalProbs(56, E, ['divine_ember', 'ward_charm']);
+  check('기대 횟수 = 그때 보였던 확률의 합(아이템 보정 포함)', Math.abs(rows[2].success.expected - (n / 5) * p20.success / PPM) < 1e-6 && Math.abs(rows[3].success.expected - (n / 5) * p56.success / PPM) < 1e-6 && rows[3].destroy.expected === 0, `+50~59 성공 기대 ${rows[3].success.expected.toFixed(1)} 실제 ${rows[3].success.actual}`);
+  check('20만 번: 모든 묶음·모든 결과가 정상 범위(표준편차 4배) 안', [...rows, total].every((r) => OUTCOMES.every((k) => r[k].ok)), OUTCOMES.map((k) => `${k} ${total[k].expected.toFixed(0)}/${total[k].actual}`).join(' '));
+  const aw = Object.entries(st.awaken).map(([m, c]) => [m, judge(c)]);
+  check('각성: 금속별로 세고(성공한 횟수 기준) 정상 범위 안', aw.length === 2 && aw.every(([, j]) => j.ok) && aw.reduce((a, [, j]) => a + j.n, 0) === succ && aw.reduce((a, [, j]) => a + j.actual, 0) === awk, aw.map(([m, j]) => `${m} ${j.expected.toFixed(0)}/${j.actual}`).join(' '));
+  const ironJ = judge(st.awaken.iron);
+  check('각성 기대 횟수 = 성공 횟수 × 그 금속의 확률', Math.abs(ironJ.expected - ironJ.n * M.metals[0].awakenPpm / PPM) < 1e-6);
+  // 속임수가 있으면 잡아내는가
+  check('확률이 41%인데 절반이 성공했다면 "범위 밖"', !judge({ n: 10000, a: 5000, e: 10000 * 410000, v: 10000 * Math.round(410000 * 590000 / PPM) }).ok);
+  check('확률 0%인 결과가 한 번이라도 나오면 "범위 밖"', !judge({ n: 50, a: 1, e: 0, v: 0 }).ok && judge({ n: 50, a: 0, e: 0, v: 0 }).ok);
+  check('확률 100%인데 한 번이라도 빠지면 "범위 밖"', !judge({ n: 50, a: 49, e: 50 * PPM, v: 0 }).ok && judge({ n: 50, a: 50, e: 50 * PPM, v: 0 }).ok);
+  const few = judge({ n: 3, a: 3, e: 3 * 500000, v: 3 * 250000 });
+  check('횟수가 적으면 범위가 넓다(3번 중 3번 성공도 정상)', few.ok && few.low === 0 && few.high === 3);
+  // 카드
+  const cs = newStats(); const cn = 100000;
+  for (let i = 0; i < cn; i++) recordCard(cs, C, drawCard(C, roll(), roll()));
+  const cj = C.grades.map((g) => judge(cs.cards.grades[g.id]));
+  check('카드 10만 장: 등급별 기대 장수 = 확률 × 장수, 실제가 정상 범위 안', cs.cards.n === cn && cj.every((j, i) => j.ok && Math.abs(j.expected - cn * C.grades[i].ppm / PPM) < 1e-6) && cj.reduce((a, j) => a + j.actual, 0) === cn, cj.map((j) => `${j.expected.toFixed(0)}/${j.actual}`).join(' '));
+  // 저장
+  check('빈 통계·쌓인 통계는 쓸 수 있는 모양', validStats(newStats()) && validStats(st) && validStats(cs));
+  check('깨진 통계는 걸러 낸다', !validStats(null) && !validStats({ enhance: {}, awaken: {} }) && !validStats({ ...newStats(), awaken: { iron: { n: 1, a: 2, e: 0, v: 0 } } }) && !validStats({ ...newStats(), enhance: { 0: { success: { n: 1 } } } }));
+  const state = newState(); state.items.push(mk(5)); state.bag.materials.stone = 7; state.stats = st;
+  const back = parse(serialize(state));
+  check('통계를 저장했다 불러와도 그대로', JSON.stringify(back.stats) === JSON.stringify(st));
+  const old = JSON.parse(serialize(state)); delete old.stats; delete old.fair.tags;
+  const oldBack = parse(JSON.stringify(old));
+  check('통계가 없던 예전 저장: 장비·재료는 그대로, 통계만 빈 것으로 채움', oldBack && oldBack.items.length === 1 && oldBack.items[0].level === 5 && oldBack.bag.materials.stone === 7 && JSON.stringify(oldBack.stats) === JSON.stringify(newStats()));
+  const broken = JSON.parse(serialize(state)); broken.stats = { enhance: 'x' };
+  check('통계만 깨진 저장: 나머지는 살리고 통계만 새로', parse(JSON.stringify(broken)).items.length === 1 && validStats(parse(JSON.stringify(broken)).stats));
+}
+
+console.log('\n[13] 기록 검증: 공개된 시드로 숫자와 결과를 다시 계산');
+{
+  const cfgs = { E, M, C };
+  const serverSeed = newSeed(), clientSeed = newSeed().slice(0, 16);
+  const rec = { serverSeed, clientSeed, commit: await commitOf(serverSeed), nonce: 0, log: [], tags: [dataTag(cfgs)] };
+  const rollFor = async (labels) => { const nonce = rec.nonce++; const rolls = {}; for (const l of labels) rolls[l] = await fairRoll(serverSeed, clientSeed, nonce, l); return { nonce, rolls }; };
+  const results = new Map();
+  const bag = { materials: { stone: 1e9, blessing_hammer: 999, ward_charm: 999, fixing_nail: 999, genesis_flame: 999 } };
+  const armor = { id: 2, slot: 'armor', part: 'armor', metal: 'iron', level: 0 };
+  let sword = { id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 0 };
+  let awakened = 0, replacedSeen = 0;
+  for (let i = 0; i < 700; i++) {
+    const it = i % 3 === 2 ? armor : sword;
+    const items = it.level >= 20 ? (i % 7 === 0 ? ['genesis_flame'] : ['blessing_hammer', 'ward_charm', 'fixing_nail']) : it.level >= 12 ? ['ward_charm'] : [];
+    const { nonce, rolls } = await rollFor(['enhance', 'awaken', 'awakenType', 'awakenPick']);
+    const hadMark = !!it.mythicMark;
+    const r = attemptEnhance(it, bag, E, M, items, rolls);
+    appendLog(rec.log, nonce, rolls, r.usedRolls, r.contexts);
+    results.set(nonce, r);
+    if (r.awaken) { awakened++; if (hadMark && awakenTypeOf(M, rolls.awakenType) === 'mythic_mark') replacedSeen++; }
+    if (r.destroyed) sword = { id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 0 };
+  }
+  const cards = new Map(); const cstate = newState(); cstate.cards.left = 60;
+  for (let i = 0; i < 60; i++) {
+    const { nonce, rolls } = await rollFor(['cardGrade', 'cardItem']);
+    const card = drawOne(cstate, C, rolls.cardGrade, rolls.cardItem);
+    appendLog(rec.log, nonce, rolls, ['cardGrade', 'cardItem'], cardContexts(card));
+    cards.set(nonce, card);
+  }
+  { const { nonce, rolls } = await rollFor(['look']); appendLog(rec.log, nonce, rolls, ['look']); }
+
+  const v = await verifyDay(rec, cfgs);
+  check('하루치(강화 700 + 카드 60 + 모양 1) 검증 통과', v.ok && v.commitOk && v.badRolls.length === 0 && v.badOutcomes.length === 0 && !v.tableChanged && v.skipped === 0, `숫자 ${v.rolls}개, 결과 ${v.outcomes}개 일치, 각성 ${awakened}회`);
+  check('기록된 숫자 수 = 다시 계산한 수, 시도 수 = 761', v.rolls === rec.log.length && v.attempts === 761 && v.unknown === 0);
+  const again = replayLog(rec.log, cfgs);
+  const enh = again.filter((a) => a.kind === 'enhance');
+  check('다시 계산한 강화 결과·확률 = 실제 판정 때의 것(700번 전부)', enh.length === 700 && enh.every((a) => { const r = results.get(a.nonce); return a.outcome === r.outcome && JSON.stringify(a.probs) === JSON.stringify(r.probs) && a.level === r.levelBefore && a.roll >= a.range[0] && a.roll < a.range[1]; }));
+  check('다시 계산한 각성(일어남·종류·특수 효과) = 실제', enh.every((a) => { const r = results.get(a.nonce); return !!a.awaken === (r.outcome === 'success') && (!a.awaken || a.awaken.happened === !!r.awaken) && (!r.awaken || (a.awakenType.type === r.awaken.type && (r.awaken.type !== 'special' || a.awakenPick.detail === r.awaken.detail))); }) && awakened > 5, `신화 각인 대체 ${replacedSeen}회`);
+  check('다시 계산한 카드 = 실제로 받은 카드(60장 전부)', again.filter((a) => a.kind === 'card').every((a) => JSON.stringify(a.card) === JSON.stringify(cards.get(a.nonce))) && again.filter((a) => a.kind === 'card').length === 60);
+  check('창세의 불꽃을 올린 시도는 성공 구간이 0~100', enh.some((a) => a.items.includes('genesis_flame')) && enh.filter((a) => a.items.includes('genesis_flame')).every((a) => a.outcome === 'success' && a.range[0] === 0 && a.range[1] === PPM));
+
+  // 고친 기록은 잡아낸다
+  const copy = () => JSON.parse(JSON.stringify(rec));
+  let t = copy(); t.log[10][2] = (t.log[10][2] + 1) % PPM;
+  let tv = await verifyDay(t, cfgs);
+  check('숫자를 하나 고치면 잡아낸다', !tv.ok && tv.badRolls.length === 1 && tv.badRolls[0].nonce === t.log[10][0]);
+  t = copy(); const fi = t.log.findIndex((e) => e[1] === 'enhance' && e[3].o !== 'success'); t.log[fi][3].o = 'success';
+  tv = await verifyDay(t, cfgs);
+  check('결과를 "성공"으로 고치면 잡아낸다(숫자는 그대로여도)', !tv.ok && tv.badRolls.length === 0 && tv.badOutcomes.length === 1 && tv.badOutcomes[0] === t.log[fi][0]);
+  t = copy(); const ci = t.log.findIndex((e) => e[1] === 'cardGrade'); t.log[ci][3].o = 'legendary' === t.log[ci][3].o ? 'common' : 'legendary';
+  check('카드 등급을 고치면 잡아낸다', (await verifyDay(t, cfgs)).badOutcomes.length === 1);
+  t = copy(); t.serverSeed = newSeed();
+  tv = await verifyDay(t, cfgs);
+  check('시드를 바꿔치기하면 해시가 맞지 않는다', !tv.ok && !tv.commitOk);
+  t = copy(); t.log.push([...t.log[0]]);
+  check('같은 시도를 두 번 적으면 잡아낸다', !(await verifyDay(t, cfgs)).ok);
+  t = copy(); t.nonce = 5;
+  check('시도 번호가 그날 뽑은 수를 넘으면 잡아낸다', !(await verifyDay(t, cfgs)).ok);
+  t = copy(); t.log = t.log.filter((e) => e[0] !== 3);
+  tv = await verifyDay(t, cfgs);
+  check('기록에서 빠진 시도 번호는 개수로 알려 준다', tv.ok && tv.skipped === 1);
+
+  // 확률표가 바뀐 경우
+  const E2 = { ...E, successBase: E.successBase - 0.01 };
+  tv = await verifyDay(rec, { E: E2, M, C });
+  check('확률표가 바뀌면 결과 비교는 "비교 불가", 숫자 검증은 그대로', tv.tableChanged && tv.ok && tv.badRolls.length === 0 && tv.commitOk, `달라진 결과 ${tv.badOutcomes.length}개`);
+  check('확률 데이터의 지문: 같으면 같고, 숫자 하나만 달라도 다르다', dataTag(cfgs) === dataTag({ E: load('enhance.json'), M, C }) && dataTag(cfgs) !== dataTag({ E: E2, M, C }) && /^[0-9a-f]{8}$/.test(dataTag(cfgs)));
+  t = copy(); t.tags.push('00000000');
+  check('그날 지문이 둘이면(하루 중에 확률표가 바뀜) "비교 불가"', (await verifyDay(t, cfgs)).tableChanged);
+  // 결과를 남기지 않던 예전 기록
+  t = copy(); delete t.tags; t.log = t.log.map((e) => (e[1] === 'enhance' ? [e[0], e[1], e[2], { lv: e[3].lv, items: e[3].items }] : e.slice(0, 3)));
+  tv = await verifyDay(t, cfgs);
+  check('결과를 남기지 않던 예전 기록: 숫자만 검증하고 결과는 "비교할 수 없음"으로 센다', tv.ok && tv.badRolls.length === 0 && tv.outcomes === 0 && tv.unknown > 700);
+  // 신화 각인이 이미 있을 때
+  const mm = Math.floor(PPM * 0.95);
+  const a2 = replayLog([[0, 'enhance', 0, { lv: 0, items: [], o: 'success' }], [0, 'awaken', 0, { m: 'iron', o: 1 }], [0, 'awakenType', mm, { o: 'ancient', had: 1 }]], cfgs)[0];
+  const a3 = replayLog([[0, 'enhance', 0, { lv: 0, items: [], o: 'success' }], [0, 'awaken', 0, { m: 'iron', o: 1 }], [0, 'awakenType', mm, { o: 'ancient', had: 0 }]], cfgs)[0];
+  check('신화 각인을 이미 가진 장비: 다시 나오면 고대의 힘으로 대체된 것이 맞다고 본다', awakenTypeOf(M, mm) === 'mythic_mark' && a2.awakenType.replaced && a2.checks.every((c) => c === 'ok') && a3.checks.includes('diff'));
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

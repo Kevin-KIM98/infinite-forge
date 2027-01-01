@@ -3,6 +3,8 @@ import { formatPpm } from '../logic/enhance.js';
 import { itemChances } from '../logic/cards.js';
 import { msUntilNextDay } from '../logic/daily.js';
 import { drawOne, materialGrades } from '../logic/bag.js';
+import { recordCard } from '../logic/stats.js';
+import { cardContexts } from '../logic/record.js';
 import { app, save, ensureToday, rollFor, logRolls } from './store.js';
 import { IMG, loaded, METAL_COLOR, GRADE_COLOR } from './art.js';
 
@@ -38,7 +40,8 @@ function showFront(card) {
 async function drawCardNow() {
   const { nonce, rolls } = await rollFor(['cardGrade', 'cardItem']);
   const card = drawOne(app.state, app.C, rolls.cardGrade, rolls.cardItem);
-  logRolls(nonce, rolls, ['cardGrade', 'cardItem']);
+  logRolls(nonce, rolls, ['cardGrade', 'cardItem'], cardContexts(card));
+  recordCard(app.state.stats, app.C, card);
   recent.unshift(card);
   recent.length = Math.min(recent.length, LOG_MAX);
   return card;

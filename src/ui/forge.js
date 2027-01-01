@@ -2,7 +2,8 @@
 // 이 파일에는 확률 숫자를 적지 않는다(표시와 판정이 같은 함수를 쓰게 하기 위해).
 import { PPM, baseProbs, formatPpm, formatRoll } from '../logic/enhance.js';
 import { previewAttempt, attemptEnhance } from '../logic/attempt.js';
-import { itemStat, metalOf, rollAwaken } from '../logic/awaken.js';
+import { itemStat, metalOf, rollAwaken, specialGroup } from '../logic/awaken.js';
+import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
 import { lookOf, ornamentNames, nextOrnamentLevel } from '../logic/look.js';
@@ -200,7 +201,8 @@ async function onEnhance() {
     const { nonce, rolls } = await rollFor(['enhance', 'awaken', 'awakenType', 'awakenPick']);
     const used = [...renderSlots(item)];
     const r = attemptEnhance(item, app.state.bag, app.E, app.M, used, rolls);
-    logRolls(nonce, rolls, r.usedRolls, { lv: r.levelBefore, items: used });
+    logRolls(nonce, rolls, r.usedRolls, r.contexts);
+    recordEnhance(app.state.stats, r);
     clearSlots(); // 한 번 쓰면 칸을 비운다(연타로 귀한 아이템이 나가지 않게)
     if (r.destroyed) { buryItem(app.state, item, today()); lockUntil = Date.now() + 800; }
     save();
@@ -257,8 +259,11 @@ function buildTools() {
     const item = anvilItem();
     if (!item || !app.canRoll) return;
     const { nonce, rolls } = await rollFor(['awakenType', 'awakenPick']);
-    rollAwaken(item, M, 0, rolls.awakenType, rolls.awakenPick); // 각성 확률만 건너뛰고 종류는 정상 판정
-    logRolls(nonce, rolls, ['awakenType', 'awakenPick']);
+    const had = item.mythicMark ? 1 : 0;
+    const rec = rollAwaken(item, M, 0, rolls.awakenType, rolls.awakenPick); // 각성 확률만 건너뛰고 종류는 정상 판정
+    const special = rec.type === 'special';
+    logRolls(nonce, rolls, special ? ['awakenType', 'awakenPick'] : ['awakenType'],
+      { awakenType: { o: rec.type, had }, awakenPick: { s: specialGroup(item), o: rec.detail } });
     save(); app.refresh();
   });
   $('toolReset').addEventListener('click', () => { resetSave(); location.reload(); });
