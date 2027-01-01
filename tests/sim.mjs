@@ -9,12 +9,13 @@ import { previewAttempt, attemptEnhance, canAddItem } from '../src/logic/attempt
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem, graveView } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
+import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
 import { lookOf, ornamentNames, nextOrnamentLevel, effectsOf, effectNames, nextEffectLevel } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, appendLog, cardContexts, replayLog, verifyDay } from '../src/logic/record.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
-const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json');
+const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json');
 
 let pass = 0, fail = 0;
 function check(name, ok, info = '') {
@@ -606,6 +607,49 @@ console.log('\n[14] 강화 이펙트: 단계마다 쌓이고, 겉모습만 바�
   // 겉모습만: 이펙트가 있든 없든 확률·능력치·결과가 같다(판정 함수는 effects.json을 받지 않는다)
   const a = mk(1, 56), b = mk(999999, 56);
   check('이펙트가 달라도 확률·능력치가 같다(겉모습만)', sig(1, 56) !== sig(999999, 56) && JSON.stringify(previewAttempt(a, E, M)) === JSON.stringify(previewAttempt(b, E, M)) && itemStat(a, M, E) === itemStat(b, M, E));
+}
+
+console.log('\n[15] 속성 룬: 확정으로 붙고, 겉모습과 이름표만 바꾼다');
+{
+  const runes = EL.elements.map((e) => e.rune);
+  const cardItems = new Set(C.grades.flatMap((g) => g.pool.map((x) => x.item)));
+  check('속성 4종의 룬이 모두 카드에서 나오고 이름이 있다', EL.elements.length === 4 && runes.every((r) => cardItems.has(r) && C.itemNames[r]) && new Set(runes).size === 4
+    && EL.elements.every((e) => C.itemNames[e.rune] === `${e.name} 룬`));
+  check('속성 색·입자 종류가 서로 다르다', new Set(EL.elements.map((e) => e.hue)).size === 4 && new Set(EL.elements.map((e) => e.stream.id)).size === 4
+    && EL.elements.every((e) => Number.isInteger(e.hue) && e.hue >= 0 && e.hue < 360) && Number.isInteger(EL.runeCost) && EL.runeCost >= 1);
+  const st = newState();
+  const it = { id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 20, look: 4242, history: { attempts: 3, success: 2, stay: 1, down: 0 } };
+  st.items.push(it); st.nextId = 2;
+  check('룬이 없으면 바를 수 없다', canApplyRune(it, st.bag, EL, 'rune_fire').ok === false && canApplyRune(it, st.bag, EL, 'stone').ok === false && elementOf(it, EL) === null);
+  let threw = false; try { applyRune(st, it, EL, 'rune_fire'); } catch { threw = true; }
+  check('룬 없이 바르려 하면 오류가 나고 아무것도 바뀌지 않는다', threw && it.element === undefined && countOf(st.bag, 'rune_fire') === 0);
+  addMaterial(st.bag, 'rune_fire', 2); addMaterial(st.bag, 'rune_ice', 1);
+  const before = { stat: itemStat(it, M, E), pv: JSON.stringify(previewAttempt(it, E, M)), look: JSON.stringify(lookOf(it, O)) };
+  const r1 = applyRune(st, it, EL, 'rune_fire');
+  check(`룬 ${EL.runeCost}개를 쓰면 그 룬의 속성이 붙는다(확정)`, r1.element.id === 'fire' && r1.replaced === null && it.element === 'fire' && countOf(st.bag, 'rune_fire') === 2 - EL.runeCost && elementOf(it, EL).name === '화염');
+  check('모든 룬이 제 속성을 준다', EL.elements.every((e) => elementOfRune(e.rune, EL) === e));
+  check('속성이 붙어도 능력치·확률·장식은 그대로(겉모습과 이름표만)', itemStat(it, M, E) === before.stat && JSON.stringify(previewAttempt(it, E, M)) === before.pv && JSON.stringify(lookOf(it, O)) === before.look);
+  const same = canApplyRune(it, st.bag, EL, 'rune_fire');
+  check('같은 속성의 룬은 다시 바를 수 없다(룬이 남아 있어도)', same.ok === false && countOf(st.bag, 'rune_fire') >= EL.runeCost && same.reason.includes('이미'));
+  const can2 = canApplyRune(it, st.bag, EL, 'rune_ice');
+  const r2 = applyRune(st, it, EL, 'rune_ice');
+  check('다른 룬을 바르면 속성이 바뀌고, 전에 쓴 룬은 돌아오지 않는다', can2.ok && can2.replaces.id === 'fire' && r2.replaced.id === 'fire' && it.element === 'ice' && countOf(st.bag, 'rune_ice') === 0 && countOf(st.bag, 'rune_fire') === 2 - EL.runeCost);
+  // 이펙트: 속성이 붙으면 색과 흐르는 입자 종류가 속성을 따른다
+  const plain = { ...it, element: undefined };
+  const fxPlain = effectsOf(plain, F, O, EL), fxOld = effectsOf(plain, F, O);
+  check('속성이 없으면 이펙트는 전과 같다(모양 번호대로)', JSON.stringify({ ...fxPlain, element: undefined }) === JSON.stringify({ ...fxOld, element: undefined }) && fxPlain.element === null);
+  check('속성이 붙으면 이펙트 색·입자 종류가 속성을 따르고, 나머지(입자 모양·수·겹)는 그대로', EL.elements.every((e) => {
+    const f = effectsOf({ ...it, element: e.id }, F, O, EL);
+    return f.hue === e.hue && f.stream.kind.id === e.stream.id && f.element === e.id && f.stream.shape === fxPlain.stream.shape && f.stream.count === fxPlain.stream.count
+      && f.bolt === fxPlain.bolt && f.haze === fxPlain.haze && f.wave === fxPlain.wave;
+  }));
+  check('이펙트가 붙기 전 단계에서는 속성이 있어도 입자가 없다', effectsOf({ ...it, level: 3, element: 'fire' }, F, O, EL).stream === null && effectNames({ ...it, level: 3, element: 'fire' }, F, O, EL).length === 0);
+  check('이펙트 이름에 속성의 입자 이름이 나온다', effectNames({ ...it, element: 'poison' }, F, O, EL)[0].startsWith('흐르는 독 방울'));
+  check('데이터에 없는 속성이 저장돼 있어도 오류 없이 "속성 없음"으로 본다', elementOf({ ...it, element: 'gone' }, EL) === null && effectsOf({ ...it, element: 'gone' }, F, O, EL).element === null);
+  const back = parse(serialize(st));
+  check('속성은 저장했다 불러와도 그대로, 속성이 없던 예전 저장도 열린다', back.items[0].element === 'ice' && parse(serialize({ ...newState(), items: [{ id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 0 }], nextId: 2 })).items[0].element === undefined);
+  const g = buryItem(st, it, 140, itemStat(it, M, E));
+  check('파괴되면 묘지에 속성도 남는다(없던 장비는 null)', g.element === 'ice' && buryItem(st, { id: 9, slot: 'armor', part: 'helmet', metal: 'iron', level: 12 }, 140).element === null);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

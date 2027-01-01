@@ -165,7 +165,19 @@ small { color: var(--muted); font-weight: 400; }
 .result[data-outcome='down'] strong { color: var(--down); }
 .result[data-outcome='destroy'] strong { color: var(--destroy); }
 /* 각성 알림: 모루 칸 위쪽에 띠로 띄운다(칸 높이를 늘리지 않게). 다음 시도 때까지 남는다. */
-.result-awaken { position: absolute; top: 8px; left: 50%; translate: -50% 0; z-index: 6; margin: 0; max-width: 94%; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--accent); background: linear-gradient(90deg, #6a4612, #2a1f12); box-shadow: 0 0 14px rgba(255, 200, 100, 0.55); font-size: 14px; color: #ffe2a6; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: awakenIn 0.5s ease-out; }
+.elem-btn { position: absolute; top: 6px; left: 6px; z-index: 6; width: 52px; min-height: 52px; padding: 5px 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 18, 13, 0.72); font-size: 11px; line-height: 1.2; cursor: pointer; }
+.elem-btn:disabled { opacity: 0.5; cursor: default; }
+.elem-btn.has-rune { border-color: var(--accent); }
+.elem-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.elem-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #1b140e; background: radial-gradient(circle at 35% 30%, #fff8 0, transparent 45%), hsl(var(--eh) 85% 58%); box-shadow: 0 0 8px hsl(var(--eh) 90% 55% / 0.8); }
+.elem-dot.none { background: none; box-shadow: none; border: 1.5px dashed #8d8172; color: var(--muted); font-weight: 400; font-size: 16px; }
+.elem-now { display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 0 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.elem-ico { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: #221b15; }
+.sheet-list li.none .elem-ico { opacity: 0.45; }
+.sheet-add.ask { background: linear-gradient(#f07a5c, #cf4a2c); color: #fff; }
+.elem-tag { color: hsl(var(--eh) 80% 68%); white-space: nowrap; }
+/* 각성 알림 띠: 왼쪽 위의 속성 버튼을 비켜, 남은 자리의 가운데에 둔다 */
+.result-awaken { position: absolute; top: 8px; left: 64px; right: 8px; width: fit-content; z-index: 6; margin: 0 auto; max-width: calc(100% - 72px); padding: 5px 12px; border-radius: 999px; border: 1px solid var(--accent); background: linear-gradient(90deg, #6a4612, #2a1f12); box-shadow: 0 0 14px rgba(255, 200, 100, 0.55); font-size: 14px; color: #ffe2a6; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: awakenIn 0.5s ease-out; }
 @keyframes awakenIn { from { scale: 1.25; opacity: 0; } to { scale: 1; opacity: 1; } }
 
 /* 확률 막대: [성공][유지][하락][파괴] */

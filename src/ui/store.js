@@ -9,7 +9,7 @@ const KEY = 'infinite-forge-save-v1';
 
 /** 화면들이 함께 쓰는 것: 데이터 5개, 상태, 화면 갱신·이동 함수 */
 export const app = {
-  E: null, M: null, C: null, Q: null, O: null, F: null, // data/enhance·metals·cards·equipment·ornaments·effects.json
+  E: null, M: null, C: null, Q: null, O: null, F: null, EL: null, // data/enhance·metals·cards·equipment·ornaments·effects·elements.json
   state: null,
   testMode: new URLSearchParams(location.search).get('test') === '1',
   canRoll: !!globalThis.crypto?.subtle, // https(또는 localhost)에서만 난수를 만들 수 있다

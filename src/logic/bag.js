@@ -73,7 +73,7 @@ export function buryItem(state, item, dayIdx = null, stat = null) {
     id: item.id, part: item.part, metal: item.metal, level: item.level, day: dayIdx,
     look: item.look ?? null, awakenings: (item.awakenings || []).length, attempts: h.attempts,
     // 여기부터는 묘지 화면이 생기면서 더 남기는 것(그 전에 파괴된 장비에는 없다)
-    madeDay: item.madeDay ?? null,
+    madeDay: item.madeDay ?? null, element: item.element ?? null,
     history: { success: h.success, stay: h.stay, down: h.down },
     specials: [...(item.specials || [])], ancient: item.ancient || 0, transcend: item.transcend || 0, mythicMark: !!item.mythicMark,
   };

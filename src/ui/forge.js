@@ -12,6 +12,8 @@ import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, 
 import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
 import { IMG, loaded, METAL_COLOR, hasPartImage, stageArt } from './art.js';
 import { initItems, renderSlots, clearSlots, closeSheet } from './items.js';
+import { initElements, renderElement, closeElemSheet } from './elements.js';
+import { elementOf } from '../logic/element.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -106,6 +108,7 @@ export function renderForge() {
     $('decoFold').hidden = true;
     setAmbient(null);
     renderSlots(null);
+    renderElement(null);
     renderInfo(null);
     return;
   }
@@ -127,9 +130,11 @@ export function renderForge() {
   $('decoNext').textContent = names.length ? `모양 번호 ${item.look ?? '없음'} · 하락하면 마지막 장식이 빠지고, 다시 오르면 같은 장식이 돌아옵니다.` : `아직 장식이 없습니다. +${num(nextOrnamentLevel(item.level, app.O))}에 첫 장식이 붙습니다. 모양 번호 ${item.look ?? '없음'}`;
   art.className = 'item-art' + (photo ? ' photo' : '');
   // 강화 이펙트(움직이는 입자): 무엇이 붙는지는 look.js, 그리기는 fx.js
-  setAmbient(effectsOf(item, app.F, app.O));
-  const fxNames = effectNames(item, app.F, app.O);
-  $('fxNote').textContent = `움직이는 이펙트 ${fxNames.length}개 · 다음 이펙트 +${num(nextEffectLevel(item.level, app.F))}` + (motionOff() ? ' · 기기의 "움직임 줄이기"가 켜져 있어 입자는 꺼져 있습니다' : '');
+  // 속성(룬)이 붙은 장비는 색과 흐르는 입자 종류가 속성을 따른다
+  const element = elementOf(item, app.EL);
+  setAmbient(effectsOf(item, app.F, app.O, app.EL));
+  const fxNames = effectNames(item, app.F, app.O, app.EL);
+  $('fxNote').textContent = `움직이는 이펙트 ${fxNames.length}개 · 다음 이펙트 +${num(nextEffectLevel(item.level, app.F))}` + (element ? ` · 색과 흐르는 입자는 ${element.name} 속성을 따릅니다` : '') + (motionOff() ? ' · 기기의 "움직임 줄이기"가 켜져 있어 입자는 꺼져 있습니다' : '');
   $('fxList').replaceChildren(...fxNames.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
 
   const name = $('itemName');
@@ -143,6 +148,7 @@ export function renderForge() {
   // 화면에 보이는 확률 = 판정 함수가 쓰는 확률(같은 previewAttempt)
   // 올려 둔 강화 아이템까지 반영한 최종 확률
   const slots = renderSlots(item);
+  renderElement(item);
   const pv = previewAttempt(item, E, M, slots);
   renderInfo(item);
   const p = pv.probs;
@@ -209,6 +215,7 @@ async function onEnhance() {
   if (!item) { app.go('bag'); return; }
   busy = true;
   closeSheet();
+  closeElemSheet();
   renderForge();
   try {
     await ensureToday();
@@ -283,6 +290,7 @@ function buildTools() {
     b.addEventListener('click', () => { addMaterial(app.state.bag, STONE, Number(b.dataset.stones)); save(); app.refresh(); });
   }
   $('toolCards').addEventListener('click', () => { app.state.cards.left += app.C.dailyCards; save(); app.refresh(); });
+  $('toolRunes').addEventListener('click', () => { for (const e of app.EL.elements) addMaterial(app.state.bag, e.rune, 1); save(); app.refresh(); });
   $('toolItems').addEventListener('click', () => { for (const id of Object.keys(app.E.items)) addMaterial(app.state.bag, id, 3); save(); app.refresh(); });
   $('toolAwaken').addEventListener('click', async () => {
     const item = anvilItem();
@@ -315,6 +323,10 @@ function renderInfo(item) {
     + (item.ancient ? ` × 고대의 힘 ${M.ancientMultiplier}배 ${item.ancient}번` : '')
     + (item.transcend ? ` × 초월 ${M.transcendMultiplier}배 ${item.transcend}번` : '')
     + ` × 강화 ${perLevel}배 ${num(item.level)}번${item.mythicMark ? '(신화 각인)' : ''} = ${fmtStat(itemStat(item, M, E))}`;
+  const element = elementOf(item, app.EL);
+  $('infoElement').textContent = element
+    ? `속성: ${element.name} — 겉모습(이펙트 색)과 이름표만 바꿉니다. 능력치·확률은 그대로입니다.`
+    : '속성: 없음 — 모루 칸의 "속성" 버튼에서 룬을 바르면 붙습니다.';
   const list = $('infoAwaken');
   if (!aw.length) {
     const li = document.createElement('li');
@@ -339,6 +351,7 @@ function renderInfo(item) {
 export function initForge() {
   if (app.testMode) buildTools();
   initItems(anvilItem, () => busy);
+  initElements(anvilItem, () => busy, itemTitle);
   initFx();
   $('enhance').addEventListener('click', onEnhance);
   $('stage').addEventListener('click', () => { if (playing) skipSequence(); }); // 모루 칸을 눌러도 건너뛴다

@@ -110,6 +110,7 @@ const PAGES = [
         tr.append(name, grade, el('td', null, num(m.baseStat)));
         body.appendChild(tr);
       }
+      const runeGrade = C.grades.find((x) => x.id === grades[app.EL.elements[0].rune]);
       const partsOf = (slot) => Q.parts.filter((x) => x.slot === slot).map((x) => x.name).join(' · ');
       return [
         p(`같은 금속 ${M.craftCost}개로 장비 하나를 만듭니다. 가방 화면에서 금속과 부위를 골라 "만들기"를 누릅니다.`),
@@ -121,6 +122,9 @@ const PAGES = [
         h3('금속별 기본 능력치'),
         t,
         el('p', 'g-note', `좋은 금속일수록 기본 능력치가 높고 귀합니다. 강화 1단계마다 능력치가 ${E.statMultiplierPerLevel}배가 됩니다. 만든 장비는 가방에서 "모루에 올리기"로 대장간에 올립니다.`),
+        h3('속성 룬'),
+        p(`${runeGrade ? runeGrade.name + ' ' : ''}카드에서 나오는 룬(${app.EL.elements.map((e) => e.name).join(' · ')})을 대장간의 "속성" 버튼으로 장비에 바르면 그 속성이 붙습니다. 룬 ${num(app.EL.runeCost)}개를 쓰고 100% 확정입니다.`),
+        el('p', 'g-note', '속성은 이펙트의 색과 이름표만 바꿉니다. 능력치와 확률은 그대로입니다. 다른 룬을 바르면 속성이 바뀌고, 전에 쓴 룬은 돌아오지 않습니다.'),
       ];
     },
   },

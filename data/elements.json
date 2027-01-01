@@ -1,0 +1,10 @@
+{
+  "_comment": "속성(기획서 5-5). 룬을 바르면 그 룬의 속성이 100% 확정으로 붙는다(난수를 쓰지 않는다). 속성은 겉모습(이펙트 색·흐르는 입자 종류)과 이름표만 바꾸며 능력치·확률에는 영향이 없다. runeCost = 한 번 바를 때 드는 룬 수. hue = 색조(0~359). stream = 흐르는 입자 종류(그리기는 src/ui/fx.js).",
+  "runeCost": 1,
+  "elements": [
+    { "id": "fire", "name": "화염", "rune": "rune_fire", "hue": 14, "stream": { "id": "ember", "name": "불티" } },
+    { "id": "ice", "name": "냉기", "rune": "rune_ice", "hue": 198, "stream": { "id": "frost", "name": "냉기" } },
+    { "id": "lightning", "name": "번개", "rune": "rune_lightning", "hue": 52, "stream": { "id": "spark", "name": "전기" } },
+    { "id": "poison", "name": "독", "rune": "rune_poison", "hue": 108, "stream": { "id": "venom", "name": "독 방울" } }
+  ]
+}

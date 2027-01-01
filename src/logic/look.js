@@ -1,6 +1,7 @@
 // 강화 장식: 장비의 모양 번호(look)와 강화 단계로 "어떤 장식이 붙는지"를 계산한다.
 // 겉모습만 정한다. 능력치·확률 판정(enhance.js, awaken.js, attempt.js)은 이 파일을 쓰지 않는다.
 // 같은 번호·같은 단계면 언제나 같은 결과가 나온다(무작위 없음).
+import { elementOf } from './element.js';
 
 /** 번호와 항목 이름으로 0 이상 1 미만 숫자를 만든다(항목마다 서로 무관한 값). */
 function frac(look, salt) {
@@ -75,8 +76,10 @@ export function nextOrnamentLevel(level, cfg) {
 // ── 강화 이펙트(움직이는 입자). 장식과 같이 겉모습만 정한다. 숫자는 data/effects.json ──
 
 /** 이 장비가 지금 단계에서 내는 이펙트. cfg = effects.json, ornCfg = ornaments.json(색조 규칙) */
-export function effectsOf(item, cfg, ornCfg) {
+/** elemCfg(data/elements.json)를 주면, 속성이 붙은 장비는 색과 흐르는 입자 종류가 속성을 따른다. */
+export function effectsOf(item, cfg, ornCfg, elemCfg = null) {
   const look = item.look ?? 0;
+  const element = elemCfg ? elementOf(item, elemCfg) : null;
   const level = item.level;
   const layer = (kind) => cfg.layers.find((l) => l.kind === kind && level >= l.level) || null;
   // 입자 모양: 처음에는 첫 모양, 그 뒤로 10단계마다 나머지 모양을 돌아가며 쓴다(이웃한 구간은 항상 다르다)
@@ -92,9 +95,10 @@ export function effectsOf(item, cfg, ornCfg) {
     specials.push({ special: name, ...cfg.specials[name], count: cfg.specialCount });
   }
   return {
-    hue: hueOf(look, 'aura', level, ornCfg), // 그 장비의 오라 색과 같다
+    hue: element ? element.hue : hueOf(look, 'aura', level, ornCfg), // 속성이 없으면 그 장비의 오라 색과 같다
+    element: element ? element.id : null,
     stream: streamAt ? {
-      kind: pick(look, 'fxStream', cfg.streamKinds),
+      kind: element ? element.stream : pick(look, 'fxStream', cfg.streamKinds),
       shape,
       count: Math.min(cfg.stream.maxCount, cfg.stream.count + Math.floor((level - streamAt.level) / 10) * cfg.stream.countPer10Levels),
     } : null,
@@ -107,8 +111,8 @@ export function effectsOf(item, cfg, ornCfg) {
 }
 
 /** 이펙트를 글로 적은 목록(화면의 "장식 보기"용) */
-export function effectNames(item, cfg, ornCfg) {
-  const fx = effectsOf(item, cfg, ornCfg);
+export function effectNames(item, cfg, ornCfg, elemCfg = null) {
+  const fx = effectsOf(item, cfg, ornCfg, elemCfg);
   const out = [];
   if (fx.stream) out.push(`흐르는 ${fx.stream.kind.name}(${fx.stream.shape.name} 입자)`);
   for (const l of cfg.layers) if (l.kind !== 'stream' && fx[l.kind]) out.push(l.name);

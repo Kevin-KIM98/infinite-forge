@@ -78,6 +78,8 @@ const STREAM = {
   frost: { life: 2.8, spawn(sp) { put({ x: geo.cx + rnd(-1, 1) * geo.r, y: geo.cy - geo.r * rnd(0.2, 1.1), vx: rnd(-7, 7), vy: rnd(9, 24), ay: 0, life: rnd(2.2, 3.4), size: rnd(4.5, 9), sp, a: 1, tw: 4, rot: Math.random() * TAU, vr: rnd(-1, 1) }); } },
   // 전기: 장비 둘레를 따라 짧게 튄다
   spark: { life: 0.45, spawn(sp) { const a = Math.random() * TAU, k = rnd(0.5, 1), v = rnd(50, 130) * (Math.random() < 0.5 ? -1 : 1); put({ x: geo.cx + Math.cos(a) * geo.r * 0.8 * k, y: geo.cy + Math.sin(a) * geo.r * k, vx: -Math.sin(a) * v + rnd(-20, 20), vy: Math.cos(a) * v + rnd(-20, 20), ay: 0, life: rnd(0.28, 0.6), size: rnd(4, 8), sp, a: 1, ori: true }); } },
+  // 독 방울: 장비에 맺혔다가 아래로 떨어진다(속성 룬의 독)
+  venom: { life: 1.3, spawn(sp) { const [x, y] = around(geo.r * 0.75, geo.r * 0.8); put({ x, y, vx: rnd(-3, 3), vy: rnd(0, 8), ay: 85, life: rnd(1, 1.6), size: rnd(4.5, 8.5), sp, a: 1, tw: 2 }); } },
 };
 
 /** 지그재그 선(번개·균열)의 점들 */
@@ -117,7 +119,7 @@ function build() {
   const F = app.F;
   if (fx && !motionOff()) {
     if (fx.stream) {
-      const def = STREAM[fx.stream.kind.id], shape = fx.stream.shape.id;
+      const def = STREAM[fx.stream.kind.id] || STREAM.ember, shape = fx.stream.shape.id;
       const sps = [sprite(shape, fx.hue), sprite(shape, (fx.hue + 24) % 360)];
       emitters.push({ rate: fx.stream.count / def.life, spawn: () => def.spawn(sps[Math.random() < 0.7 ? 0 : 1]) });
     }
