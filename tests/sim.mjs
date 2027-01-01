@@ -457,6 +457,7 @@ console.log('\n[12] 기대치 대 실제 통계: 정상 범위 판단과 저장'
   const old = JSON.parse(serialize(state)); delete old.stats; delete old.fair.tags;
   const oldBack = parse(JSON.stringify(old));
   check('통계가 없던 예전 저장: 장비·재료는 그대로, 통계만 빈 것으로 채움', oldBack && oldBack.items.length === 1 && oldBack.items[0].level === 5 && oldBack.bag.materials.stone === 7 && JSON.stringify(oldBack.stats) === JSON.stringify(newStats()));
+  check('설명서가 생기기 전의 저장: "아직 안 봄"으로 읽고, 본 뒤에는 저장했다 불러와도 그대로', newState().guideSeen === false && oldBack.guideSeen === false && (() => { const o = JSON.parse(serialize(state)); delete o.guideSeen; const b = parse(JSON.stringify(o)); b.guideSeen = true; return parse(serialize(b)).guideSeen === true && b.items.length === 1; })());
   const broken = JSON.parse(serialize(state)); broken.stats = { enhance: 'x' };
   check('통계만 깨진 저장: 나머지는 살리고 통계만 새로', parse(JSON.stringify(broken)).items.length === 1 && validStats(parse(JSON.stringify(broken)).stats));
 }

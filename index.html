@@ -12,7 +12,10 @@
 <main id="app">
   <header class="top">
     <h1>무한 대장간</h1>
-    <div class="stones" aria-label="가진 강화석"><span class="gem" aria-hidden="true"></span>강화석 <b id="stones">-</b></div>
+    <div class="top-right">
+      <div class="stones" aria-label="가진 강화석"><span class="gem" aria-hidden="true"></span>강화석 <b id="stones">-</b></div>
+      <button type="button" class="help" id="helpBtn" aria-label="게임 설명서 열기">?</button>
+    </div>
   </header>
   <p class="warn" id="warn" hidden></p>
 
@@ -244,6 +247,27 @@
     <div class="sheet-now"><div class="slot-row" id="sheetSlots"></div><p id="sheetProbs"></p></div>
     <ul class="sheet-list" id="sheetList"></ul>
     <p class="note">올린 아이템은 강화를 누르면 결과와 상관없이 사라집니다. 누르기 전에는 칸을 눌러 내릴 수 있습니다. 올려도 확률이 바뀌지 않는 아이템은 올릴 수 없습니다.</p>
+  </section>
+</div>
+
+<!-- 시작 화면: 게임을 열 때마다 보인다(같은 창에서 새로 고침할 때는 건너뛴다) -->
+<div class="start" id="startScreen">
+  <div class="start-bg" id="startBg" aria-hidden="true"></div>
+  <div class="start-body">
+    <p class="start-kicker">끝없는 강화 · 전부 공개된 확률</p>
+    <p class="start-title">무한 대장간</p>
+    <p class="start-info" id="startInfo" aria-live="polite">불러오는 중…</p>
+    <button class="primary" id="startBtn" type="button" disabled>시작하기</button>
+    <button class="ghost" id="startGuide" type="button" disabled>게임 설명서</button>
+  </div>
+</div>
+
+<!-- 게임 설명서 7장. 숫자는 전부 data/*.json에서 읽어 채운다(src/ui/guide.js) -->
+<div class="guide-back" id="guide" hidden>
+  <section class="guide" id="guideBox" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="guide-head"><span class="guide-no" id="guideNo"></span><h2 id="guideTitle"></h2><button type="button" id="guideClose">닫기</button></div>
+    <div class="guide-pages" id="guidePages"></div>
+    <div class="guide-foot"><button type="button" class="ghost" id="guidePrev">이전</button><div class="dots" id="guideDots" aria-hidden="true"></div><button type="button" class="primary" id="guideNext">다음</button></div>
   </section>
 </div>
 

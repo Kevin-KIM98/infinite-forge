@@ -6,6 +6,7 @@ import { initForge, renderForge, renderSeedLine } from './forge.js';
 import { initCards, renderCards } from './cards.js';
 import { initBag, renderBag } from './bagview.js';
 import { initVerify, renderVerify } from './verify.js';
+import { skipStartIfReload, initGuide, renderStart, startFailed } from './guide.js';
 
 const $ = (id) => document.getElementById(id);
 const loadJson = async (name) => (await fetch(new URL('../../data/' + name, import.meta.url))).json();
@@ -23,6 +24,7 @@ function refresh() {
   renderBag();
   renderVerify();
   renderSeedLine();
+  renderStart();
 }
 
 function go(tab) {
@@ -37,10 +39,12 @@ function go(tab) {
 }
 
 async function start() {
+  skipStartIfReload();
   try {
     [app.E, app.M, app.C, app.Q, app.O] = await Promise.all(['enhance.json', 'metals.json', 'cards.json', 'equipment.json', 'ornaments.json'].map(loadJson));
   } catch {
     $('itemName').textContent = '데이터를 불러오지 못했습니다';
+    startFailed();
     return;
   }
   app.state = loadState();
@@ -57,6 +61,7 @@ async function start() {
   for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => go(b.dataset.tab));
   preloadImages(refresh);
   go(current);
+  initGuide();
 
   // 자정이 지나면 카드 충전·시드 교체. 화면을 다시 볼 때와 1분마다 확인한다.
   const tick = async () => { await ensureToday(); refresh(); };

@@ -12,6 +12,7 @@ export function newState() {
     anvilId: null,
     cards: { left: 0, day: null },
     starterGiven: false,
+    guideSeen: false, // 게임 설명서가 자동으로 한 번 열렸는가
     graveyard: [],
     // 검증 가능한 난수: 하루 단위 시드와 그날의 기록. prev = 지난 플레이 날의 것(검증 화면에서 시드를 공개)
     // tags = 그날 쓰인 확률 데이터의 지문. 둘 이상이면 그날 확률표가 바뀐 것
@@ -41,6 +42,7 @@ export function parse(text) {
     && Array.isArray(s.graveyard) && typeof s.starterGiven === 'boolean'
     && s.fair && Array.isArray(s.fair.log) && isCount(s.fair.nonce);
   if (!ok) return null;
+  if (typeof s.guideSeen !== 'boolean') s.guideSeen = false; // 설명서가 생기기 전의 저장
   if (!validStats(s.stats)) s.stats = newStats(); // 통계가 없던 예전 저장, 또는 통계만 깨진 저장
   if (!s.items.some((it) => it.id === s.anvilId)) s.anvilId = null;
   return s;
