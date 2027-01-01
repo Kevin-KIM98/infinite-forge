@@ -1,12 +1,11 @@
 // 카드 뽑기 화면. 등급·재료 확률은 data/cards.json과 src/logic/cards.js에서만 가져온다.
-import { formatPpm } from '../logic/enhance.js';
-import { itemChances } from '../logic/cards.js';
 import { msUntilNextDay } from '../logic/daily.js';
-import { drawOne, materialGrades } from '../logic/bag.js';
+import { drawOne } from '../logic/bag.js';
 import { recordCard } from '../logic/stats.js';
 import { cardContexts } from '../logic/record.js';
 import { app, save, ensureToday, rollFor, logRolls } from './store.js';
 import { IMG, loaded, METAL_COLOR, GRADE_COLOR } from './art.js';
+import { fillGradeTable, fillItemChanceTable } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -120,33 +119,9 @@ export function renderCards() {
   $('starterNote').textContent = state.starterGiven ? `시작 선물로 ${kit}를 받았습니다(첫 실행 때 한 번만).` : '';
 }
 
-/** 카드 확률표를 채운다(카드 화면과 기록 화면이 함께 쓴다). */
-export function fillCardTables(gradeTable, itemTable) {
-  const { C } = app;
-  const row = (cells) => {
-    const tr = document.createElement('tr');
-    for (const c of cells) { const td = document.createElement('td'); td.append(c); tr.appendChild(td); }
-    return tr;
-  };
-  const gradeName = (gid) => {
-    const s = document.createElement('span');
-    s.textContent = gradeOf(gid).name;
-    s.style.color = GRADE_COLOR[gid];
-    return s;
-  };
-  const gBody = gradeTable.querySelector('tbody');
-  for (const g of C.grades) gBody.appendChild(row([gradeName(g.id), formatPpm(g.ppm)]));
-
-  const grades = materialGrades(C);
-  const iBody = itemTable.querySelector('tbody');
-  for (const [key, ppm] of Object.entries(itemChances(C))) {
-    const [id, qty] = key.split(' x');
-    iBody.appendChild(row([C.itemNames[id] + (qty ? ` ${qty}개` : ''), gradeName(grades[id]), formatPpm(Math.round(ppm))]));
-  }
-}
-
 export function initCards() {
-  fillCardTables($('gradeTable'), $('itemTable'));
+  fillGradeTable($('gradeTable'));
+  fillItemChanceTable($('itemTable'));
   $('card').addEventListener('click', onCardTap);
   $('drawAll').addEventListener('click', onDrawAll);
 }

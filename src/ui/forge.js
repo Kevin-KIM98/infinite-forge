@@ -1,6 +1,6 @@
 // 대장간 화면. 확률·비용·능력치는 전부 src/logic 함수와 data/*.json에서 가져온다.
 // 이 파일에는 확률 숫자를 적지 않는다(표시와 판정이 같은 함수를 쓰게 하기 위해).
-import { PPM, baseProbs, formatPpm, formatRoll } from '../logic/enhance.js';
+import { PPM, formatPpm, formatRoll } from '../logic/enhance.js';
 import { previewAttempt, attemptEnhance } from '../logic/attempt.js';
 import { itemStat, metalOf, rollAwaken, specialGroup } from '../logic/awaken.js';
 import { recordEnhance } from '../logic/stats.js';
@@ -308,54 +308,8 @@ function renderInfo(item) {
     ? `특수 효과: ${item.specials.join(', ')} — 전투가 생기면 작동합니다. 지금은 기록만 됩니다.` : '';
 }
 
-/** 각성 확률표: 전부 data/metals.json에서 읽는다 */
-function buildAwakenTable() {
-  const { E, M } = app;
-  const body = $('awakenMetalTable').querySelector('tbody');
-  for (const m of M.metals) {
-    const tr = document.createElement('tr');
-    for (const v of [m.name, num(m.baseStat), formatPpm(m.awakenPpm)]) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); }
-    body.appendChild(tr);
-  }
-  const total = M.awakenTypes.reduce((a, t) => a + t.weight, 0);
-  const top = M.metals[M.metals.length - 1].name;
-  const effect = {
-    special: `무기: ${M.specials.weapon.join('·')} / 갑옷: ${M.specials.armor.join('·')} 중 하나(같은 확률)`,
-    tier_up: `금속이 한 단계 위로 바뀝니다. ${top}이면 "초월"(기본 능력치 ${M.transcendMultiplier}배)`,
-    ancient: `기본 능력치 ${M.ancientMultiplier}배(여러 번 겹칩니다)`,
-    mythic_mark: `단계당 강화 배율 ${E.statMultiplierPerLevel} → ${M.mythicMarkMultiplierPerLevel} (1회만, 다시 나오면 고대의 힘으로 대체)`,
-  };
-  $('awakenTypeList').replaceChildren(...M.awakenTypes.map((t) => {
-    const li = document.createElement('li');
-    const name = document.createElement('span');
-    name.textContent = t.name;
-    const p = document.createElement('b');
-    p.textContent = formatPpm(Math.round((t.weight / total) * PPM));
-    const desc = document.createElement('small');
-    desc.textContent = effect[t.id] || '';
-    li.append(name, p, desc);
-    return li;
-  }));
-}
-
-function buildTable() {
-  const body = $('table').querySelector('tbody');
-  for (const lv of [0, 3, 5, 7, 10, 12, 15, 20, 25, 30, 40, 50, 56, 100, 1000, 9999]) {
-    const p = baseProbs(lv, app.E);
-    const tr = document.createElement('tr');
-    for (const v of ['+' + lv, formatPpm(p.success), formatPpm(p.stay), formatPpm(p.down), formatPpm(p.destroy)]) {
-      const td = document.createElement('td');
-      td.textContent = v;
-      tr.appendChild(td);
-    }
-    body.appendChild(tr);
-  }
-}
-
 export function initForge() {
   if (app.testMode) buildTools();
-  buildTable();
-  buildAwakenTable();
   initItems(anvilItem, () => busy);
   $('enhance').addEventListener('click', onEnhance);
   $('seedLine').addEventListener('click', () => app.go('verify'));
