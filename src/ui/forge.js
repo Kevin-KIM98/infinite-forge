@@ -99,13 +99,15 @@ export function renderForge() {
     $('itemName').textContent = '장비 없음';
     $('itemSub').textContent = '';
     $('level').textContent = '';
-    for (const id of ['pSuccess', 'pStay', 'pDown', 'pDestroy', 'pSum', 'pAwaken']) $(id).textContent = '-';
+    for (const id of ['pSuccess', 'pStay', 'pDown', 'pDestroy', 'pSum', 'pAwaken', 'pAwakenMini']) $(id).textContent = '-';
+    $('probs').classList.remove('bad-sum'); // 결과 도장은 그대로 둔다(파괴되어 모루가 비었을 때도 "파괴"가 찍혀야 한다)
     $('awakenMetal').textContent = '';
     drawBar($('probBar'), { success: 0, stay: 0, down: 0, destroy: 0 });
     btn.disabled = busy;
     $('enhanceMain').textContent = '가방에서 장비 고르기';
     $('enhanceSub').textContent = app.state.items.length ? '가진 장비를 모루에 올립니다' : '금속 5개로 장비를 만들 수 있습니다';
     $('decoFold').hidden = true;
+    $('infoBtn').hidden = true;
     setAmbient(null);
     renderSlots(null);
     renderElement(null);
@@ -125,6 +127,7 @@ export function renderForge() {
   }
   const names = ornamentNames(item, app.O);
   $('decoFold').hidden = false;
+  $('infoBtn').hidden = false;
   $('decoSummary').textContent = `이 장비의 장식 ${names.length}개 · 다음 장식 +${num(nextOrnamentLevel(item.level, app.O))}`;
   $('decoList').replaceChildren(...names.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
   $('decoNext').textContent = names.length ? `모양 번호 ${item.look ?? '없음'} · 하락하면 마지막 장식이 빠지고, 다시 오르면 같은 장식이 돌아옵니다.` : `아직 장식이 없습니다. +${num(nextOrnamentLevel(item.level, app.O))}에 첫 장식이 붙습니다. 모양 번호 ${item.look ?? '없음'}`;
@@ -161,7 +164,8 @@ export function renderForge() {
   const sum = p.success + p.stay + p.down + p.destroy;
   $('pSum').textContent = formatPpm(sum);
   $('pSum').classList.toggle('bad', sum !== PPM);
-  $('pAwaken').textContent = formatPpm(pv.awakenPpm);
+  $('probs').classList.toggle('bad-sum', sum !== PPM); // 합계가 100%가 아니면 요약에서도 합계를 보여 준다
+  $('pAwaken').textContent = $('pAwakenMini').textContent = formatPpm(pv.awakenPpm); // 요약과 자세히가 같은 값
   $('awakenMetal').textContent = `(${metal.name})`;
   drawBar($('probBar'), p);
 
@@ -171,6 +175,12 @@ export function renderForge() {
   $('enhanceSub').textContent = enough
     ? `강화석 ${num(pv.cost)}개${slots.length ? ` + 아이템 ${slots.length}개` : ''} 사용 · 가진 것 ${num(stones)}개`
     : `${num(pv.cost)}개 필요 · 가진 것 ${num(stones)}개 — 카드에서 모으세요`;
+}
+
+function applyProbsOpen() {
+  $('probs').classList.toggle('open', settings.probsOpen);
+  $('probsToggle').setAttribute('aria-expanded', settings.probsOpen);
+  $('probsToggleText').textContent = settings.probsOpen ? '접기' : '자세히';
 }
 
 function showResult(r, played) {
@@ -198,6 +208,14 @@ function showResult(r, played) {
     const type = app.M.awakenTypes.find((t) => t.id === r.awaken.type);
     aw.textContent = `각성! ${type.name}` + (r.awaken.detail ? ` → ${r.awaken.detail}` : '');
   }
+
+  // 결과 도장: 모루 칸 가운데에 크게 찍혔다가 사라진다
+  const stamp = $('stamp');
+  stamp.textContent = r.destroyed ? o.name : `${o.name} +${num(r.levelAfter)}`;
+  stamp.dataset.outcome = r.outcome;
+  stamp.classList.remove('show');
+  void stamp.offsetWidth;
+  stamp.classList.add('show');
 
   const stage = $('stage');
   stage.style.setProperty('--flash', r.awaken ? '#ffe9a8' : o.color);
@@ -355,7 +373,16 @@ export function initForge() {
   initFx();
   $('enhance').addEventListener('click', onEnhance);
   $('stage').addEventListener('click', () => { if (playing) skipSequence(); }); // 모루 칸을 눌러도 건너뛴다
+  applyProbsOpen();
+  $('probsToggle').addEventListener('click', () => { settings.probsOpen = !settings.probsOpen; saveSettings(); applyProbsOpen(); });
   $('lessFx').checked = settings.lessFx;
   $('lessFx').addEventListener('change', (e) => { settings.lessFx = e.target.checked; saveSettings(); });
+  // 모루 칸의 "정보" 버튼: 아래에 있는 장식·장비 정보를 펼쳐서 보여 준다
+  $('infoBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (playing) return;
+    $('decoFold').open = $('infoFold').open = true;
+    $('decoFold').scrollIntoView({ behavior: motionOff() ? 'auto' : 'smooth', block: 'start' });
+  });
   $('seedLine').addEventListener('click', () => app.go('verify'));
 }

@@ -38,9 +38,10 @@ export function save() {
 
 // 화면 설정(연출 줄이기). 게임 진행이 아니라 이 기기의 보기 설정이라 저장과 따로 둔다.
 const SETTINGS_KEY = 'infinite-forge-settings';
-export const settings = { lessFx: false };
+export const settings = { lessFx: false, probsOpen: false }; // probsOpen = 대장간의 확률 칸을 자세히 펼쳐 두었는가
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* 저장이 막힌 브라우저 */ }
 settings.lessFx = settings.lessFx === true;
+settings.probsOpen = settings.probsOpen === true;
 export function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* 저장이 막힌 브라우저 */ }
 }

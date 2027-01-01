@@ -29,6 +29,13 @@ small { color: var(--muted); font-weight: 400; }
 .stones b { color: var(--text); font-size: 16px; }
 .gem { width: 10px; height: 10px; background: #7fd6e8; transform: rotate(45deg); border-radius: 2px; }
 
+/* 첫 화면: 모루 칸 + 결과 + 확률 요약 + 아이템 칸 + 강화 버튼이 스크롤 없이 보이고, 남는 높이는 모루 칸이 차지한다(기획서 4-2) */
+.forge-main {
+  display: flex; flex-direction: column; gap: 10px; flex: none;
+  min-height: calc(100vh - 34px - max(10px, env(safe-area-inset-top)) - 68px - env(safe-area-inset-bottom));
+  min-height: calc(100dvh - 34px - max(10px, env(safe-area-inset-top)) - 68px - env(safe-area-inset-bottom));
+}
+
 /* 모루와 장비 */
 .stage {
   position: relative; flex: 1 1 auto; min-height: 164px;
@@ -64,6 +71,7 @@ small { color: var(--muted); font-weight: 400; }
 .part-wrap img { display: block; max-width: none; }
 .part-wrap.long { height: 108%; rotate: 36deg; }
 .part-wrap.tilt { height: 104%; rotate: 20deg; }
+.part-wrap.flat { height: min(100%, 58vw, 300px); } /* 갑옷류는 모루 칸이 커져도 이름·버튼을 덮지 않게 */
 .stage.hit .part-wrap { animation: hit 0.28s ease-out; }
 
 /* ── 강화 장식(겉모습만, 능력치·확률과 무관). 무엇이 붙는지는 src/logic/look.js ── */
@@ -137,7 +145,7 @@ small { color: var(--muted); font-weight: 400; }
 .stage.has-hit.seq.hit .scene-hit { animation-duration: 0.3s; } /* 연출의 망치 3타: 타격 사이에 장비가 보이게 짧게 */
 @keyframes hitscene { 0% { opacity: 1; scale: 1.06; } 45% { opacity: 0.92; scale: 1.02; } 100% { opacity: 0; scale: 1; } }
 @keyframes flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
-.item-art { position: relative; height: 96px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -14px; z-index: 1; }
+.item-art { position: relative; height: clamp(96px, 26vh, 220px); display: flex; align-items: flex-end; justify-content: center; margin-bottom: -14px; z-index: 1; }
 .part-ph { display: contents; }
 .part-ph.box { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 14px; background: var(--metal); color: #1b140e; font-weight: 700; font-size: 14px; }
 .item-art svg { height: 100%; width: auto; transform: rotate(38deg); transform-origin: 50% 70%; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
@@ -151,7 +159,7 @@ small { color: var(--muted); font-weight: 400; }
 .stage.hit .item-art svg { animation: hit 0.28s ease-out; }
 @keyframes hit { 0% { translate: 0 -10px; } 60% { translate: 0 3px; } 100% { translate: 0 0; } }
 .anvil { width: 130px; height: auto; fill: #4a4038; }
-.item-name { margin: 8px 0 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.item-name { margin: 8px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 .item-name, .item-sub { position: relative; z-index: 5; } /* 이펙트 위에 글자가 보이게 */
 .item-name .lv { color: var(--accent); }
 .item-sub { margin: 2px 0 0; font-size: 13px; color: var(--muted); text-align: center; min-height: 18px; }
@@ -165,10 +173,12 @@ small { color: var(--muted); font-weight: 400; }
 .result[data-outcome='down'] strong { color: var(--down); }
 .result[data-outcome='destroy'] strong { color: var(--destroy); }
 /* 각성 알림: 모루 칸 위쪽에 띠로 띄운다(칸 높이를 늘리지 않게). 다음 시도 때까지 남는다. */
-.elem-btn { position: absolute; top: 6px; left: 6px; z-index: 6; width: 52px; min-height: 52px; padding: 5px 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 18, 13, 0.72); font-size: 11px; line-height: 1.2; cursor: pointer; }
+.info-btn { left: auto !important; right: 6px; }
+.info-btn .elem-dot { border-style: solid; font-style: italic; font-weight: 700; font-size: 14px; font-family: Georgia, serif; }
+.elem-btn, .info-btn { position: absolute; top: 6px; left: 6px; z-index: 6; width: 52px; min-height: 52px; padding: 5px 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; border: 1px solid var(--line); background: rgba(24, 18, 13, 0.72); font-size: 11px; line-height: 1.2; cursor: pointer; }
 .elem-btn:disabled { opacity: 0.5; cursor: default; }
 .elem-btn.has-rune { border-color: var(--accent); }
-.elem-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.elem-btn:focus-visible, .info-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .elem-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #1b140e; background: radial-gradient(circle at 35% 30%, #fff8 0, transparent 45%), hsl(var(--eh) 85% 58%); box-shadow: 0 0 8px hsl(var(--eh) 90% 55% / 0.8); }
 .elem-dot.none { background: none; box-shadow: none; border: 1.5px dashed #8d8172; color: var(--muted); font-weight: 400; font-size: 16px; }
 .elem-now { display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 0 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
@@ -176,9 +186,20 @@ small { color: var(--muted); font-weight: 400; }
 .sheet-list li.none .elem-ico { opacity: 0.45; }
 .sheet-add.ask { background: linear-gradient(#f07a5c, #cf4a2c); color: #fff; }
 .elem-tag { color: hsl(var(--eh) 80% 68%); white-space: nowrap; }
-/* 각성 알림 띠: 왼쪽 위의 속성 버튼을 비켜, 남은 자리의 가운데에 둔다 */
-.result-awaken { position: absolute; top: 8px; left: 64px; right: 8px; width: fit-content; z-index: 6; margin: 0 auto; max-width: calc(100% - 72px); padding: 5px 12px; border-radius: 999px; border: 1px solid var(--accent); background: linear-gradient(90deg, #6a4612, #2a1f12); box-shadow: 0 0 14px rgba(255, 200, 100, 0.55); font-size: 14px; color: #ffe2a6; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: awakenIn 0.5s ease-out; }
-@keyframes awakenIn { from { scale: 1.25; opacity: 0; } to { scale: 1; opacity: 1; } }
+/* 결과 도장: 모루 칸 가운데에 크게 찍혔다가 사라진다 */
+.stamp { position: absolute; left: 0; right: 0; top: 42%; translate: 0 -50%; z-index: 7; margin: 0; text-align: center; pointer-events: none; opacity: 0;
+  font-size: clamp(30px, 10vw, 46px); font-weight: 900; letter-spacing: -0.03em; color: var(--stamp, #fff);
+  text-shadow: 0 2px 0 #000, 0 0 18px var(--stamp, #fff), 0 0 3px #000; -webkit-text-stroke: 1px rgba(0, 0, 0, 0.55); }
+.stamp[data-outcome='success'] { --stamp: var(--success); }
+.stamp[data-outcome='stay'] { --stamp: #d9cfc0; }
+.stamp[data-outcome='down'] { --stamp: var(--down); }
+.stamp[data-outcome='destroy'] { --stamp: var(--destroy); }
+.stamp.show { animation: stamp 1.5s ease-out forwards; }
+@keyframes stamp { 0% { opacity: 0; scale: 2.2; } 12% { opacity: 1; scale: 0.94; } 20% { scale: 1; } 70% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.04; } }
+
+/* 각성 알림 띠: 왼쪽 위의 속성 버튼과 오른쪽 위의 정보 버튼 사이에 둔다(좁으면 두 줄) */
+.result-awaken { position: absolute; top: 8px; left: 64px; right: 64px; width: fit-content; z-index: 6; margin: 0 auto; max-width: calc(100% - 128px); padding: 5px 12px; border-radius: 16px; border: 1px solid var(--accent); background: linear-gradient(90deg, #6a4612, #2a1f12); box-shadow: 0 0 14px rgba(255, 200, 100, 0.55); font-size: 14px; color: #ffe2a6; font-weight: 700; text-align: center; word-break: keep-all; line-height: 1.3; animation: awakenIn 0.5s ease-out; }
+@keyframes awakenIn { from { translate: 0 -8px; opacity: 0; } to { translate: 0 0; opacity: 1; } } /* 옆으로 커지지 않게(양옆 버튼과 겹치지 않도록) 위에서 내려온다 */
 
 /* 확률 막대: [성공][유지][하락][파괴] */
 .bar { position: relative; display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #0f0c09; }
@@ -193,7 +214,9 @@ small { color: var(--muted); font-weight: 400; }
 .mark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1.5px #000; }
 
 .probs { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
-.probs-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.probs-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; min-height: 24px; }
+.probs-head h2 { flex: none; }
+.probs-head #level { flex: 1; text-align: right; }
 .probs-head h2 { margin: 0; font-size: 14px; color: var(--accent); font-weight: 600; }
 .probs-head span { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rows { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -207,6 +230,25 @@ small { color: var(--muted); font-weight: 400; }
 .destroy .dot { background: var(--destroy); }
 .rows li.zero { color: #7d7264; }
 .rows li.zero b { font-weight: 500; }
+/* 요약(기본): 막대 + 네 확률을 한 줄에 + 각성 확률은 제목 줄에. 숫자는 자세히와 같은 칸(같은 값)이다 */
+.mini-awaken { flex: 1; min-width: 0; text-align: right; font-size: 12.5px; color: var(--accent); white-space: nowrap; }
+.probs-head .mini-awaken b { font-size: 13.5px; }
+/* 누르는 곳은 44px, 보이는 알약 모양은 작게(줄 높이를 늘리지 않으려고 위아래로 삐져나오게 둔다) */
+.probs-toggle { position: relative; z-index: 1; flex: none; display: grid; place-items: center; min-height: 44px; min-width: 56px; margin: -10px -6px -10px 0; padding: 0 6px; border: 0; background: none; cursor: pointer; }
+.probs-toggle span { display: block; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: #2d241c; color: var(--muted); font-size: 12.5px; line-height: 1.25; }
+.probs-toggle:focus-visible { outline: 0; }
+.probs-toggle:focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
+.probs:not(.open) #level { display: none; }
+.probs:not(.open) .rows { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-top: 6px; }
+.probs:not(.open) .rows li { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 5px; row-gap: 0; padding: 0; font-size: 12.5px; }
+.probs:not(.open) .rows .label { flex: none; color: var(--muted); }
+.probs:not(.open) .rows .label small { display: none; }
+.probs:not(.open) .rows b { grid-column: 1 / -1; text-align: center; font-size: 14px; }
+.probs:not(.open) .rows .dot { width: 8px; height: 8px; }
+.probs:not(.open) .sum, .probs:not(.open) .awaken { display: none; }
+.probs.bad-sum:not(.open) .sum { display: flex; }
+.probs.open .mini-awaken { display: none; }
+@media (max-width: 350px) { .mini-awaken .pre { display: none; } }
 .sum, .awaken { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; padding-top: 6px; margin-top: 4px; border-top: 1px solid var(--line); }
 .sum { color: var(--muted); }
 .sum b.bad { color: var(--destroy); }
@@ -303,10 +345,11 @@ th { color: var(--accent); font-weight: 600; }
 /* 주소창 때문에 세로가 짧아진 폰: 강화 버튼까지 한 화면에 들어오게 줄인다 */
 @media (max-height: 700px) {
   #app { gap: 6px; }
+  .forge-main { gap: 6px; min-height: calc(100vh - 30px - max(10px, env(safe-area-inset-top)) - 60px - env(safe-area-inset-bottom)); min-height: calc(100dvh - 30px - max(10px, env(safe-area-inset-top)) - 60px - env(safe-area-inset-bottom)); }
   .stage { min-height: 126px; padding-bottom: 8px; }
-  .item-art { height: 70px; margin-bottom: -10px; }
+  .item-art { height: clamp(70px, 22vh, 150px); margin-bottom: -10px; }
   .anvil { width: 104px; }
-  .item-name { font-size: 18px; margin-top: 4px; }
+  .item-name { font-size: 19px; margin-top: 4px; }
   .rows { margin-top: 5px; }
   .rows li { padding: 1px 0; }
   .probs-head { margin-bottom: 5px; }
@@ -320,5 +363,6 @@ th { color: var(--accent); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .stage.has-hit.hit .scene-hit, .deco-aura, .deco-halo, .deco-circle i, .result-awaken, .stage.fx-dim .fx-veil { animation: none; }
   .fx-canvas { display: none; }
+  .stamp.show { animation: none; opacity: 0; }
   .orb, .orb > i { animation-play-state: paused; }
 }

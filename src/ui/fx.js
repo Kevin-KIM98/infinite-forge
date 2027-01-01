@@ -137,7 +137,9 @@ function build() {
 
 function measure() {
   const s = stage.getBoundingClientRect();
-  const w = Math.round(s.width), h = Math.round(s.height), d = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.round(s.width), h = Math.round(s.height), d0 = Math.min(window.devicePixelRatio || 1, 2);
+  // 모루 칸이 커도 그리는 점의 수가 상한을 넘지 않게 선명도를 조금 낮춘다(느린 기기 대비)
+  const d = w && h ? Math.min(d0, Math.max(1, Math.sqrt(app.F.maxCanvasPixels / (w * h)))) : d0;
   if (w && h && (w !== W || h !== H || d !== dpr)) {
     W = w; H = h; dpr = d;
     canvas.width = W * dpr; canvas.height = H * dpr;
@@ -328,7 +330,7 @@ function draw() {
     ctx.strokeStyle = `hsl(${hue} 100% 85% / ${0.55 * a})`; ctx.lineWidth = 2.5; ctx.stroke();
   }
   if (pillar) { // 각성 빛기둥
-    const t = pillar.age / pillar.life, a = Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.7, w = geo.r * (0.5 + 0.9 * Math.min(1, t * 4)) * (1 - t * 0.5);
+    const t = pillar.age / pillar.life, a = Math.max(0, Math.sin(Math.PI * Math.max(0, Math.min(1, t * 1.15)))) ** 0.7, w = geo.r * (0.5 + 0.9 * Math.min(1, t * 4)) * (1 - t * 0.5);
     const g = ctx.createLinearGradient(geo.cx - w, 0, geo.cx + w, 0);
     g.addColorStop(0, 'hsl(46 100% 70% / 0)'); g.addColorStop(0.32, `hsl(46 100% 72% / ${0.5 * a})`); g.addColorStop(0.5, `hsl(50 100% 95% / ${0.95 * a})`);
     g.addColorStop(0.68, `hsl(46 100% 72% / ${0.5 * a})`); g.addColorStop(1, 'hsl(46 100% 70% / 0)');
@@ -365,7 +367,7 @@ const covered = () => !$('startScreen').hidden || !$('guide').hidden;
 function frame(now) {
   raf = 0;
   if (document.hidden || stage.offsetParent === null) { skipSequence(); return; } // 대장간 화면을 보고 있지 않으면 그리지 않는다(연출 중이었다면 바로 결과)
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // 첫 장은 시각이 조금 앞설 수 있다(음수가 되면 밝기 계산이 깨진다)
   last = now;
   if (!covered()) {
     update(dt); draw();

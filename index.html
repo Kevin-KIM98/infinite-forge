@@ -21,6 +21,7 @@
 
   <!-- 대장간 -->
   <section class="screen" id="screenForge">
+    <div class="forge-main">
     <section class="stage" id="stage" aria-label="모루 위 장비">
       <div class="fx-tint" aria-hidden="true"></div>
       <div class="scene-hit" aria-hidden="true"></div>
@@ -35,15 +36,17 @@
       <p class="item-sub" id="itemSub"></p>
       <p class="result-awaken" id="resultAwaken" hidden></p>
       <button class="elem-btn" id="elemBtn" type="button" hidden></button>
+      <button class="info-btn" id="infoBtn" type="button" hidden aria-label="장식과 장비 정보 보기"><span class="elem-dot none">i</span><span>정보</span></button>
+      <p class="stamp" id="stamp" aria-hidden="true"></p>
     </section>
 
     <section class="result" id="result" aria-live="polite">
-      <p class="result-text" id="resultText">강화 버튼을 누르면 결과와 나온 숫자가 여기에 나옵니다.</p>
+      <p class="result-text" id="resultText">강화하면 결과와 나온 숫자가 여기에 나옵니다.</p>
       <div class="bar small" id="resultBar" hidden><i class="mark" id="resultMark"></i></div>
     </section>
 
-    <section class="probs" aria-label="이번 시도의 확률">
-      <div class="probs-head"><h2>이번 시도의 확률</h2><span id="level"></span></div>
+    <section class="probs" id="probs" aria-label="이번 시도의 확률">
+      <div class="probs-head"><h2>이번 시도의 확률</h2><span id="level"></span><span class="mini-awaken"><span class="pre">성공 시 </span>각성 <b id="pAwakenMini">-</b></span><button type="button" class="probs-toggle" id="probsToggle" aria-expanded="false" aria-controls="probsDetail"><span id="probsToggleText">자세히</span></button></div>
       <div class="bar" id="probBar"></div>
       <ul class="rows">
         <li class="success"><span class="dot"></span><span class="label">성공 <small>+1</small></span><b id="pSuccess">-</b></li>
@@ -51,8 +54,10 @@
         <li class="down"><span class="dot"></span><span class="label">하락 <small>−1</small></span><b id="pDown">-</b></li>
         <li class="destroy"><span class="dot"></span><span class="label">파괴 <small>장비 사라짐</small></span><b id="pDestroy">-</b></li>
       </ul>
+      <div id="probsDetail">
       <div class="sum"><span>합계</span><b id="pSum">-</b></div>
       <div class="awaken"><span>성공 시 각성 확률 <small id="awakenMetal"></small></span><b id="pAwaken">-</b></div>
+      </div>
     </section>
 
     <section class="slots" aria-label="강화 아이템">
@@ -65,6 +70,7 @@
       <span class="enhance-main" id="enhanceMain">강화하기</span>
       <span class="enhance-sub" id="enhanceSub"></span>
     </button>
+    </div>
 
     <label class="fx-less"><input type="checkbox" id="lessFx"><span>연출 줄이기 <small>망치질 없이 바로 결과 보기</small></span></label>
 

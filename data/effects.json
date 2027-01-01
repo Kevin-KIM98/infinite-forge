@@ -36,6 +36,7 @@
     "재생": { "fx": "regen", "name": "초록 빛", "hue": 140 }
   },
   "maxParticles": 600,
+  "maxCanvasPixels": 450000,
   "slowFps": 40,
   "minQuality": 0.25,
   "sequence": { "hits": 3, "hitMs": 260, "hushMs": 320, "crackMs": 280, "darkMs": 450, "pillarMs": 1100, "lessBurst": 0.4 },
