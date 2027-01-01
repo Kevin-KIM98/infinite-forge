@@ -1,0 +1,24 @@
+{
+  "_comment": "금속 등급 순서대로. awakenPpm = 강화 성공 1회당 각성 확률(ppm).",
+  "craftCost": 5,
+  "metals": [
+    { "id": "iron", "name": "철", "baseStat": 10, "awakenPpm": 80000 },
+    { "id": "steel", "name": "강철", "baseStat": 25, "awakenPpm": 60000 },
+    { "id": "mithril", "name": "미스릴", "baseStat": 60, "awakenPpm": 45000 },
+    { "id": "orichalcum", "name": "오리하르콘", "baseStat": 150, "awakenPpm": 30000 },
+    { "id": "adamantium", "name": "아다만티움", "baseStat": 400, "awakenPpm": 20000 }
+  ],
+  "awakenTypes": [
+    { "id": "special", "name": "특수 효과 획득", "weight": 40 },
+    { "id": "tier_up", "name": "재질 승급", "weight": 30 },
+    { "id": "ancient", "name": "고대의 힘", "weight": 20 },
+    { "id": "mythic_mark", "name": "신화 각인", "weight": 10 }
+  ],
+  "ancientMultiplier": 1.5,
+  "transcendMultiplier": 1.5,
+  "mythicMarkMultiplierPerLevel": 1.12,
+  "specials": {
+    "weapon": ["화염 폭발", "빙결", "연쇄 번개", "이중 타격", "흡혈"],
+    "armor": ["가시 반사", "보호막", "재생"]
+  }
+}

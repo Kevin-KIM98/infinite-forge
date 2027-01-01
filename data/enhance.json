@@ -1,0 +1,22 @@
+{
+  "_comment": "확률 단위는 ppm(100만분율). 1% = 10000. 화면 표시와 실제 판정이 모두 이 파일을 읽는다.",
+  "successBase": 0.92,
+  "minSuccessPpm": 10000,
+  "downFromLevel": 7,
+  "downPpm": 200000,
+  "destroyFromLevel": 12,
+  "destroyPerLevelPpm": 10000,
+  "maxDestroyPpm": 250000,
+  "statMultiplierPerLevel": 1.1,
+  "stoneCostBase": 1,
+  "stoneCostPerLevels": 5,
+  "maxItemsPerAttempt": 3,
+  "items": {
+    "blessing_dust": { "name": "축복의 가루", "kind": "boost", "boostPpm": 30000 },
+    "blessing_hammer": { "name": "축복의 망치", "kind": "boost", "boostPpm": 100000 },
+    "divine_ember": { "name": "신의 불씨", "kind": "boost", "boostPpm": 300000 },
+    "genesis_flame": { "name": "창세의 불꽃", "kind": "guarantee" },
+    "ward_charm": { "name": "보호 부적", "kind": "protect" },
+    "fixing_nail": { "name": "고정 못", "kind": "pin" }
+  }
+}
