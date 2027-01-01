@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#17130f">
 <title>무한 대장간</title>
 <link rel="stylesheet" href="./src/ui/forge.css">
+<link rel="stylesheet" href="./src/ui/screens.css">
 </head>
 <body>
 <main id="app">
@@ -13,66 +14,143 @@
     <h1>무한 대장간</h1>
     <div class="stones" aria-label="가진 강화석"><span class="gem" aria-hidden="true"></span>강화석 <b id="stones">-</b></div>
   </header>
+  <p class="warn" id="warn" hidden></p>
 
-  <section class="stage" id="stage" aria-label="모루 위 장비">
-    <div class="scene-hit" aria-hidden="true"></div>
-    <div class="glow" aria-hidden="true"></div>
-    <div id="itemArt" class="item-art" aria-hidden="true"></div>
-    <svg class="anvil" viewBox="0 0 200 70" aria-hidden="true">
-      <path d="M20 8h130c14 0 26 5 34 14h-40c-8 0-12 6-12 14v6h20v14H48V42h20v-6c0-12-10-18-26-20L20 14z"/>
-    </svg>
-    <p class="item-name" id="itemName">불러오는 중…</p>
-    <p class="item-sub" id="itemSub"></p>
+  <!-- 대장간 -->
+  <section class="screen" id="screenForge">
+    <section class="stage" id="stage" aria-label="모루 위 장비">
+      <div class="scene-hit" aria-hidden="true"></div>
+      <div class="glow" aria-hidden="true"></div>
+      <div id="itemArt" class="item-art" aria-hidden="true"></div>
+      <svg class="anvil" viewBox="0 0 200 70" aria-hidden="true">
+        <path d="M20 8h130c14 0 26 5 34 14h-40c-8 0-12 6-12 14v6h20v14H48V42h20v-6c0-12-10-18-26-20L20 14z"/>
+      </svg>
+      <p class="item-name" id="itemName">불러오는 중…</p>
+      <p class="item-sub" id="itemSub"></p>
+    </section>
+
+    <section class="result" id="result" aria-live="polite">
+      <p class="result-text" id="resultText">강화 버튼을 누르면 결과와 나온 숫자가 여기에 나옵니다.</p>
+      <div class="bar small" id="resultBar" hidden><i class="mark" id="resultMark"></i></div>
+      <p class="result-awaken" id="resultAwaken" hidden></p>
+    </section>
+
+    <section class="probs" aria-label="이번 시도의 확률">
+      <div class="probs-head"><h2>이번 시도의 확률</h2><span id="level"></span></div>
+      <div class="bar" id="probBar"></div>
+      <ul class="rows">
+        <li class="success"><span class="dot"></span><span class="label">성공 <small>+1</small></span><b id="pSuccess">-</b></li>
+        <li class="stay"><span class="dot"></span><span class="label">유지 <small>그대로</small></span><b id="pStay">-</b></li>
+        <li class="down"><span class="dot"></span><span class="label">하락 <small>−1</small></span><b id="pDown">-</b></li>
+        <li class="destroy"><span class="dot"></span><span class="label">파괴 <small>장비 사라짐</small></span><b id="pDestroy">-</b></li>
+      </ul>
+      <div class="sum"><span>합계</span><b id="pSum">-</b></div>
+      <div class="awaken"><span>성공 시 각성 확률 <small id="awakenMetal"></small></span><b id="pAwaken">-</b></div>
+    </section>
+
+    <button class="enhance" id="enhance" type="button" disabled>
+      <span class="enhance-main" id="enhanceMain">강화하기</span>
+      <span class="enhance-sub" id="enhanceSub"></span>
+    </button>
+
+    <details class="fold" id="tools" hidden>
+      <summary>시험 도구 <small>(주소에 ?test=1 을 붙였을 때만 보입니다)</small></summary>
+      <div class="tool-group">
+        <p>강화석·카드</p>
+        <div class="chips"><button type="button" data-stones="100">강화석 +100</button><button type="button" data-stones="10000">강화석 +10,000</button><button type="button" id="toolCards">카드 +10장</button></div>
+      </div>
+      <div class="tool-group">
+        <p>새 검을 받아 모루에 올리기</p>
+        <div class="chips" id="metalChips"></div>
+      </div>
+      <div class="tool-group">
+        <p>모루 위 장비의 강화 단계 바로 바꾸기</p>
+        <div class="chips" id="levelChips"></div>
+      </div>
+      <div class="tool-group">
+        <p>저장</p>
+        <div class="chips"><button type="button" id="toolReset">저장 지우고 처음부터</button></div>
+      </div>
+    </details>
+
+    <details class="fold" id="tableFold">
+      <summary>전체 강화 확률표</summary>
+      <p class="note">게임이 실제 판정에 쓰는 데이터와 함수로 계산한 값입니다. +56부터는 끝없이 같은 확률입니다.</p>
+      <div class="table-wrap"><table id="table"><thead><tr><th>단계</th><th>성공</th><th>유지</th><th>하락</th><th>파괴</th></tr></thead><tbody></tbody></table></div>
+    </details>
+
+    <p class="foot" id="seedLine"></p>
   </section>
 
-  <section class="result" id="result" aria-live="polite">
-    <p class="result-text" id="resultText">강화 버튼을 누르면 결과와 나온 숫자가 여기에 나옵니다.</p>
-    <div class="bar small" id="resultBar" hidden><i class="mark" id="resultMark"></i></div>
-    <p class="result-awaken" id="resultAwaken" hidden></p>
+  <!-- 카드 뽑기 -->
+  <section class="screen" id="screenCards" hidden>
+    <section class="panel card-head">
+      <h2>오늘의 카드</h2>
+      <p class="card-left"><b id="cardsLeft">-</b><span>장 남음</span></p>
+      <p class="note" id="cardsRule"></p>
+    </section>
+
+    <div class="card-stage">
+      <button class="card" id="card" type="button" aria-label="카드 한 장 뽑기">
+        <span class="card-inner">
+          <span class="card-face card-back" aria-hidden="true"><span class="card-back-ph">카드</span></span>
+          <span class="card-face card-front" id="cardFront">
+            <span class="cf-grade" id="cfGrade"></span>
+            <span class="cf-icon" id="cfIcon" aria-hidden="true"></span>
+            <span class="cf-name" id="cfName"></span>
+            <span class="cf-qty" id="cfQty"></span>
+          </span>
+        </span>
+      </button>
+    </div>
+    <p class="hint" id="cardHint" aria-live="polite"></p>
+    <button class="ghost" id="drawAll" type="button">남은 카드 모두 뽑기</button>
+
+    <section class="panel" id="drawLogPanel" hidden>
+      <h2>방금 뽑은 카드</h2>
+      <ul class="draw-log" id="drawLog"></ul>
+    </section>
+
+    <details class="fold">
+      <summary>카드 확률표</summary>
+      <p class="note">숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다.</p>
+      <div class="table-wrap"><table id="gradeTable"><thead><tr><th>카드 등급</th><th>확률</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-wrap"><table id="itemTable"><thead><tr><th>재료</th><th>등급</th><th>카드 1장당</th></tr></thead><tbody></tbody></table></div>
+    </details>
+    <p class="foot" id="starterNote"></p>
   </section>
 
-  <section class="probs" aria-label="이번 시도의 확률">
-    <div class="probs-head"><h2>이번 시도의 확률</h2><span id="level">+0</span></div>
-    <div class="bar" id="probBar"></div>
-    <ul class="rows">
-      <li class="success"><span class="dot"></span><span class="label">성공 <small>+1</small></span><b id="pSuccess">-</b></li>
-      <li class="stay"><span class="dot"></span><span class="label">유지 <small>그대로</small></span><b id="pStay">-</b></li>
-      <li class="down"><span class="dot"></span><span class="label">하락 <small>−1</small></span><b id="pDown">-</b></li>
-      <li class="destroy"><span class="dot"></span><span class="label">파괴 <small>장비 사라짐</small></span><b id="pDestroy">-</b></li>
-    </ul>
-    <div class="sum"><span>합계</span><b id="pSum">-</b></div>
-    <div class="awaken"><span>성공 시 각성 확률 <small id="awakenMetal"></small></span><b id="pAwaken">-</b></div>
+  <!-- 가방 -->
+  <section class="screen" id="screenBag" hidden>
+    <section class="panel">
+      <h2>장비 <small id="itemCount"></small></h2>
+      <ul class="item-list" id="itemList"></ul>
+      <p class="note" id="itemEmpty" hidden>아직 장비가 없습니다. 아래에서 금속 5개로 만들어 보세요.</p>
+    </section>
+
+    <section class="panel">
+      <h2>장비 만들기</h2>
+      <p class="sub">금속 <small id="craftCostNote"></small></p>
+      <div class="chips" id="craftMetals"></div>
+      <p class="sub">부위</p>
+      <div class="part-grid" id="craftParts"></div>
+      <p class="craft-preview" id="craftPreview" aria-live="polite"></p>
+      <button class="primary" id="craftBtn" type="button">만들기</button>
+    </section>
+
+    <section class="panel">
+      <h2>재료</h2>
+      <ul class="mat-list" id="matList"></ul>
+      <p class="note" id="matEmpty" hidden>아직 재료가 없습니다. 카드에서 뽑아 보세요.</p>
+    </section>
   </section>
-
-  <button class="enhance" id="enhance" type="button" disabled>
-    <span class="enhance-main" id="enhanceMain">강화하기</span>
-    <span class="enhance-sub" id="enhanceSub"></span>
-  </button>
-
-  <details class="fold" id="tools">
-    <summary>시험 도구 <small>(임시 — 카드·제작이 생기면 없어집니다)</small></summary>
-    <div class="tool-group">
-      <p>강화석</p>
-      <div class="chips"><button type="button" data-stones="100">+100개</button><button type="button" data-stones="10000">+10,000개</button></div>
-    </div>
-    <div class="tool-group">
-      <p>새 검 받기 (지금 장비는 사라집니다)</p>
-      <div class="chips" id="metalChips"></div>
-    </div>
-    <div class="tool-group">
-      <p>강화 단계 바로 바꾸기</p>
-      <div class="chips" id="levelChips"></div>
-    </div>
-  </details>
-
-  <details class="fold" id="tableFold">
-    <summary>전체 강화 확률표</summary>
-    <p class="note">게임이 실제 판정에 쓰는 데이터와 함수로 계산한 값입니다. +56부터는 끝없이 같은 확률입니다.</p>
-    <div class="table-wrap"><table id="table"><thead><tr><th>단계</th><th>성공</th><th>유지</th><th>하락</th><th>파괴</th></tr></thead><tbody></tbody></table></div>
-  </details>
-
-  <p class="foot" id="seedLine"></p>
 </main>
-<script type="module" src="./src/ui/forge.js"></script>
+
+<nav class="tabs" aria-label="화면 이동">
+  <button type="button" data-tab="forge" class="on">대장간</button>
+  <button type="button" data-tab="cards">카드<span class="badge" id="tabCards" hidden></span></button>
+  <button type="button" data-tab="bag">가방</button>
+</nav>
+<script type="module" src="./src/ui/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,117 @@
+/* 화면 전환, 아래 이동 버튼, 카드 화면, 가방 화면. 색 이름은 forge.css의 :root를 쓴다. */
+#app { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+.screen { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; }
+.warn { margin: 0; padding: 10px 12px; border-radius: 10px; background: #3a1d19; border: 1px solid #7a3229; color: #ffd9d3; font-size: 13px; line-height: 1.5; }
+
+/* 아래 이동 버튼 */
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; justify-content: center; gap: 0;
+  background: #1c1611; border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabs button {
+  position: relative; flex: 1 1 0; max-width: 160px; min-height: 56px;
+  border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer;
+}
+.tabs button.on { color: var(--accent); font-weight: 700; }
+.tabs button.on::before { content: ''; position: absolute; top: 0; left: 22%; right: 22%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+.tabs button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.badge {
+  display: inline-block; min-width: 20px; margin-left: 5px; padding: 1px 6px; border-radius: 10px;
+  background: var(--accent); color: #2a1a08; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+
+/* 공통 칸 */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.panel h2 { margin: 0 0 8px; font-size: 14px; color: var(--accent); font-weight: 600; }
+.panel .note { padding: 0; }
+.sub { margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
+.sub:first-of-type { margin-top: 0; }
+.hint { margin: 0; text-align: center; font-size: 14px; color: var(--muted); min-height: 20px; }
+.primary, .ghost {
+  width: 100%; min-height: 52px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer;
+}
+.primary { border: 0; background: linear-gradient(#f0b55c, #cf8a2c); color: #2a1a08; box-shadow: 0 3px 0 #8a5a18; }
+.primary:active:not(:disabled) { translate: 0 2px; box-shadow: 0 1px 0 #8a5a18; }
+.ghost { border: 1px solid var(--line); background: #2d241c; color: var(--text); font-weight: 600; }
+.primary:disabled, .ghost:disabled { background: #2a231c; color: #7d7264; box-shadow: none; cursor: default; }
+.primary:focus-visible, .ghost:focus-visible, .card:focus-visible, .part-grid button:focus-visible, .item-list button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.chips button.on { border-color: var(--accent); background: #3b2c19; }
+.chips button.short { color: #8d8172; }
+.dot { display: inline-block; }
+
+/* 카드 화면 */
+.card-head { text-align: center; }
+.card-left { margin: 0; display: flex; justify-content: center; align-items: baseline; gap: 6px; }
+.card-left b { font-size: 34px; line-height: 1.1; color: var(--text); }
+.card-left span { color: var(--muted); font-size: 15px; }
+.card-head .note { margin-top: 6px; }
+.card-stage { display: flex; justify-content: center; padding: 6px 0; perspective: 900px; }
+.card { width: 188px; aspect-ratio: 2 / 3; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 14px; }
+.card:disabled { cursor: default; }
+.card:disabled:not(.flipped) { opacity: 0.45; }
+.card-inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.42s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.card.flipped .card-inner { transform: rotateY(180deg); }
+.card:active:not(:disabled) .card-inner { scale: 0.97; }
+.card-face {
+  position: absolute; inset: 0; border-radius: 14px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+.card-back { display: grid; place-items: center; background: repeating-linear-gradient(45deg, #3a2417 0 10px, #2c1b11 10px 20px); border: 2px solid #8a5a18; }
+.card-back-ph { color: var(--accent); font-weight: 700; letter-spacing: 0.2em; }
+.card.has-img .card-back { background: var(--back-img) center / cover no-repeat; border: 0; }
+.card.has-img .card-back-ph { display: none; }
+.card-front {
+  transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: radial-gradient(90% 70% at 50% 40%, color-mix(in srgb, var(--grade, #9a9185) 34%, #1b1511) 0%, #1b1511 100%);
+  border: 3px solid var(--grade, #9a9185); color: var(--text);
+}
+.cf-grade { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-size: 14px; font-weight: 700; color: var(--grade); letter-spacing: 0.08em; }
+.cf-icon { width: 64px; height: 64px; display: block; background: var(--tone); box-shadow: inset 0 -10px 16px rgba(0, 0, 0, 0.35), inset 0 6px 10px rgba(255, 255, 255, 0.35), 0 0 24px color-mix(in srgb, var(--tone) 60%, transparent); }
+.cf-icon.ingot { width: 76px; height: 44px; border-radius: 8px; clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%); }
+.cf-icon.gemstone { width: 52px; height: 52px; rotate: 45deg; border-radius: 8px; }
+.cf-icon.orb { border-radius: 50%; }
+.cf-name { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.cf-qty { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.draw-log { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.draw-log li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 16px; background: #2d241c; font-size: 13px; }
+.draw-log .dot { width: 8px; height: 8px; border-radius: 50%; }
+.fold .table-wrap + .table-wrap { margin-top: 12px; }
+
+/* 가방 화면 */
+.thumb { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #4a3a2b, #1d1610); border: 1px solid var(--line); overflow: hidden; }
+.thumb img { max-width: 44px; max-height: 44px; object-fit: contain; }
+.thumb img.long { max-height: 66px; rotate: 45deg; }
+.thumb img.tilt { max-height: 48px; }
+.thumb svg { height: 40px; width: auto; rotate: 45deg; }
+.thumb .blade { fill: var(--metal); } .thumb .edge { fill: rgba(255, 255, 255, 0.28); } .thumb .guard { fill: #6b4a2b; } .thumb .grip { fill: #3b2a1c; }
+.thumb .part-ph.box { width: 38px; height: 38px; border-radius: 8px; font-size: 11px; }
+.item-list, .mat-list { list-style: none; margin: 0; padding: 0; }
+.item-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.item-list li:last-child { border-bottom: 0; }
+.item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item-text b { font-size: 15px; }
+.item-text small { font-size: 13px; }
+.item-list button { flex: none; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: #2d241c; cursor: pointer; font-size: 14px; }
+.item-list button.on { border-color: var(--accent); color: var(--accent); }
+.part-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.part-grid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 6px; min-height: 84px; border-radius: 10px; border: 1px solid var(--line); background: #2d241c; cursor: pointer; font-size: 13px; }
+.part-grid button.on { border-color: var(--accent); background: #3b2c19; }
+.craft-preview { margin: 12px 0 10px; font-size: 14px; line-height: 1.45; color: var(--text); min-height: 20px; }
+.mat-list li { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.mat-list li:last-child { border-bottom: 0; }
+.mat-list .dot { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.mat-list .mat-name { flex: 1; }
+.mat-list small { font-size: 13px; }
+.mat-list b { min-width: 44px; text-align: right; font-size: 16px; }
+
+@media (max-height: 700px) {
+  .tabs button { min-height: 50px; }
+  #app { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .card { width: 150px; }
+  .card-left b { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-inner { transition: none; }
+}

@@ -2,6 +2,7 @@
   "_comment": "등급 확률은 ppm. 등급 안의 재료는 weight 비율로 나온다. 숨은 보정·천장 없음.",
   "dailyCards": 10,
   "maxStoredDays": 3,
+  "starterKit": { "iron": 5, "stone": 10 },
   "grades": [
     { "id": "common", "name": "일반", "ppm": 600000, "pool": [
       { "item": "iron", "qty": 1, "weight": 50 },

@@ -9,10 +9,13 @@
 | bg_forge | 대장간 배경 | assets/img/bg_forge.webp | 1200×800 | 완료(2027-01-01) |
 | scene_hammer | 망치질 장면(화염·불꽃) | assets/img/scene_hammer.webp | 1200×800 | 완료(2027-01-01) — 강화 버튼을 누를 때 0.8초 보임 |
 | item_sword | 검(배경 투명) | assets/img/item_sword.webp | 158×720 | 완료(2027-01-01) — 금속 5종은 색조 필터로 구분 |
-| item_sword_금속별 | 금속 5종 전용 검 | - | - | 필요(지금은 색조 필터) |
-| icon_equipment | 나머지 7부위(창·활·지팡이·투구·갑옷·장갑·신발) | - | - | 필요(3단계 제작 때) |
+| item_spear / bow / staff | 창·활·지팡이(배경 투명) | assets/img/item_*.webp | 긴 쪽 720 | 완료(2027-01-01) |
+| item_helmet / armor / gloves / boots | 투구·갑옷·장갑·신발(배경 투명) | assets/img/item_*.webp | 긴 쪽 480 | 완료(2027-01-01) |
+| item_금속별 | 금속 5종 전용 장비 이미지 | - | - | 필요(지금은 색조 필터) |
 | icon_stone | 강화석 아이콘 | - | 128×128 | 필요 — 지금은 하늘색 마름모 자리표시 |
-| card_front / card_back | 재료 카드 앞·뒷면 | - | 512×768 | 필요(3단계 카드 뽑기 때) |
+| card_back | 카드 뒷면 | assets/img/card_back.webp | 480×720 | 완료(2027-01-01) |
+| card_front | 카드 앞면 | 코드 | - | 지금은 등급 색 테두리 + 도형 자리표시 |
+| icon_material | 재료 17종 아이콘 | - | 128×128 | 필요 — 지금은 색 도형 |
 | fx_enhance | 강화 성공·하락·파괴·각성 연출 | 코드 | - | 지금은 결과 색 번쩍임 + 망치질 장면(7단계에서 제작) |
 | sfx_hammer 등 | 망치·성공·파괴 효과음 | - | - | 나중에 |
 
@@ -26,3 +29,16 @@
 
 **item_sword** — 9:16, 생성 후 배경 제거 → 검만 잘라 높이 720으로 축소
 > Photorealistic medieval longsword, product photograph. The whole sword is visible from pommel to blade tip, pointing straight up, perfectly centered with margin around it. Polished plain steel blade with a central fuller, simple steel crossguard, dark leather-wrapped grip, round steel pommel. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.
+
+**부위 7종** — 창·활·지팡이는 9:16, 나머지는 1:1. 공통 끝 문구:
+`Soft even studio lighting, plain solid light gray background, no cast shadow, no text, no watermark, no logos.` 생성 후 배경 제거 → 잘라서 축소
+- item_spear: Photorealistic medieval spear, product photograph, whole spear visible pointing straight up, polished plain steel leaf-shaped spearhead with a steel socket, shaft wrapped in dark leather with steel bands, steel butt cap.
+- item_bow: Photorealistic fantasy recurve war bow, whole bow standing vertically, strung, limbs made of polished plain steel plates, dark leather-wrapped grip, thin bowstring, no arrows.
+- item_staff: Photorealistic fantasy mage staff standing straight up, polished plain steel shaft with dark leather-wrapped grip, ornate steel claw head holding a clear faceted crystal, no glow effects.
+- item_helmet: Photorealistic medieval knight helmet, three-quarter front view, polished plain steel great helm with a visor slit, riveted edges and a low crest ridge, empty, no stand.
+- item_armor: Photorealistic medieval plate cuirass with pauldrons, straight front view, polished plain steel breastplate with riveted edges, layered shoulder plates, dark leather straps, no mannequin.
+- item_gloves: Photorealistic pair of medieval plate gauntlets side by side, fingers pointing up, polished plain steel articulated finger plates and flared cuffs, empty.
+- item_boots: Photorealistic pair of medieval plate armor boots (sabatons with greaves), three-quarter view, polished plain steel articulated foot plates and shin guards, dark leather straps, empty.
+
+**card_back** — 2:3
+> Photorealistic ornate fantasy trading card back, flat straight-on view, the card design fills the entire frame edge to edge with no background and no perspective. Dark worn leather surface with an embossed antique bronze border and corner ornaments, and in the center a round bronze emblem showing an anvil with a crossed hammer and flames. Warm ember-orange glow in the engraved lines, rich texture, symmetrical design. No text, no letters, no numbers, no watermark, no logos.

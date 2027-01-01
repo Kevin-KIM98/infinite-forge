@@ -6,9 +6,12 @@ import { drawCard, itemChances, gradeSum } from '../src/logic/cards.js';
 import { rollAwaken, applyAwaken, itemStat } from '../src/logic/awaken.js';
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
 import { previewAttempt, attemptEnhance } from '../src/logic/attempt.js';
+import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
+import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem } from '../src/logic/bag.js';
+import { newState, serialize, parse } from '../src/logic/save.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
-const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json');
+const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json');
 
 let pass = 0, fail = 0;
 function check(name, ok, info = '') {
@@ -159,7 +162,7 @@ console.log('\n[7] 강화 한 번(화면이 쓰는 함수): 미리 본 확률 = 
   for (const lv of [0, 7, 12, 20, 56, 100, 1000]) {
     const pv = previewAttempt(mk(lv), E, M);
     const fp = finalProbs(lv, E, []);
-    const r = attemptEnhance(mk(lv), { stones: 1e9 }, E, M, [], R(0));
+    const r = attemptEnhance(mk(lv), { materials: { stone: 1e9 } }, E, M, [], R(0));
     if (JSON.stringify(pv.probs) !== JSON.stringify(fp) || JSON.stringify(r.probs) !== JSON.stringify(fp)) same = false;
     if (pv.probs.success + pv.probs.stay + pv.probs.down + pv.probs.destroy !== PPM) same = false;
   }
@@ -168,7 +171,7 @@ console.log('\n[7] 강화 한 번(화면이 쓰는 함수): 미리 본 확률 = 
 
   // 구간 경계: +12 기준 [성공][유지][하락][파괴]
   const p12 = finalProbs(12, E, []);
-  const at = (roll) => { const it = mk(12); const r = attemptEnhance(it, { stones: 100 }, E, M, [], R(roll)); return { it, r }; };
+  const at = (roll) => { const it = mk(12); const r = attemptEnhance(it, { materials: { stone: 100 } }, E, M, [], R(roll)); return { it, r }; };
   let a = at(p12.success - 1);
   check('성공 구간 마지막 숫자 → 성공, +1', a.r.outcome === 'success' && a.it.level === 13 && a.r.levelBefore === 12);
   a = at(p12.success);
@@ -179,24 +182,24 @@ console.log('\n[7] 강화 한 번(화면이 쓰는 함수): 미리 본 확률 = 
   check('파괴 구간 → 파괴 표시, 단계는 건드리지 않음', a.r.outcome === 'destroy' && a.r.destroyed && a.it.level === 12);
 
   // 강화석
-  const bag = { stones: 5 };
+  const bag = { materials: { stone: 5 } };
   attemptEnhance(mk(12), bag, E, M, [], R(0));
-  check('강화석이 비용만큼 줄어든다(+12는 3개)', bag.stones === 2);
+  check('강화석이 비용만큼 줄어든다(+12는 3개)', bag.materials.stone === 2);
   let threw = false; const before = mk(12);
   try { attemptEnhance(before, bag, E, M, [], R(0)); } catch { threw = true; }
-  check('강화석이 모자라면 거부하고 아무것도 바뀌지 않는다', threw && bag.stones === 2 && before.level === 12 && !before.history);
+  check('강화석이 모자라면 거부하고 아무것도 바뀌지 않는다', threw && bag.materials.stone === 2 && before.level === 12 && !before.history);
 
   // 각성: 성공했을 때만, 각성 확률 구간 안에서만
   const iron = M.metals[0];
-  let it = mk(0); let r = attemptEnhance(it, { stones: 9 }, E, M, [], R(0, iron.awakenPpm - 1, 0, 0));
+  let it = mk(0); let r = attemptEnhance(it, { materials: { stone: 9 } }, E, M, [], R(0, iron.awakenPpm - 1, 0, 0));
   check('성공 + 각성 구간 → 각성 기록', r.awaken && it.awakenings.length === 1 && r.usedRolls.includes('awakenType'));
-  it = mk(0); r = attemptEnhance(it, { stones: 9 }, E, M, [], R(0, iron.awakenPpm, 0, 0));
+  it = mk(0); r = attemptEnhance(it, { materials: { stone: 9 } }, E, M, [], R(0, iron.awakenPpm, 0, 0));
   check('성공 + 각성 구간 밖 → 각성 없음', r.outcome === 'success' && r.awaken === null && !it.awakenings);
-  it = mk(12); r = attemptEnhance(it, { stones: 9 }, E, M, [], R(p12.success, 0, 0, 0));
+  it = mk(12); r = attemptEnhance(it, { materials: { stone: 9 } }, E, M, [], R(p12.success, 0, 0, 0));
   check('성공이 아니면 각성 판정을 하지 않는다', r.awaken === null && r.usedRolls.join() === 'enhance');
 
   // 이력과 상한 없음
-  it = mk(0); const b2 = { stones: 1e12 }; let ok = true;
+  it = mk(0); const b2 = { materials: { stone: 1e12 } }; let ok = true;
   for (let i = 0; i < 200000 && ok; i++) {
     const lv = it.level;
     const res = attemptEnhance(it, b2, E, M, [], R(roll(), roll(), roll(), roll()));
@@ -210,6 +213,81 @@ console.log('\n[7] 강화 한 번(화면이 쓰는 함수): 미리 본 확률 = 
     it = mk(lv); r = attemptEnhance(it, b2, E, M, [], R(0));
     check(`+${lv}에서도 시도된다(상한 없음)`, r.outcome === 'success' && it.level === lv + 1 && Number.isFinite(itemStat(mk(100), M, E)));
   }
+}
+
+console.log('\n[8] 하루 카드 수: 한국 시간 자정에 충전, 3일치까지만 쌓임');
+{
+  const t = (iso) => Date.parse(iso);
+  check('한국 시간 23:59와 00:00은 다른 날', dayIndex(t('2027-01-01T14:59:59Z')) + 1 === dayIndex(t('2027-01-01T15:00:00Z')));
+  check('날짜 표시가 한국 날짜', dayLabel(dayIndex(t('2027-01-01T15:00:00Z'))) === '2027-01-02');
+  check('자정까지 남은 시간', msUntilNextDay(t('2027-01-01T14:59:00Z')) === 60000);
+  const cards = { left: 0, day: null };
+  check(`처음이면 하루치 ${C.dailyCards}장`, refreshCards(cards, t('2027-01-01T03:00:00Z'), C) === C.dailyCards && cards.left === C.dailyCards);
+  check('같은 날 다시 확인해도 늘지 않음', refreshCards(cards, t('2027-01-01T10:00:00Z'), C) === 0 && cards.left === C.dailyCards);
+  cards.left = 0;
+  check('다 뽑으면 그날은 0장(잠김)', refreshCards(cards, t('2027-01-01T14:59:59Z'), C) === 0 && cards.left === 0);
+  check('자정이 지나면 다시 하루치', refreshCards(cards, t('2027-01-01T15:00:00Z'), C) === C.dailyCards && cards.left === C.dailyCards);
+  check('안 뽑고 하루 더 지나면 2일치', refreshCards(cards, t('2027-01-02T15:00:01Z'), C) === C.dailyCards && cards.left === 2 * C.dailyCards);
+  refreshCards(cards, t('2027-01-20T15:00:01Z'), C);
+  check(`오래 안 들어와도 ${C.maxStoredDays}일치(${C.dailyCards * C.maxStoredDays}장)까지만`, cards.left === C.dailyCards * C.maxStoredDays);
+  const d = cards.day;
+  check('시계를 과거로 돌려도 더 주지 않음', refreshCards(cards, t('2027-01-05T00:00:00Z'), C) === 0 && cards.day === d);
+}
+
+console.log('\n[9] 가방·카드 받기·제작·저장');
+{
+  const st = newState();
+  const gift = grantStarter(st, C);
+  check('시작 선물은 데이터의 내용 그대로', JSON.stringify(gift) === JSON.stringify(C.starterKit)
+    && Object.entries(C.starterKit).every(([k, v]) => countOf(st.bag, k) === v));
+  check('시작 선물은 한 번만', grantStarter(st, C) === null && countOf(st.bag, 'iron') === C.starterKit.iron);
+
+  // 카드 뽑기: 장수가 줄고, 나온 재료가 가방에 쌓인다
+  refreshCards(st.cards, Date.parse('2027-01-01T03:00:00Z'), C);
+  const total0 = Object.values(st.bag.materials).reduce((a, b) => a + b, 0);
+  let gained = 0;
+  for (let i = 0; i < C.dailyCards; i++) gained += drawOne(st, C, roll(), roll()).qty;
+  check('하루치를 다 뽑으면 남은 카드 0', st.cards.left === 0);
+  check('뽑은 만큼 가방에 쌓인다', Object.values(st.bag.materials).reduce((a, b) => a + b, 0) === total0 + gained);
+  let locked = false; try { drawOne(st, C, 0, 0); } catch { locked = true; }
+  check('카드가 없으면 더 뽑을 수 없다', locked && st.cards.left === 0);
+  const r0 = drawCard(C, 0, 0);
+  st.cards.left = 1; const before = countOf(st.bag, r0.item); const got = drawOne(st, C, 0, 0);
+  check('같은 숫자면 판정 함수와 같은 카드가 나온다', got.item === r0.item && got.qty === r0.qty && countOf(st.bag, r0.item) === before + r0.qty);
+
+  // 제작
+  st.bag.materials = { iron: M.craftCost + 2, steel: M.craftCost - 1 };
+  check('금속이 모자라면 만들 수 없다', !canCraft(st.bag, 'steel', M) && canCraft(st.bag, 'iron', M));
+  let refused = false; try { craft(st, 'steel', 'sword', M, Q); } catch { refused = true; }
+  check('모자란 금속으로 제작하면 거부, 재료 그대로', refused && countOf(st.bag, 'steel') === M.craftCost - 1 && st.items.length === 0);
+  const it = craft(st, 'iron', 'helmet', M, Q, 123);
+  check(`제작하면 금속 ${M.craftCost}개가 줄고 장비가 생긴다`, countOf(st.bag, 'iron') === 2 && st.items.length === 1
+    && it.level === 0 && it.metal === 'iron' && it.part === 'helmet' && it.slot === 'armor');
+  check('새 장비의 능력치 = 금속 기본값', itemStat(it, M, E) === M.metals[0].baseStat);
+  const it2 = (addMaterial(st.bag, 'iron', M.craftCost), craft(st, 'iron', 'sword', M, Q));
+  check('장비마다 고유 번호가 다르다', it2.id !== it.id && it2.slot === 'weapon');
+  check('8부위 모두 무기/갑옷으로 나뉜다', Q.parts.length === 8 && Q.parts.filter((p) => p.slot === 'weapon').length === 4
+    && Q.parts.every((p) => Q.statNames[p.slot]));
+  const mg = materialGrades(C);
+  check('재료마다 나오는 카드 등급을 알 수 있다', mg.iron === 'common' && mg.genesis_flame === 'mythic' && Object.keys(C.itemNames).every((k) => mg[k]));
+
+  // 만든 장비로 강화: 강화석은 가방에서
+  addMaterial(st.bag, 'stone', 3);
+  const res = attemptEnhance(it2, st.bag, E, M, [], { enhance: 0, awaken: PPM - 1, awakenType: 0, awakenPick: 0 });
+  check('강화하면 가방의 강화석이 줄어든다', res.outcome === 'success' && countOf(st.bag, 'stone') === 2 && it2.level === 1);
+
+  // 저장 → 불러오기
+  st.anvilId = it2.id;
+  const back = parse(serialize(st));
+  check('저장했다 불러오면 내용이 같다', back && JSON.stringify(back) === JSON.stringify(st));
+  check('깨진 저장은 버린다(새로 시작)', parse('{oops') === null && parse('{}') === null
+    && parse(JSON.stringify({ ...st, version: 999 })) === null
+    && parse(JSON.stringify({ ...st, bag: { materials: { iron: -5 } } })) === null);
+
+  // 파괴 → 묘지
+  buryItem(st, it2, 124);
+  check('파괴된 장비는 목록에서 빠지고 묘지에 기록된다', st.items.length === 1 && st.anvilId === null
+    && st.graveyard.length === 1 && st.graveyard[0].id === it2.id && st.graveyard[0].level === 1);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

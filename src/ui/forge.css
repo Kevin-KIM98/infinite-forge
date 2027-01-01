@@ -54,10 +54,13 @@ small { color: var(--muted); font-weight: 400; }
 .stage.has-bg .item-name, .stage.has-bg .item-sub { text-shadow: 0 1px 3px #000, 0 0 12px #000; position: relative; z-index: 1; }
 .stage.has-bg .item-sub { color: #e2d3bd; }
 .item-art.photo { position: absolute; left: 0; right: 0; top: 8px; bottom: 50px; height: auto; margin: 0; align-items: center; }
+.part-img { filter: var(--metal-filter, none); }
 .item-art img {
-  height: 108%; width: auto; transform: rotate(36deg); transform-origin: 50% 50%;
+  height: 100%; width: auto; max-width: 78%; object-fit: contain;
   filter: var(--metal-filter, none) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 14px rgba(255, 170, 80, 0.35));
 }
+.item-art img.long { height: 108%; rotate: 36deg; }
+.item-art img.tilt { height: 104%; rotate: 20deg; }
 .stage.hit .item-art img { animation: hit 0.28s ease-out; }
 /* 망치질 장면: 강화 버튼을 누르면 잠깐 보였다가 사라진다(결과와 확률에는 영향 없음) */
 .scene-hit { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: var(--hit-img) center 45% / cover no-repeat; }
@@ -65,6 +68,8 @@ small { color: var(--muted); font-weight: 400; }
 @keyframes hitscene { 0% { opacity: 1; scale: 1.06; } 45% { opacity: 0.92; scale: 1.02; } 100% { opacity: 0; scale: 1; } }
 @keyframes flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
 .item-art { height: 96px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -14px; z-index: 1; }
+.part-ph { display: contents; }
+.part-ph.box { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 14px; background: var(--metal); color: #1b140e; font-weight: 700; font-size: 14px; }
 .item-art svg { height: 100%; width: auto; transform: rotate(38deg); transform-origin: 50% 70%; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
 .item-art .blade { fill: var(--metal); }
 .item-art .edge { fill: rgba(255, 255, 255, 0.28); }
