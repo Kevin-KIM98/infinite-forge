@@ -71,8 +71,13 @@ export async function rollFor(labels) {
 }
 
 /** 실제로 판정에 쓰인 숫자만 기록한다(5단계 검증 화면에서 다시 계산해 본다). */
-export function logRolls(nonce, rolls, usedLabels) {
-  for (const label of usedLabels) app.state.fair.log.push([nonce, label, rolls[label]]);
+/** context = 강화 판정 때의 단계와 올린 아이템. 확률 구간을 다시 계산할 수 있게 함께 남긴다. */
+export function logRolls(nonce, rolls, usedLabels, context = null) {
+  for (const label of usedLabels) {
+    const entry = [nonce, label, rolls[label]];
+    if (context && label === 'enhance') entry.push(context);
+    app.state.fair.log.push(entry);
+  }
 }
 
 /** 장비의 모양 번호(강화 장식 조합)를 하나 뽑는다. 난수를 못 만드는 주소에서는 null(나중에 채운다). */

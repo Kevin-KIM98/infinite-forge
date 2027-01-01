@@ -18,7 +18,8 @@
 | 장식의 빛·문양·광륜·마법진 | 강화 장식 나머지 | 코드(CSS·SVG) | - | 코드로 그림 |
 | card_back | 카드 뒷면 | assets/img/card_back.webp | 480×720 | 완료(2027-01-01) |
 | card_front | 카드 앞면 | 코드 | - | 지금은 등급 색 테두리 + 도형 자리표시 |
-| icon_material | 재료 17종 아이콘 | - | 128×128 | 필요 — 지금은 색 도형 |
+| icons_items | 강화 아이템 6종 아이콘(가루·망치·불씨·불꽃·부적·못, 가로 3 × 세로 2 한 장) | assets/img/icons_items.webp | 480×320 | 완료(2027-01-01) |
+| icon_material | 나머지 재료 11종 아이콘(금속 5·강화석·룬 4·옵션 보석) | - | 128×128 | 필요 — 지금은 색 도형 |
 | fx_enhance | 강화 성공·하락·파괴·각성 연출 | 코드 | - | 지금은 결과 색 번쩍임 + 망치질 장면(7단계에서 제작) |
 | sfx_hammer 등 | 망치·성공·파괴 효과음 | - | - | 나중에 |
 
@@ -51,3 +52,6 @@
 
 **deco_crests** — 1:1. 같은 방법으로 처리(왼쪽 위부터 날개·왕관·태양·덩굴 = crests 순서)
 > Photorealistic set of four different ornate polished gold jewelry ornaments arranged in a 2 by 2 grid with generous empty space between them, product photograph, straight front view. Top left: a pair of small spread wings. Top right: a small royal crown. Bottom left: a round sunburst medallion with rays. Bottom right: a symmetrical filigree crest with curling vines. All made of the same bright polished yellow gold with fine engraved detail. Soft even studio lighting, plain solid light gray background, no cast shadow, no gemstones, no text, no watermark, no logos.
+
+**icons_items** — 3:2. 생성 후 6칸으로 나눠 각 물건을 정사각형으로 잘라 160px씩 한 장으로 합침(배경은 그대로 둠). 순서: 위 왼쪽부터 축복의 가루·축복의 망치·신의 불씨, 아래 왼쪽부터 창세의 불꽃·보호 부적·고정 못
+> Photorealistic fantasy game inventory item sheet, six separate blacksmith items arranged in a neat grid of 3 columns and 2 rows with generous empty space between them, each item centered in its cell, all on one plain uniform very dark charcoal brown background. Top row, left to right: a small open leather pouch spilling glittering golden dust; an ornate golden blacksmith hammer with a softly glowing head; a glowing white-gold divine ember burning inside a small black iron brazier. Bottom row, left to right: a swirling rainbow-tinted primordial flame sealed inside a clear crystal orb with a gold base; a jade shield-shaped protective amulet hanging on a red braided cord; a large ornate iron nail spike engraved with faint glowing blue runes. Dramatic warm studio lighting with soft rim light, rich detail, no frames, no borders, no grid lines, no text, no letters, no numbers, no watermark, no logos.

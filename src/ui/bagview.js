@@ -2,7 +2,7 @@
 import { countOf, canCraft, craft, materialGrades } from '../logic/bag.js';
 import { lookOf } from '../logic/look.js';
 import { app, save, today, rollLook } from './store.js';
-import { METAL_COLOR, GRADE_COLOR, partArt, gemBadge } from './art.js';
+import { METAL_COLOR, GRADE_COLOR, partArt, gemBadge, hasItemIcon, itemIcon } from './art.js';
 import { itemTitle, statText } from './forge.js';
 
 const $ = (id) => document.getElementById(id);
@@ -109,7 +109,7 @@ function renderMaterials() {
     grade.style.color = GRADE_COLOR[g.id];
     const qty = document.createElement('b');
     qty.textContent = num(countOf(state.bag, id));
-    li.append(dot, name, grade, qty);
+    li.append(hasItemIcon(id) ? itemIcon(id, C.itemNames[id]) : dot, name, grade, qty);
     return li;
   }));
 }

@@ -27,12 +27,12 @@
       </svg>
       <p class="item-name" id="itemName">불러오는 중…</p>
       <p class="item-sub" id="itemSub"></p>
+      <p class="result-awaken" id="resultAwaken" hidden></p>
     </section>
 
     <section class="result" id="result" aria-live="polite">
       <p class="result-text" id="resultText">강화 버튼을 누르면 결과와 나온 숫자가 여기에 나옵니다.</p>
       <div class="bar small" id="resultBar" hidden><i class="mark" id="resultMark"></i></div>
-      <p class="result-awaken" id="resultAwaken" hidden></p>
     </section>
 
     <section class="probs" aria-label="이번 시도의 확률">
@@ -48,6 +48,12 @@
       <div class="awaken"><span>성공 시 각성 확률 <small id="awakenMetal"></small></span><b id="pAwaken">-</b></div>
     </section>
 
+    <section class="slots" aria-label="강화 아이템">
+      <span class="slots-label">아이템 <small id="slotCount">0/3</small></span>
+      <div class="slot-row" id="slotRow"></div>
+      <span class="slots-hint" id="slotHint"></span>
+    </section>
+
     <button class="enhance" id="enhance" type="button" disabled>
       <span class="enhance-main" id="enhanceMain">강화하기</span>
       <span class="enhance-sub" id="enhanceSub"></span>
@@ -57,7 +63,7 @@
       <summary>시험 도구 <small>(주소에 ?test=1 을 붙였을 때만 보입니다)</small></summary>
       <div class="tool-group">
         <p>강화석·카드</p>
-        <div class="chips"><button type="button" data-stones="100">강화석 +100</button><button type="button" data-stones="10000">강화석 +10,000</button><button type="button" id="toolCards">카드 +10장</button></div>
+        <div class="chips"><button type="button" data-stones="100">강화석 +100</button><button type="button" data-stones="10000">강화석 +10,000</button><button type="button" id="toolCards">카드 +10장</button><button type="button" id="toolItems">강화 아이템 6종 +3개</button></div>
       </div>
       <div class="tool-group">
         <p>새 검을 받아 모루에 올리기</p>
@@ -66,6 +72,10 @@
       <div class="tool-group">
         <p>모루 위 장비의 강화 단계 바로 바꾸기</p>
         <div class="chips" id="levelChips"></div>
+      </div>
+      <div class="tool-group">
+        <p>각성 (실제 게임에서는 강화 성공 때 확률로만 일어납니다)</p>
+        <div class="chips"><button type="button" id="toolAwaken">모루 위 장비 각성 1회</button></div>
       </div>
       <div class="tool-group">
         <p>저장</p>
@@ -78,6 +88,22 @@
       <p class="note">장식은 겉모습만 바꿉니다. 능력치와 강화·각성 확률에는 영향이 없습니다. 장비를 만들 때 정해진 모양 번호에 따라 장비마다 조합이 다릅니다.</p>
       <ul class="deco-list" id="decoList"></ul>
       <p class="note" id="decoNext"></p>
+    </details>
+
+    <details class="fold" id="infoFold" hidden>
+      <summary id="infoSummary">장비 정보</summary>
+      <p class="note" id="infoHistory"></p>
+      <p class="note" id="infoStat"></p>
+      <ul class="info-list" id="infoAwaken"></ul>
+      <p class="note" id="infoSpecial"></p>
+    </details>
+
+    <details class="fold" id="awakenFold">
+      <summary>각성 확률표</summary>
+      <p class="note">강화에 성공할 때마다 아래 확률로 각성이 일어납니다. 하급 금속일수록 잘 일어납니다. 게임이 실제 판정에 쓰는 데이터입니다.</p>
+      <div class="table-wrap"><table id="awakenMetalTable"><thead><tr><th>금속</th><th>기본 능력치</th><th>성공 1회당 각성</th></tr></thead><tbody></tbody></table></div>
+      <p class="note" style="padding-top:10px">각성이 일어나면 아래 중 하나가 정해집니다.</p>
+      <ul class="info-list" id="awakenTypeList"></ul>
     </details>
 
     <details class="fold" id="tableFold">
@@ -152,6 +178,16 @@
     </section>
   </section>
 </main>
+
+<!-- 강화 아이템 고르기 -->
+<div class="sheet-back" id="itemSheet" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head"><h2 id="sheetTitle">강화 아이템 올리기</h2><button type="button" id="sheetClose">닫기</button></div>
+    <div class="sheet-now"><div class="slot-row" id="sheetSlots"></div><p id="sheetProbs"></p></div>
+    <ul class="sheet-list" id="sheetList"></ul>
+    <p class="note">올린 아이템은 강화를 누르면 결과와 상관없이 사라집니다. 누르기 전에는 칸을 눌러 내릴 수 있습니다. 올려도 확률이 바뀌지 않는 아이템은 올릴 수 없습니다.</p>
+  </section>
+</div>
 
 <nav class="tabs" aria-label="화면 이동">
   <button type="button" data-tab="forge" class="on">대장간</button>

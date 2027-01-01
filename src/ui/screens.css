@@ -106,6 +106,7 @@
 .mat-list li:last-child { border-bottom: 0; }
 .mat-list .dot { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .mat-list .mat-name { flex: 1; }
+.mat-list .item-ico { width: 28px; height: 28px; flex: none; border-radius: 7px; font-size: 10px; margin: -4px 0; }
 .mat-list small { font-size: 13px; }
 .mat-list b { min-width: 44px; text-align: right; font-size: 16px; }
 

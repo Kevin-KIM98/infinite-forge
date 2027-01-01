@@ -2,8 +2,8 @@
 // 여기 있는 색은 그림용이다. 확률이나 능력치가 아니다.
 const url = (name) => new URL(`../../assets/img/${name}.webp`, import.meta.url).href;
 
-export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), cardBack: url('card_back'), gems: url('deco_gems'), crests: url('deco_crests') };
-export const loaded = { bg: false, hit: false, cardBack: false, gems: false, crests: false, parts: {} };
+export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), cardBack: url('card_back'), gems: url('deco_gems'), crests: url('deco_crests'), items: url('icons_items') };
+export const loaded = { bg: false, hit: false, cardBack: false, gems: false, crests: false, items: false, parts: {} };
 
 const PART_IDS = ['sword', 'spear', 'bow', 'staff', 'helmet', 'armor', 'gloves', 'boots'];
 const PART_SHAPE = { sword: 'long', spear: 'long', staff: 'long', bow: 'tilt' }; // 나머지는 똑바로
@@ -31,6 +31,7 @@ export function preloadImages(onChange) {
   load(IMG.cardBack, () => { loaded.cardBack = true; });
   load(IMG.gems, (im) => { gemSheet = im; loaded.gems = true; });
   load(IMG.crests, () => { loaded.crests = true; });
+  load(IMG.items, () => { loaded.items = true; });
   for (const id of PART_IDS) load(url('item_' + id), () => { loaded.parts[id] = true; });
 }
 
@@ -198,5 +199,26 @@ export function stageArt(partId, metalId, partName, look, deco, cfg) {
 export function gemBadge(gem, cfg) {
   const el = gemEl(gem.color, gem.shape.id, cfg);
   el.classList.add('mini');
+  return el;
+}
+
+// ───────────── 강화 아이템 아이콘 (6칸짜리 이미지 1장: 가로 3 × 세로 2) ─────────────
+const ITEM_ORDER = ['blessing_dust', 'blessing_hammer', 'divine_ember', 'genesis_flame', 'ward_charm', 'fixing_nail'];
+const ITEM_COLOR = { blessing_dust: '#e0c067', blessing_hammer: '#e0a44a', divine_ember: '#ffd9a0', genesis_flame: '#c79bff', ward_charm: '#62cf8b', fixing_nail: '#8fb4d9' };
+export const hasItemIcon = (id) => ITEM_ORDER.includes(id);
+
+/** 강화 아이템 아이콘. 이미지가 없으면 색 칸에 이름 끝 글자를 적는다. */
+export function itemIcon(id, name) {
+  const el = document.createElement('span');
+  el.className = 'item-ico';
+  const idx = ITEM_ORDER.indexOf(id);
+  if (loaded.items && idx >= 0) {
+    el.style.backgroundImage = `url("${IMG.items}")`;
+    el.style.backgroundPosition = `${(idx % 3) * 50}% ${Math.floor(idx / 3) * 100}%`;
+  } else {
+    el.classList.add('ph');
+    el.style.setProperty('--c', ITEM_COLOR[id] || '#9a9185');
+    el.textContent = name.split(' ').pop().slice(0, 2);
+  }
   return el;
 }

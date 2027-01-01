@@ -5,7 +5,7 @@ import { PPM, baseProbs, finalProbs, resolve } from '../src/logic/enhance.js';
 import { drawCard, itemChances, gradeSum } from '../src/logic/cards.js';
 import { rollAwaken, applyAwaken, itemStat } from '../src/logic/awaken.js';
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
-import { previewAttempt, attemptEnhance } from '../src/logic/attempt.js';
+import { previewAttempt, attemptEnhance, canAddItem } from '../src/logic/attempt.js';
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
@@ -351,6 +351,65 @@ console.log('\n[10] 강화 장식: 장비마다 다르고, 겉모습만 바꾼�
     && nextOrnamentLevel(30, O) === 40 && nextOrnamentLevel(1005, O) === 1010);
   const st = newState(); st.bag.materials.iron = M.craftCost;
   check('제작할 때 모양 번호가 장비에 저장된다', craft(st, 'iron', 'sword', M, Q, 1, 654321).look === 654321 && parse(serialize(st)).items[0].look === 654321);
+}
+
+console.log('\n[11] 강화 아이템 올리기: 차감, 제한, 헛되이 쓰는 것 막기');
+{
+  const mk = (level, metal = 'iron') => ({ id: 1, slot: 'weapon', part: 'sword', metal, level });
+  const R = (enhance) => ({ enhance, awaken: PPM - 1, awakenType: 0, awakenPick: 0 });
+  const full = () => ({ materials: { stone: 1e6, blessing_dust: 5, blessing_hammer: 5, divine_ember: 5, genesis_flame: 2, ward_charm: 3, fixing_nail: 3 } });
+
+  // 차감: 결과와 상관없이
+  for (const [name, rollV, want] of [['성공', 0, 'success'], ['유지', 450000, 'stay'], ['파괴', PPM - 1, 'destroy']]) {
+    const bag = full(); const it = mk(56);
+    const r = attemptEnhance(it, bag, E, M, ['divine_ember', 'blessing_hammer'], R(rollV));
+    check(`결과가 ${name}이어도 올린 아이템은 1개씩 사라진다`, bag.materials.divine_ember === 4 && bag.materials.blessing_hammer === 4 && bag.materials.blessing_dust === 5
+      && r.itemIds.join() === 'divine_ember,blessing_hammer' && r.outcome === want, r.outcome);
+  }
+  let bag = full(); bag.materials.blessing_dust = 1;
+  let threw = false; let it = mk(20);
+  try { attemptEnhance(it, bag, E, M, ['blessing_dust', 'blessing_dust'], R(0)); } catch { threw = true; }
+  check('가진 것보다 많이 올리면 거부하고 아무것도 바뀌지 않는다', threw && bag.materials.blessing_dust === 1 && bag.materials.stone === 1e6 && it.level === 20 && !it.history);
+  bag = full(); attemptEnhance(mk(20), bag, E, M, ['blessing_dust', 'blessing_dust', 'blessing_dust'], R(0));
+  check('같은 아이템 3개를 올리면 3개가 줄어든다', bag.materials.blessing_dust === 2);
+  bag = { materials: { stone: 100, ward_charm: 1 } }; attemptEnhance(mk(20), bag, E, M, ['ward_charm'], R(0));
+  check('마지막 1개를 쓰면 가방에서 항목이 사라진다', !('ward_charm' in bag.materials));
+
+  // 실제 판정이 올린 아이템의 확률을 쓴다
+  const p = finalProbs(56, E, ['divine_ember', 'ward_charm', 'fixing_nail']);
+  let s = 0, destroyed = 0, down = 0; const n = 200000;
+  bag = { materials: { stone: 1e12, divine_ember: n, ward_charm: n, fixing_nail: n } };
+  for (let i = 0; i < n; i++) {
+    const r = attemptEnhance(mk(56), bag, E, M, ['divine_ember', 'ward_charm', 'fixing_nail'], { enhance: roll(), awaken: PPM - 1, awakenType: 0, awakenPick: 0 });
+    if (r.outcome === 'success') s++; if (r.outcome === 'destroy') destroyed++; if (r.outcome === 'down') down++;
+  }
+  check('+56에 불씨+부적+못 20만 회: 성공률이 표시(31%)와 같고 하락·파괴가 한 번도 없다', within(s, p.success / PPM, n) && destroyed === 0 && down === 0 && !bag.materials.divine_ember,
+    `표시 ${pct(p.success / PPM)} 실제 ${pct(s / n)}`);
+  let all = true; bag = { materials: { stone: 1e12, genesis_flame: 20000 } };
+  for (let i = 0; i < 20000 && all; i++) if (attemptEnhance(mk(9999), bag, E, M, ['genesis_flame'], R(roll())).outcome !== 'success') all = false;
+  check('창세의 불꽃: 화면이 쓰는 함수로도 2만 회 모두 성공', all);
+
+  // 올릴 수 있는지
+  const can = (lv, ids, id, b = full()) => canAddItem(mk(lv), b, E, ids, id);
+  check('+56에 축복의 가루를 올릴 수 있다', can(56, [], 'blessing_dust').ok);
+  check('가진 게 없으면 못 올린다', !can(56, [], 'blessing_dust', { materials: { stone: 9 } }).ok);
+  check('이미 올린 수만큼은 가진 수에서 뺀다', !can(56, ['genesis_flame'], 'blessing_dust').ok && !can(20, ['ward_charm'], 'ward_charm', { materials: { ward_charm: 1 } }).ok);
+  check('4개째는 못 올린다', !can(56, ['blessing_dust', 'blessing_dust', 'blessing_dust'], 'blessing_hammer').ok);
+  check('+0(성공 100%)에는 아무것도 못 올린다', Object.keys(E.items).every((id) => !can(0, [], id).ok), can(0, [], 'blessing_dust').reason);
+  check('파괴 0%인 단계(+7)에는 보호 부적을 못 올리고 이유를 말한다', !can(7, [], 'ward_charm').ok && can(7, [], 'ward_charm').reason.includes('파괴'));
+  check('하락 0%인 단계(+5)에는 고정 못을 못 올린다', !can(5, [], 'fixing_nail').ok && can(7, [], 'fixing_nail').ok);
+  check('보호 부적 2개째는 못 올린다(확률이 안 바뀜)', can(20, [], 'ward_charm').ok && !can(20, ['ward_charm'], 'ward_charm').ok);
+  check('창세의 불꽃은 올린 것을 모두 대신한다', can(56, ['divine_ember', 'ward_charm', 'fixing_nail'], 'genesis_flame').replace === true && can(56, [], 'genesis_flame').ok);
+  check('창세의 불꽃이 올라가 있으면 다른 것은 못 올린다', !can(56, ['genesis_flame'], 'divine_ember').ok && !can(56, ['genesis_flame'], 'genesis_flame').ok);
+  // 올릴 수 있다고 한 것은 반드시 확률을 바꾼다(모든 단계·모든 조합)
+  let sound = true; const ids = Object.keys(E.items);
+  for (const lv of [0, 3, 6, 7, 11, 12, 20, 40, 56, 300]) for (const a of [[], ...ids.map((x) => [x]), ...ids.flatMap((x) => ids.map((y) => [x, y]))]) for (const id of ids) {
+    const r = canAddItem(mk(lv), full(), E, a, id);
+    const before = finalProbs(lv, E, a), after = finalProbs(lv, E, r.replace ? [id] : a.length < E.maxItemsPerAttempt ? [...a, id] : a);
+    const changed = JSON.stringify(before) !== JSON.stringify(after);
+    if (r.ok !== changed) sound = false;
+  }
+  check('올릴 수 있음 = 최종 확률이 바뀜 (10개 단계 × 모든 2개 조합 × 6종)', sound);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

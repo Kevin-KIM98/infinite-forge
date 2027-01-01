@@ -160,7 +160,9 @@ small { color: var(--muted); font-weight: 400; }
 .result[data-outcome='stay'] strong { color: var(--text); }
 .result[data-outcome='down'] strong { color: var(--down); }
 .result[data-outcome='destroy'] strong { color: var(--destroy); }
-.result-awaken { margin: 6px 0 0; font-size: 14px; color: var(--accent); font-weight: 600; }
+/* 각성 알림: 모루 칸 위쪽에 띠로 띄운다(칸 높이를 늘리지 않게). 다음 시도 때까지 남는다. */
+.result-awaken { position: absolute; top: 8px; left: 50%; translate: -50% 0; z-index: 6; margin: 0; max-width: 94%; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--accent); background: linear-gradient(90deg, #6a4612, #2a1f12); box-shadow: 0 0 14px rgba(255, 200, 100, 0.55); font-size: 14px; color: #ffe2a6; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: awakenIn 0.5s ease-out; }
+@keyframes awakenIn { from { scale: 1.25; opacity: 0; } to { scale: 1; opacity: 1; } }
 
 /* 확률 막대: [성공][유지][하락][파괴] */
 .bar { position: relative; display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #0f0c09; }
@@ -194,6 +196,43 @@ small { color: var(--muted); font-weight: 400; }
 .sum b.bad { color: var(--destroy); }
 .awaken { color: var(--accent); }
 .awaken b { font-size: 16px; }
+
+/* 강화 아이템 칸 */
+.slots { display: flex; align-items: center; gap: 10px; }
+.slots-label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; line-height: 1.25; flex: none; }
+.slots-label small { font-variant-numeric: tabular-nums; }
+.slot-row { display: flex; gap: 8px; flex: none; }
+.slot { width: 48px; height: 48px; padding: 0; border-radius: 12px; border: 1px dashed #5a4a39; background: #1d1712; display: grid; place-items: center; font-size: 22px; color: var(--muted); cursor: pointer; overflow: hidden; }
+.slot.full { border: 1px solid var(--accent); box-shadow: 0 0 8px rgba(224, 164, 74, 0.45); }
+.slot:disabled { opacity: 0.5; cursor: default; }
+.slot:focus-visible, .sheet button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.slots-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); text-align: right; line-height: 1.35; }
+.item-ico { display: block; width: 100%; height: 100%; background: center / 300% 200% no-repeat; border-radius: inherit; }
+.item-ico.ph { display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #fff6 0, transparent 45%), var(--c); color: #1b140e; font-size: 13px; font-weight: 800; }
+/* 아이템 고르는 목록(아래에서 올라온다) */
+.sheet-back { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.6); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 480px; max-height: 88dvh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; padding: 10px 14px max(12px, env(safe-area-inset-bottom)); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { margin: 0; font-size: 16px; color: var(--accent); }
+.sheet-head button { min-height: 44px; min-width: 64px; border-radius: 10px; border: 1px solid var(--line); background: #2d241c; cursor: pointer; }
+.sheet-now { display: flex; align-items: center; gap: 10px; padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+.sheet-now p { margin: 0; flex: 1; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.sheet-list { list-style: none; margin: 0; padding: 0; }
+.sheet-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sheet-list li > .item-ico { width: 44px; height: 44px; flex: none; border-radius: 10px; border: 1px solid var(--line); }
+.sheet-list li.none > .item-ico, .sheet-list li.none b { opacity: 0.45; }
+.sheet-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.sheet-text b { font-size: 15px; }
+.sheet-text small { font-size: 12.5px; }
+.sheet-text .own { color: #8d8172; }
+.sheet-add { flex: none; min-height: 44px; min-width: 68px; border-radius: 10px; border: 0; background: linear-gradient(#f0b55c, #cf8a2c); color: #2a1a08; font-weight: 700; cursor: pointer; }
+.sheet-add:disabled { background: #3a3129; color: #8d8172; cursor: default; }
+.sheet .note { padding: 10px 0 0; }
+/* 장비 정보·각성 확률표 */
+.info-list { list-style: none; margin: 0; padding: 0 12px 6px; }
+.info-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.info-list li b { color: var(--accent); }
+.info-list li small { flex: 1 0 100%; font-size: 12.5px; line-height: 1.45; }
 
 /* 강화 버튼 */
 .enhance {
@@ -229,16 +268,22 @@ th { color: var(--accent); font-weight: 600; }
 
 /* 주소창 때문에 세로가 짧아진 폰: 강화 버튼까지 한 화면에 들어오게 줄인다 */
 @media (max-height: 700px) {
-  #app { gap: 8px; }
+  #app { gap: 6px; }
   .stage { min-height: 126px; padding-bottom: 8px; }
   .item-art { height: 70px; margin-bottom: -10px; }
   .anvil { width: 104px; }
   .item-name { font-size: 18px; margin-top: 4px; }
-  .rows li { padding: 2px 0; }
+  .rows { margin-top: 5px; }
+  .rows li { padding: 1px 0; }
+  .probs-head { margin-bottom: 5px; }
+  .sum, .awaken { padding-top: 3px; margin-top: 2px; }
   .enhance { min-height: 56px; }
+  .result { padding: 7px 12px; min-height: 58px; }
+  .probs { padding: 7px 12px; }
+  .slot { width: 44px; height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .stage.has-hit.hit .scene-hit, .deco-aura, .deco-halo, .deco-circle i { animation: none; }
+  .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .stage.has-hit.hit .scene-hit, .deco-aura, .deco-halo, .deco-circle i, .result-awaken { animation: none; }
   .orb, .orb > i { animation-play-state: paused; }
 }

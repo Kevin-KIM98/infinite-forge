@@ -2,11 +2,13 @@
 // 이 파일에는 확률 숫자를 적지 않는다(표시와 판정이 같은 함수를 쓰게 하기 위해).
 import { PPM, baseProbs, formatPpm, formatRoll } from '../logic/enhance.js';
 import { previewAttempt, attemptEnhance } from '../logic/attempt.js';
-import { itemStat, metalOf } from '../logic/awaken.js';
+import { itemStat, metalOf, rollAwaken } from '../logic/awaken.js';
+import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
 import { lookOf, ornamentNames, nextOrnamentLevel } from '../logic/look.js';
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook } from './store.js';
 import { IMG, loaded, METAL_COLOR, hasPartImage, stageArt } from './art.js';
+import { initItems, renderSlots, clearSlots, closeSheet } from './items.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -21,6 +23,7 @@ const ORDER = ['success', 'stay', 'down', 'destroy'];
 const TEST_LEVELS = [0, 7, 12, 20, 30, 56, 100, 1000]; // 시험 도구용(임시)
 
 let busy = false;
+let awakenShownFor = null; // 각성 알림 띠를 띄운 장비(다른 장비를 올리면 내린다)
 let lockUntil = 0;
 
 export const partOf = (item) => app.Q.parts.find((p) => p.id === item.part);
@@ -68,6 +71,7 @@ export function renderForge() {
   const { E, M } = app;
   const item = anvilItem();
   const stones = countOf(app.state.bag, STONE);
+  if (!item || item.id !== awakenShownFor) $('resultAwaken').hidden = true;
   const stage = $('stage');
   const art = $('itemArt');
   const btn = $('enhance');
@@ -91,6 +95,8 @@ export function renderForge() {
     $('enhanceMain').textContent = '가방에서 장비 고르기';
     $('enhanceSub').textContent = app.state.items.length ? '가진 장비를 모루에 올립니다' : '금속 5개로 장비를 만들 수 있습니다';
     $('decoFold').hidden = true;
+    renderSlots(null);
+    renderInfo(null);
     return;
   }
 
@@ -120,7 +126,10 @@ export function renderForge() {
   $('itemSub').textContent = `${statText(item)} · ${awakenSummary(item)}`;
 
   // 화면에 보이는 확률 = 판정 함수가 쓰는 확률(같은 previewAttempt)
-  const pv = previewAttempt(item, E, M, []);
+  // 올려 둔 강화 아이템까지 반영한 최종 확률
+  const slots = renderSlots(item);
+  const pv = previewAttempt(item, E, M, slots);
+  renderInfo(item);
   const p = pv.probs;
   $('level').textContent = '지금 +' + num(item.level);
   const cell = { success: 'pSuccess', stay: 'pStay', down: 'pDown', destroy: 'pDestroy' };
@@ -139,7 +148,7 @@ export function renderForge() {
   btn.disabled = busy || !enough || !app.canRoll;
   $('enhanceMain').textContent = enough ? '강화하기' : '강화석 부족';
   $('enhanceSub').textContent = enough
-    ? `강화석 ${num(pv.cost)}개 사용 · 가진 것 ${num(stones)}개`
+    ? `강화석 ${num(pv.cost)}개${slots.length ? ` + 아이템 ${slots.length}개` : ''} 사용 · 가진 것 ${num(stones)}개`
     : `${num(pv.cost)}개 필요 · 가진 것 ${num(stones)}개 — 카드에서 모으세요`;
 }
 
@@ -156,7 +165,7 @@ function showResult(r) {
   text.textContent = '';
   const strong = document.createElement('strong');
   strong.textContent = o.name;
-  text.append(strong, ` · ${move}`, document.createElement('br'),
+  text.append(strong, ` · ${move}` + (r.itemIds.length ? ` · 아이템 ${r.itemIds.length}개 사용` : ''), document.createElement('br'),
     `나온 숫자 ${formatRoll(r.roll)} · ${o.name} 구간 ${range}`);
 
   const bar = $('resultBar');
@@ -166,6 +175,7 @@ function showResult(r) {
 
   const aw = $('resultAwaken');
   aw.hidden = !r.awaken;
+  awakenShownFor = r.awaken && !r.destroyed ? app.state.anvilId : null;
   if (r.awaken) {
     const type = app.M.awakenTypes.find((t) => t.id === r.awaken.type);
     aw.textContent = `각성! ${type.name}` + (r.awaken.detail ? ` → ${r.awaken.detail}` : '');
@@ -183,12 +193,15 @@ async function onEnhance() {
   const item = anvilItem();
   if (!item) { app.go('bag'); return; }
   busy = true;
+  closeSheet();
   renderForge();
   try {
     await ensureToday();
     const { nonce, rolls } = await rollFor(['enhance', 'awaken', 'awakenType', 'awakenPick']);
-    const r = attemptEnhance(item, app.state.bag, app.E, app.M, [], rolls);
-    logRolls(nonce, rolls, r.usedRolls);
+    const used = [...renderSlots(item)];
+    const r = attemptEnhance(item, app.state.bag, app.E, app.M, used, rolls);
+    logRolls(nonce, rolls, r.usedRolls, { lv: r.levelBefore, items: used });
+    clearSlots(); // 한 번 쓰면 칸을 비운다(연타로 귀한 아이템이 나가지 않게)
     if (r.destroyed) { buryItem(app.state, item, today()); lockUntil = Date.now() + 800; }
     save();
     showResult(r);
@@ -239,7 +252,84 @@ function buildTools() {
     b.addEventListener('click', () => { addMaterial(app.state.bag, STONE, Number(b.dataset.stones)); save(); app.refresh(); });
   }
   $('toolCards').addEventListener('click', () => { app.state.cards.left += app.C.dailyCards; save(); app.refresh(); });
+  $('toolItems').addEventListener('click', () => { for (const id of Object.keys(app.E.items)) addMaterial(app.state.bag, id, 3); save(); app.refresh(); });
+  $('toolAwaken').addEventListener('click', async () => {
+    const item = anvilItem();
+    if (!item || !app.canRoll) return;
+    const { nonce, rolls } = await rollFor(['awakenType', 'awakenPick']);
+    rollAwaken(item, M, 0, rolls.awakenType, rolls.awakenPick); // 각성 확률만 건너뛰고 종류는 정상 판정
+    logRolls(nonce, rolls, ['awakenType', 'awakenPick']);
+    save(); app.refresh();
+  });
   $('toolReset').addEventListener('click', () => { resetSave(); location.reload(); });
+}
+
+/** 장비 정보: 강화 이력, 능력치가 어떻게 나왔는지, 각성 이력 */
+function renderInfo(item) {
+  const fold = $('infoFold');
+  fold.hidden = !item;
+  if (!item) return;
+  const { E, M } = app;
+  const metal = metalOf(item, M);
+  const aw = item.awakenings || [];
+  const h = item.history || { attempts: 0, success: 0, stay: 0, down: 0 };
+  $('infoSummary').textContent = `장비 정보 · 각성 ${aw.length}회 · 강화 시도 ${num(h.attempts)}회`;
+  $('infoHistory').textContent = `강화 시도 ${num(h.attempts)}회 — 성공 ${num(h.success)} · 유지 ${num(h.stay)} · 하락 ${num(h.down)}`
+    + (item.madeDay != null ? ` · 만든 날 ${dayLabel(item.madeDay)}` : '');
+  const perLevel = item.mythicMark ? M.mythicMarkMultiplierPerLevel : E.statMultiplierPerLevel;
+  $('infoStat').textContent = `${app.Q.statNames[item.slot]} = ${metal.name} 기본 ${num(metal.baseStat)}`
+    + (item.ancient ? ` × 고대의 힘 ${M.ancientMultiplier}배 ${item.ancient}번` : '')
+    + (item.transcend ? ` × 초월 ${M.transcendMultiplier}배 ${item.transcend}번` : '')
+    + ` × 강화 ${perLevel}배 ${num(item.level)}번${item.mythicMark ? '(신화 각인)' : ''} = ${fmtStat(itemStat(item, M, E))}`;
+  const list = $('infoAwaken');
+  if (!aw.length) {
+    const li = document.createElement('li');
+    li.textContent = `아직 각성이 없습니다. 강화에 성공할 때마다 ${formatPpm(metal.awakenPpm)} 확률로 일어납니다.`;
+    list.replaceChildren(li);
+  } else {
+    list.replaceChildren(...aw.map((rec) => {
+      const li = document.createElement('li');
+      const type = M.awakenTypes.find((t) => t.id === rec.type);
+      const name = document.createElement('span');
+      name.textContent = `+${num(rec.atLevel)}이 될 때`;
+      const what = document.createElement('b');
+      what.textContent = type.name + (rec.detail ? ` → ${rec.detail}` : '');
+      li.append(name, what);
+      return li;
+    }));
+  }
+  $('infoSpecial').textContent = (item.specials || []).length
+    ? `특수 효과: ${item.specials.join(', ')} — 전투가 생기면 작동합니다. 지금은 기록만 됩니다.` : '';
+}
+
+/** 각성 확률표: 전부 data/metals.json에서 읽는다 */
+function buildAwakenTable() {
+  const { E, M } = app;
+  const body = $('awakenMetalTable').querySelector('tbody');
+  for (const m of M.metals) {
+    const tr = document.createElement('tr');
+    for (const v of [m.name, num(m.baseStat), formatPpm(m.awakenPpm)]) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); }
+    body.appendChild(tr);
+  }
+  const total = M.awakenTypes.reduce((a, t) => a + t.weight, 0);
+  const top = M.metals[M.metals.length - 1].name;
+  const effect = {
+    special: `무기: ${M.specials.weapon.join('·')} / 갑옷: ${M.specials.armor.join('·')} 중 하나(같은 확률)`,
+    tier_up: `금속이 한 단계 위로 바뀝니다. ${top}이면 "초월"(기본 능력치 ${M.transcendMultiplier}배)`,
+    ancient: `기본 능력치 ${M.ancientMultiplier}배(여러 번 겹칩니다)`,
+    mythic_mark: `단계당 강화 배율 ${E.statMultiplierPerLevel} → ${M.mythicMarkMultiplierPerLevel} (1회만, 다시 나오면 고대의 힘으로 대체)`,
+  };
+  $('awakenTypeList').replaceChildren(...M.awakenTypes.map((t) => {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = t.name;
+    const p = document.createElement('b');
+    p.textContent = formatPpm(Math.round((t.weight / total) * PPM));
+    const desc = document.createElement('small');
+    desc.textContent = effect[t.id] || '';
+    li.append(name, p, desc);
+    return li;
+  }));
 }
 
 function buildTable() {
@@ -259,5 +349,7 @@ function buildTable() {
 export function initForge() {
   if (app.testMode) buildTools();
   buildTable();
+  buildAwakenTable();
+  initItems(anvilItem, () => busy);
   $('enhance').addEventListener('click', onEnhance);
 }
