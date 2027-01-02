@@ -7,8 +7,8 @@ import { metalOf } from '../logic/awaken.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf } from '../logic/bag.js';
 import { elementOf } from '../logic/element.js';
-import { blessOf, blessCount } from '../logic/bless.js';
-import { lookNames, nextLookLevel } from '../logic/look.js';
+import { blessOf } from '../logic/bless.js';
+import { optionSlots } from '../logic/option.js';
 import { app } from './store.js';
 import { fmtStat, statOf, itemRank, rankChip, OUTCOME } from './forge.js';
 import { optionInfoText } from './options.js';
@@ -79,17 +79,17 @@ const row = (label, ...body) => {
 };
 
 /**
- * 가방에서 장비를 눌렀을 때 펼쳐지는 설명(줄들).
- * 다음 강화의 확률·비용은 대장간과 같은 판정 함수(previewAttempt)에서 가져온다 — 강화 아이템·축복받은 강화석을 쓰지 않았을 때의 값.
+ * 가방에서 장비를 눌렀을 때 펼쳐지는 5줄 요약(기획서 5-2-2): 등급 / 다음 강화 / 비용 / 속성·옵션 / 각성.
+ * 자세한 내용(능력치 계산·강화 이력·모습·점수의 출처)은 대장간의 "장비 정보"에 있다.
+ * 다음 강화의 확률·비용은 대장간과 같은 판정 함수(previewAttempt)의 값 그대로 — 강화 아이템·축복받은 강화석을 쓰지 않았을 때의 값.
  */
 export function bagInfoRows(item) {
-  const { E, M, O, Q, EL, OP, state } = app;
-  const pre = previewAttempt(item, E, M, [], { cfg: app.B, stone: false }), part = Q.parts.find((p) => p.id === item.part);
+  const { E, M, EL, OP, state } = app;
+  const pre = previewAttempt(item, E, M, [], { cfg: app.B, stone: false });
   const out = [];
-  out.push(row('등급', rankChip(item), ' ' + rankBody(item, false)));
-  out.push(row('능력치', statFormulaText(item)));
-  out.push(row('강화', `지금 +${num(item.level)} · 다음 강화에 강화석 ${num(pre.cost)}개(가진 것 ${num(countOf(state.bag, STONE))}개)`));
-  const probs = row('다음 강화 확률');
+  const rank = itemRank(item);
+  out.push(row('등급', rankChip(item), ` ${rank.points}점 · ` + (rank.next ? `다음 ${rank.next.id}까지 ${rank.next.need}점` : '가장 높은 등급')));
+  const probs = row('다음 강화');
   probs.className = 'im-probs';
   Object.keys(OUTCOME).forEach((key, i) => {
     const s = document.createElement('span');
@@ -98,25 +98,20 @@ export function bagInfoRows(item) {
     s.textContent = `${OUTCOME[key].name} ${formatPpm(pre.probs[key])}`;
     probs.append(i ? ' · ' : '', s);
   });
+  out.push(probs);
   const aw = document.createElement('span');
   aw.dataset.outcome = 'awaken';
   aw.textContent = `성공하면 각성 ${formatPpm(pre.awakenPpm)}`;
-  const small = document.createElement('small');
-  small.textContent = ' 강화 아이템과 축복받은 강화석을 쓰지 않았을 때의 확률입니다. 쓰면 대장간에서 바뀐 확률을 보여 줍니다.';
-  probs.append(' · ', aw, small);
-  out.push(probs);
-  out.push(row('강화 이력', historyBody(item)));
-  out.push(row('속성', elementBody(item)));
-  out.push(row('옵션', optionInfoText(item).replace(/^옵션:?\s*/, '')));
-  const awk = awakenInfo(item), sp = specialText(item);
-  out.push(row('각성', (awk.none || `${awk.rows.length}회 — ` + awk.rows.map((r) => `${r.when} ${r.what}`).join(', ')) + (sp ? ` · ${sp}` : '')));
-  const names = lookNames(item, O, { part, elemCfg: EL, optCfg: OP });
-  out.push(row('모습', `${names.length ? names.join(', ') : '기본 모습'} · 다음 변화 +${num(nextLookLevel(item.level, O, part))}`));
-  const bn = blessCount(item);
-  if (bn) out.push(row('축복', `${app.B.prefix} 재료 ${num(bn)}개가 들어 있습니다. 장비 등급 점수를 더 줍니다(위 등급 줄에 들어 있음).`));
+  out.push(row('비용', `강화석 ${num(pre.cost)}개 (가진 것 ${num(countOf(state.bag, STONE))}개) · `, aw));
+  const element = elementOf(item, EL);
+  const opts = optionSlots(item, OP).filter(Boolean);
+  out.push(row('속성·옵션', `속성 ${element ? element.name : '없음'} · 옵션 ${opts.length}/${OP.slots}` + (opts.length ? ': ' + opts.map((o) => o.text).join(', ') : '')));
+  const awk = item.awakenings || [];
+  const names = awk.map((rec) => { const type = M.awakenTypes.find((t) => t.id === rec.type); return rec.type === 'special' && rec.detail ? rec.detail : type.name + (rec.detail ? `(${rec.detail})` : ''); });
+  out.push(row('각성', awk.length ? `${num(awk.length)}회 (${names.join(', ')})` : '없음'));
   const tip = document.createElement('p');
   tip.className = 'im-tip';
-  tip.textContent = '강화·속성·옵션은 "모루에 올리기"를 누른 뒤 대장간에서 합니다.';
+  tip.textContent = '확률은 강화 아이템을 쓰지 않았을 때 · 자세한 내용은 모루에 올린 뒤 대장간의 "장비 정보"';
   out.push(tip);
   return out;
 }
