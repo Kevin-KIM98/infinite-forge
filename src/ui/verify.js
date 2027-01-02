@@ -136,7 +136,7 @@ function renderRecords() {
     list.replaceChildren();
     $('recMore').hidden = true;
     $('recNote').textContent = which === 'today'
-      ? '오늘은 아직 시도가 없습니다. 강화하거나 카드를 뽑으면 여기에 한 줄씩 쌓입니다.'
+      ? '오늘은 아직 시도가 없습니다. 강화하거나 카드를 펼치면 여기에 한 줄씩 쌓입니다.'
       : '지난 기록이 없습니다.';
     return;
   }

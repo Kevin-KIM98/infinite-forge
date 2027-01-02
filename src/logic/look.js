@@ -179,5 +179,12 @@ export function cardAurora(card, cardFx) {
   return { kinds, bands: Math.max(...list.map((k) => k.bands)), colors: list.flatMap((k) => k.colors) };
 }
 
-/** 남은 장수에 따른 카드 더미의 겹 수(맨 위 카드 아래로 보이는 겹) */
-export const deckLayers = (left, cardFx) => cardFx.deckAt.filter((n) => left >= n).length;
+/**
+ * 뒷면의 아우라(기획서 5-1-1): 아직 열지 않은 카드가 "미리 보이는 등급"이면 { grade, colors }, 아니면 null.
+ * 보여 주는 것은 등급뿐이다(재료·축복 여부는 쓰지 않는다). 결과는 이미 정해져 있고, 이 함수는 겉모습만 정한다.
+ */
+export function cardHint(card, cardFx) {
+  const kind = cardFx.aurora.kinds[card.grade];
+  if (card.open || !kind || !cardFx.table.hintGrades.includes(card.grade)) return null;
+  return { grade: card.grade, colors: kind.colors };
+}

@@ -76,10 +76,9 @@
     "awaken": { "gain": 0.14, "hz": [220, 277.2, 329.6, 440, 659.3], "sec": 2.2 }
   },
   "card": {
-    "_comment": "카드 화면의 연출(기획서 5-1-1). 겉모습만 정하며 카드 확률·판정과 무관하다. special = 뒤집힌 뒤 오로라가 붙는 카드(등급 id 목록, blessed = 축복받은 재료도 포함). deckAt = 남은 장수가 이 수 이상이면 더미가 한 겹씩 두꺼워 보인다. deal = 충전될 때 내려앉는 카드(최대 장수·간격·한 장의 시간). all = 모두 뽑기(한 장 보여 주는 시간·넘기는 시간·특수 카드에서 멈추는 시간). aurora.kinds = 오로라의 띠 수와 색(등급별, blessed는 축복받은 재료). 시간은 ms.",
+    "_comment": "카드 화면(기획서 5-1-1). table = 카드 펼치기: size = 한 번에 펼치는 장수, cols = 한 줄의 장수, hintGrades = 뒷면에서 아우라로 미리 보이는 등급(등급만 보이고 재료는 열어야 안다. 결과는 펼쳐질 때 이미 정해져 있으며 이 값들은 확률을 바꾸지 않는다), dealEveryMs·dealMs = 한 장씩 날아와 놓이는 간격·시간, liftMs = 열 때 떠오르는 시간, waveMs = 모두 열기의 장 사이 간격, hintSpinSec = 아우라가 한 바퀴 도는 시간. special = 앞면에서 오로라가 붙는 카드(등급 id 목록, blessed = 축복받은 재료도 포함). flipMs·flashMs·sparks = 뒤집힘·빛·불티. 크게 보기: chargeMs·shakeDeg·liftPct·discardMs·riseMs·specialHoldMs. aurora.kinds = 오로라의 띠 수와 색(등급별, blessed는 축복받은 재료). 시간은 ms.",
+    "table": { "size": 10, "cols": 5, "hintGrades": ["heroic", "legendary", "mythic"], "dealEveryMs": 70, "dealMs": 380, "liftMs": 150, "waveMs": 80, "hintSpinSec": 5 },
     "special": { "grades": ["heroic", "legendary", "mythic"], "blessed": true },
-    "deckAt": [2, 11, 21],
-    "deal": { "maxCards": 6, "everyMs": 90, "ms": 420 },
     "discardMs": 170,
     "riseMs": 190,
     "chargeMs": 460,
@@ -89,7 +88,6 @@
     "flashMs": 640,
     "sparks": { "normal": 8, "special": 20, "ms": [450, 950], "spreadPct": [55, 125] },
     "specialHoldMs": 450,
-    "all": { "stepMs": 230, "swapMs": 140, "specialHoldMs": 900 },
     "aurora": {
       "alpha": 0.92,
       "blurPx": 11,

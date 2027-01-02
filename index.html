@@ -133,39 +133,26 @@
       <p class="note" id="cardsRule"></p>
     </section>
 
-    <div class="card-stage">
-      <div class="card-wrap" id="cardWrap">
-        <span class="card-aurora" id="cardAurora" aria-hidden="true"></span>
-        <span class="card-deck" id="cardDeck" aria-hidden="true"><i></i><i></i><i></i></span>
-        <button class="card" id="card" type="button" aria-label="카드 한 장 뽑기">
-          <span class="card-inner">
-            <span class="card-face card-back" aria-hidden="true"><span class="card-back-ph">카드</span></span>
-            <span class="card-face card-front" id="cardFront">
-              <span class="cf-grade" id="cfGrade"></span>
-              <span class="cf-mid"><span class="cf-icon" id="cfIcon" aria-hidden="true"></span><span class="cf-qty" id="cfQty"></span></span>
-              <span class="cf-name" id="cfName"></span>
-            </span>
-          </span>
-        </button>
-        <span class="card-flash" id="cardFlash" aria-hidden="true"></span>
-        <span class="card-fxbox" id="cardFxBox" aria-hidden="true"></span>
-      </div>
+    <!-- 펼쳐 놓은 카드(위 5장·아래 5장). 결과는 펼쳐질 때 정해진다(기획서 5-1-1) -->
+    <div class="card-table-wrap">
+      <div class="card-table" id="cardTable" role="group" aria-label="펼쳐 놓은 카드"></div>
+      <span class="card-table-fx" id="tableFx" aria-hidden="true"></span>
     </div>
     <p class="hint" id="cardHint" aria-live="polite"></p>
-    <button class="ghost" id="drawAll" type="button">남은 카드 모두 뽑기</button>
+    <button class="ghost" id="drawAll" type="button">모두 열기</button>
     <div class="card-tools" id="cardTools" hidden>
-      <p class="note">시험 도구: 연출만 미리 봅니다. 카드는 줄지 않고 재료도 들어오지 않습니다.</p>
+      <p class="note">시험 도구: 큰 카드의 연출만 미리 봅니다. 카드는 줄지 않고 재료도 들어오지 않습니다.</p>
       <div class="chips" id="cardPreview"></div>
     </div>
 
     <section class="panel" id="drawLogPanel" hidden>
-      <h2>방금 뽑은 카드</h2>
+      <h2>방금 연 카드</h2>
       <ul class="draw-log" id="drawLog"></ul>
     </section>
 
     <details class="fold">
       <summary>카드 확률표</summary>
-      <p class="note">숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다.</p>
+      <p class="note">숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다. 카드의 결과는 펼쳐지는 순간에 정해지며, 자리와 여는 순서는 확률에 영향이 없습니다.</p>
       <div class="table-wrap"><table id="gradeTable"><thead><tr><th>카드 등급</th><th>확률</th></tr></thead><tbody></tbody></table></div>
       <div class="table-wrap"><table id="itemTable"><thead><tr><th>재료</th><th>등급</th><th>카드 1장당</th><th>그중 축복</th></tr></thead><tbody></tbody></table></div>
       <p class="note" id="blessNote"></p>
@@ -270,7 +257,7 @@
 
     <details class="fold">
       <summary>카드 확률표</summary>
-      <p class="note">숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다.</p>
+      <p class="note">숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다. 카드의 결과는 펼쳐지는 순간에 정해지며, 자리와 여는 순서는 확률에 영향이 없습니다.</p>
       <div class="table-wrap"><table id="gradeTable2"><thead><tr><th>카드 등급</th><th>확률</th></tr></thead><tbody></tbody></table></div>
       <div class="table-wrap"><table id="itemTable2"><thead><tr><th>재료</th><th>등급</th><th>카드 1장당</th><th>그중 축복</th></tr></thead><tbody></tbody></table></div>
       <p class="note" id="blessNote2"></p>
@@ -331,6 +318,28 @@
 </div>
 
 <!-- 3D로 보기(기획서 5-6-1): 보기 전용. 이 화면을 열 때만 3D 파일을 내려받는다 -->
+<!-- 카드 크게 보기: 연 카드를 누르면 큰 카드로 보여 준다(기획서 5-1-1) -->
+<div class="card-zoom" id="cardZoom" role="dialog" aria-modal="true" aria-label="카드 크게 보기" hidden>
+  <div class="card-stage">
+    <div class="card-wrap" id="cardWrap">
+      <span class="card-aurora" id="cardAurora" aria-hidden="true"></span>
+      <button class="card" id="card" type="button" aria-label="닫기">
+        <span class="card-inner">
+          <span class="card-face card-back" aria-hidden="true"><span class="card-back-ph">카드</span></span>
+          <span class="card-face card-front" id="cardFront">
+            <span class="cf-grade" id="cfGrade"></span>
+            <span class="cf-mid"><span class="cf-icon" id="cfIcon" aria-hidden="true"></span><span class="cf-qty" id="cfQty"></span></span>
+            <span class="cf-name" id="cfName"></span>
+          </span>
+        </span>
+      </button>
+      <span class="card-flash" id="cardFlash" aria-hidden="true"></span>
+      <span class="card-fxbox" id="cardFxBox" aria-hidden="true"></span>
+    </div>
+  </div>
+  <p class="zoom-note" id="zoomNote">아무 곳이나 누르면 닫힙니다</p>
+</div>
+
 <!-- 장비 폐기 확인 (기획서 5-2-1) -->
 <div class="sheet-back" id="discardSheet" hidden>
   <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="discardTitle" aria-describedby="discardWarn">

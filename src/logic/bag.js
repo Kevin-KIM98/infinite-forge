@@ -32,7 +32,10 @@ export function grantStarter(state, cardCfg) {
   return { ...cardCfg.starterKit };
 }
 
-/** 카드 한 장을 뽑아 가방에 넣는다. 남은 카드가 없으면 오류. 축복받은 재료는 가방에 따로 쌓인다(기획서 5-9). */
+/**
+ * 카드 한 장을 바로 판정해 가방에 넣는다. 남은 카드가 없으면 오류. 축복받은 재료는 가방에 따로 쌓인다(기획서 5-9).
+ * 화면은 펼치기(table.js: 펼칠 때 판정, 열 때 받기)를 쓴다. 같은 숫자면 이 함수와 같은 카드·같은 재료가 된다(시험이 확인).
+ */
 export function drawOne(state, cardCfg, gradeRoll, itemRoll, blessCfg = null, blessRoll = null) {
   if (state.cards.left <= 0) throw new Error('오늘 뽑을 카드가 없습니다');
   const card = drawCard(cardCfg, gradeRoll, itemRoll, blessCfg, blessRoll);

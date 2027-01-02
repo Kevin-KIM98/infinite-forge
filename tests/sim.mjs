@@ -11,7 +11,8 @@ import { dayIndex, dayLabel, msUntilNextDay, refreshCards, refillMinutes, refill
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems, discardItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, deckLayers } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint } from '../src/logic/look.js';
+import { tableOf, unopenedCount, waitingCount, dealCount, dealTable, openCard, openAll, validTable } from '../src/logic/table.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, optionTag, blessTag, cardLabels, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
 import { rankPoints, rankIndexOf, rankOf, rankedStat } from '../src/logic/rank.js';
@@ -1217,12 +1218,94 @@ console.log('\n[카드 연출] 오로라가 붙는 카드와 카드 더미는 �
   check('등급과 축복이 겹치면: 띠 수는 큰 쪽, 색은 등급 색 뒤에 금빛', b1 && b1.kinds.join() === 'legendary,blessed' && b1.bands === Math.max(K.aurora.kinds.legendary.bands, K.aurora.kinds.blessed.bands)
     && b1.colors.join() === [...K.aurora.kinds.legendary.colors, ...K.aurora.kinds.blessed.colors].join());
   check('데이터에서 끄면 꺼진다(축복 제외, 등급 목록 비움)', cardAurora({ grade: 'common', blessed: true }, { ...K, special: { grades: [], blessed: false } }) === null && cardAurora({ grade: 'mythic', blessed: false }, { ...K, special: { grades: [], blessed: true } }) === null);
-  check('카드 더미의 겹: 남은 장수가 많을수록 두껍고, 1장 이하면 겹이 없다', deckLayers(0, K) === 0 && deckLayers(1, K) === 0 && deckLayers(K.deckAt[0], K) === 1 && deckLayers(K.deckAt[K.deckAt.length - 1], K) === K.deckAt.length
-    && K.deckAt.every((n, i) => i === 0 || n > K.deckAt[i - 1]) && K.deckAt.length <= 3);
-  check('연출 숫자가 모두 0보다 큰 수다', [K.discardMs, K.riseMs, K.chargeMs, K.flipMs, K.flashMs, K.specialHoldMs, K.all.stepMs, K.all.swapMs, K.all.specialHoldMs, K.deal.maxCards, K.deal.everyMs, K.deal.ms, K.sparks.normal, K.sparks.special].every((n) => Number.isFinite(n) && n > 0));
+  check('연출 숫자가 모두 0보다 큰 수다', [K.discardMs, K.riseMs, K.chargeMs, K.flipMs, K.flashMs, K.specialHoldMs, K.table.size, K.table.cols, K.table.dealEveryMs, K.table.dealMs, K.table.liftMs, K.table.waveMs, K.table.hintSpinSec].every((n) => Number.isFinite(n) && n > 0));
   // 연출 데이터는 판정에 쓰이지 않는다: 같은 숫자면 카드 결과가 같다
   const r1 = drawCard(C, 123456, 654321), r2 = drawCard(C, 123456, 654321);
   check('카드 판정은 연출 데이터를 쓰지 않는다(같은 숫자 → 같은 카드, 판정 함수가 받는 것은 카드 데이터뿐)', JSON.stringify(r1) === JSON.stringify(r2) && drawCard.length <= 5);
+}
+
+console.log('\n[카드 펼치기] 결과는 펼쳐질 때 정해지고, 재료는 열 때 들어온다 (기획서 5-1-1, v0.28)');
+{
+  const K = F.card, SIZE = K.table.size, B = load('bless.json');
+  const mk = (left) => { const st = newState(); st.cards.left = left; return st; };
+  const rollsOf = (n, seed) => Array.from({ length: n }, (_, i) => ({ grade: (seed * 7919 + i * 104729) % PPM, item: (seed * 31337 + i * 7001) % PPM, bless: (seed * 613 + i * 99991) % PPM }));
+  const total = (st) => Object.values(st.bag.materials).reduce((a, b) => a + b, 0);
+
+  const st = mk(25);
+  check('펼칠 수 있는 장수: 한 번에 정해진 장수까지, 남은 카드가 적으면 남은 만큼, 없으면 0', dealCount(st.cards, SIZE) === SIZE && dealCount(mk(3).cards, SIZE) === 3 && dealCount(mk(0).cards, SIZE) === 0);
+  const rolls = rollsOf(SIZE, 5);
+  const table = dealTable(st, C, rolls, B, SIZE);
+  check('펼치면 자리마다 결과가 정해진다(판정 함수와 같은 카드, 자리 순서 = 숫자 순서)', table.length === SIZE && table.every((c, i) => { const d = drawCard(C, rolls[i].grade, rolls[i].item, B, rolls[i].bless); return c.grade === d.grade && c.item === d.item && c.qty === d.qty && c.blessed === d.blessed && c.open === false; }));
+  check('펼치는 것만으로는 재료도 남은 장수도 바뀌지 않는다', total(st) === 0 && st.cards.left === 25 && unopenedCount(st.cards) === SIZE && waitingCount(st.cards) === 25 - SIZE);
+  check('펼쳐 놓은 카드를 다 열기 전에는 다음 묶음을 펼칠 수 없다', dealCount(st.cards, SIZE) === 0 && (() => { try { dealTable(st, C, rollsOf(SIZE, 9), B, SIZE); return false; } catch { return true; } })() && st.cards.table === table);
+  check('난수의 수가 장수와 다르면 펼치지 않는다', (() => { const s2 = mk(25); try { dealTable(s2, C, rollsOf(SIZE - 1, 1), B, SIZE); return false; } catch { return tableOf(s2.cards).length === 0 && !s2.cards.dealNo; } })());
+
+  // 저장했다 불러와도 그대로, 여는 순서와 상관없이 같은 결과
+  const snap = JSON.stringify(table);
+  const back = parse(serialize(st));
+  check('저장했다 불러와도 펼쳐 놓은 카드가 그대로다(결과가 다시 정해지지 않는다)', JSON.stringify(back.cards.table) === snap && back.cards.left === 25 && back.cards.dealNo === 1);
+  const a = parse(serialize(st)), b = parse(serialize(st));
+  for (let i = 0; i < SIZE; i++) openCard(a, i);
+  for (let i = SIZE - 1; i >= 0; i--) openCard(b, i);
+  check('어느 카드를 먼저 열어도 받는 재료는 같다(앞에서부터 / 뒤에서부터)', JSON.stringify(Object.entries(a.bag.materials).sort()) === JSON.stringify(Object.entries(b.bag.materials).sort()) && a.cards.left === 15 && b.cards.left === 15);
+
+  // 한 장 열기
+  const c3 = openCard(st, 3);
+  const id3 = c3.blessed ? blessedId(c3.item) : c3.item;
+  check('카드를 열면 그 카드의 재료만 들어오고 남은 장수가 1 준다', c3 === table[3] && c3.open && countOf(st.bag, id3) === c3.qty && total(st) === c3.qty && st.cards.left === 24 && unopenedCount(st.cards) === SIZE - 1);
+  const before = JSON.stringify(st);
+  check('이미 연 카드·없는 자리는 아무것도 바꾸지 않는다', openCard(st, 3) === null && openCard(st, 99) === null && openCard(st, -1) === null && JSON.stringify(st) === before);
+
+  // 모두 열기
+  const opened = openAll(st);
+  const want = {};
+  for (const c of table) { const id = c.blessed ? blessedId(c.item) : c.item; want[id] = (want[id] || 0) + c.qty; }
+  check('모두 열기: 남은 카드가 전부 열리고 재료는 카드에 적힌 그대로다', opened.length === SIZE - 1 && !opened.includes(3) && unopenedCount(st.cards) === 0 && st.cards.left === 15 && JSON.stringify(Object.entries(st.bag.materials).sort()) === JSON.stringify(Object.entries(want).sort()));
+  check('다 열면 다음 묶음을 펼칠 수 있다(묶음 번호가 오른다)', dealCount(st.cards, SIZE) === SIZE && dealTable(st, C, rollsOf(SIZE, 11), B, SIZE).length === SIZE && st.cards.dealNo === 2 && st.cards.left === 15);
+  openAll(st);
+  const last = dealTable(st, C, rollsOf(5, 13), B, SIZE);
+  openAll(st);
+  check('남은 카드가 적으면 남은 만큼만 펼치고, 다 열면 더 펼칠 것이 없다', last.length === 5 && st.cards.left === 0 && dealCount(st.cards, SIZE) === 0 && openAll(st).length === 0);
+
+  // 한 장씩 바로 뽑는 것과 같은 결과
+  const x = mk(SIZE), y = mk(SIZE), rs = rollsOf(SIZE, 21);
+  dealTable(x, C, rs, B, SIZE); openAll(x);
+  for (const r of rs) drawOne(y, C, r.grade, r.item, B, r.bless);
+  check('펼쳐서 여는 것과 한 장씩 바로 뽑는 것은 같은 숫자면 같은 결과다', JSON.stringify(x.bag) === JSON.stringify(y.bag) && x.cards.left === 0 && y.cards.left === 0);
+
+  // 확률: 펼치기로 뽑아도 등급 비율은 확률표 그대로
+  { const N = 200000, cnt = {};
+    const s2 = mk(N);
+    for (let d = 0; d < N / SIZE; d++) { for (const c of dealTable(s2, C, Array.from({ length: SIZE }, () => ({ grade: roll(), item: roll(), bless: roll() })), B, SIZE)) cnt[c.grade] = (cnt[c.grade] || 0) + 1; openAll(s2); }
+    const worst = Math.max(...C.grades.map((g) => Math.abs((cnt[g.id] || 0) / N - g.ppm / PPM)));
+    check(`펼치기로 ${N.toLocaleString('ko-KR')}장: 등급 비율이 확률표와 맞는다(가장 큰 차이 ${(worst * 100).toFixed(3)}%p)`, worst < 0.004 && s2.cards.left === 0);
+  }
+
+  // 충전: 남은 장수는 펼쳐 놓은 카드를 포함해 센다(상한을 넘지 않는다)
+  { const s3 = newState(); const t0 = Date.parse('2027-01-01T03:00:00Z'); refreshCards(s3.cards, t0, C);
+    dealTable(s3, C, rollsOf(Math.min(SIZE, s3.cards.left), 3), B, SIZE);
+    const cap = C.dailyCards * C.maxStoredDays, tbl = JSON.stringify(s3.cards.table);
+    refreshCards(s3.cards, t0 + 400 * 86400000, C);
+    check('충전돼도 펼쳐 놓은 카드는 그대로이고, 남은 장수(펼쳐 놓은 것 포함)는 상한을 넘지 않는다', JSON.stringify(s3.cards.table) === tbl && s3.cards.left === cap && unopenedCount(s3.cards) <= s3.cards.left && waitingCount(s3.cards) === cap - unopenedCount(s3.cards));
+  }
+
+  // 저장 읽기
+  const old = parse(JSON.stringify({ ...JSON.parse(serialize(newState())), cards: { left: 7, day: 100 } }));
+  check('카드 펼치기가 생기기 전의 저장: 남은 장수는 그대로, 펼쳐 놓은 카드는 없음', old && old.cards.left === 7 && Array.isArray(old.cards.table) && old.cards.table.length === 0 && dealCount(old.cards, SIZE) === 7);
+  const bad1 = parse(JSON.stringify({ ...JSON.parse(serialize(newState())), cards: { left: 1, day: 100, table: [{ grade: 'common', item: 'iron', qty: 1, open: false }, { grade: 'common', item: 'iron', qty: 1, open: false }] } }));
+  const bad2 = parse(JSON.stringify({ ...JSON.parse(serialize(newState())), cards: { left: 5, day: 100, table: [{ grade: 'common', item: 'iron', qty: 0, open: false }] } }));
+  check('깨진 목록(안 연 카드가 남은 장수보다 많음, 수량 0)은 비운다 — 남은 장수는 그대로', bad1 && bad1.cards.table.length === 0 && bad1.cards.left === 1 && bad2 && bad2.cards.table.length === 0 && bad2.cards.left === 5);
+  const g0 = C.grades[0];
+  check('카드 데이터에 없는 등급·재료가 적힌 목록은 쓸 수 없다고 본다', validTable({ left: 1, table: [{ grade: g0.id, item: g0.pool[0].item, qty: g0.pool[0].qty, open: false }] }, C)
+    && !validTable({ left: 1, table: [{ grade: g0.id, item: 'no_such_item', qty: 1, open: false }] }, C) && !validTable({ left: 1, table: [{ grade: 'no_grade', item: g0.pool[0].item, qty: 1, open: false }] }, C));
+
+  // 뒷면의 아우라
+  const hinted = K.table.hintGrades;
+  check('뒷면의 아우라: 정해진 등급의 안 연 카드에만, 그 등급의 색으로', C.grades.every((g) => { const h = cardHint({ grade: g.id, item: g.pool[0].item, qty: 1, open: false }, K); return hinted.includes(g.id) ? h && h.grade === g.id && h.colors.join() === K.aurora.kinds[g.id].colors.join() : h === null; }) && hinted.length > 0);
+  check('아우라는 등급만 보여 준다: 재료·축복 여부가 달라도 같고, 연 카드에는 없다', hinted.every((id) => { const g = C.grades.find((x) => x.id === id); const hs = g.pool.flatMap((e) => [false, true].map((bl) => JSON.stringify(cardHint({ grade: id, item: e.item, qty: e.qty, blessed: bl, open: false }, K)))); return new Set(hs).size === 1 && cardHint({ grade: id, item: g.pool[0].item, qty: 1, open: true }, K) === null; }));
+  check('보통 등급의 축복받은 카드는 뒷면에서 드러나지 않는다', C.grades.filter((g) => !hinted.includes(g.id)).every((g) => cardHint({ grade: g.id, item: g.pool[0].item, qty: 1, blessed: true, open: false }, K) === null));
+  check('아우라 대상은 카드 등급 데이터에 있는 등급이고 색이 정해져 있다', hinted.every((id) => C.grades.some((g) => g.id === id) && K.aurora.kinds[id] && K.aurora.kinds[id].colors.length >= 2));
+  check('아우라 데이터는 판정에 쓰이지 않는다(판정 함수가 받는 것은 카드·축복 데이터와 숫자, 장수뿐)', (() => { const p = mk(SIZE), q = mk(SIZE), r = rollsOf(SIZE, 33); return JSON.stringify(dealTable(p, C, r, B, SIZE)) === JSON.stringify(dealTable(q, C, r, B, SIZE)) && dealTable.length === 5; })());
 }
 
 console.log('\n[장비 폐기] 그 장비만 없어지고, 재료·묘지·기록은 그대로 (기획서 5-2-1, v0.27)');

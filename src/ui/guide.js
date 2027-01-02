@@ -81,7 +81,9 @@ const PAGES = [
       return [
         ul([
           `${refillWords(C).when} 카드 ${C.dailyCards}장이 들어옵니다.` + (refillWords(C).daily ? '' : ' 지금은 테스트 설정이며, 정식 규칙은 하루 1번(한국 시간 자정)입니다.'),
-          `안 뽑은 카드는 ${C.dailyCards * C.maxStoredDays}장까지 쌓입니다.`,
+          `안 연 카드는 ${C.dailyCards * C.maxStoredDays}장까지 쌓입니다.`,
+          `카드는 ${app.F.card.table.size}장씩 펼쳐 놓고, 골라서 열거나 한꺼번에 엽니다. 결과는 펼쳐지는 순간에 정해지며 어느 카드를 먼저 열어도 같습니다. 재료는 카드를 열 때 들어옵니다.`,
+          `${app.F.card.table.hintGrades.map((id) => (C.grades.find((g) => g.id === id) || {}).name).filter(Boolean).join('·')} 등급의 카드는 열기 전부터 둘레에 그 등급 색의 빛이 돕니다. 미리 알 수 있는 것은 등급뿐이고, 어떤 재료인지는 열어야 압니다.`,
           `처음 시작할 때 한 번, 시작 선물로 ${kit}를 받습니다.`,
         ]),
         h3('등급별 확률'),

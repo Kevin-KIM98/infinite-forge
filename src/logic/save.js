@@ -1,5 +1,6 @@
 // 저장 내용의 모양. 실제로 기기에 쓰고 읽는 일(localStorage)은 화면 쪽(src/ui/store.js)이 한다.
 import { newStats, validStats } from './stats.js';
+import { validTable } from './table.js';
 
 export const SAVE_VERSION = 1;
 
@@ -10,7 +11,7 @@ export function newState() {
     bag: { materials: {} },
     items: [],
     anvilId: null,
-    cards: { left: 0, day: null },
+    cards: { left: 0, day: null, table: [] }, // table = 펼쳐 놓은 카드(기획서 5-1-1)
     starterGiven: false,
     guideSeen: false, // 게임 설명서가 자동으로 한 번 열렸는가
     graveyard: [],
@@ -42,6 +43,7 @@ export function parse(text) {
     && Array.isArray(s.graveyard) && typeof s.starterGiven === 'boolean'
     && s.fair && Array.isArray(s.fair.log) && isCount(s.fair.nonce);
   if (!ok) return null;
+  if (!validTable(s.cards)) s.cards.table = []; // 카드 펼치기가 생기기 전의 저장(남은 장수는 그대로 이어받는다), 또는 깨진 목록
   if (typeof s.guideSeen !== 'boolean') s.guideSeen = false; // 설명서가 생기기 전의 저장
   if (!validStats(s.stats)) s.stats = newStats(); // 통계가 없던 예전 저장, 또는 통계만 깨진 저장
   if (!s.items.some((it) => it.id === s.anvilId)) s.anvilId = null;

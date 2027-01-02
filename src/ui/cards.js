@@ -1,12 +1,13 @@
-// 카드 뽑기 화면. 등급·재료 확률은 data/cards.json과 src/logic/cards.js에서만 가져온다.
-// 연출(기획서 5-1-1)은 겉모습일 뿐이다: 누르는 순간 판정하고 저장한 뒤에 보여 주며, 뒤집히기 전에는 어떤 카드든 똑같이 보인다.
-// 이 파일의 Math.random은 불티가 튀는 방향·크기 같은 잔떨림에만 쓴다.
+// 카드 화면(기획서 5-1-1). 등급·재료 확률은 data/cards.json과 src/logic/cards.js에서만 가져온다.
+// 카드는 10장씩 펼쳐 놓고 연다: 결과는 펼쳐지는 순간 검증 가능한 난수로 정해 기록·저장하고(src/logic/table.js),
+// 카드를 열 때 재료가 가방에 들어온다. 좋은 등급의 카드는 뒷면에서 아우라로 미리 보인다(등급만).
+// 연출은 겉모습일 뿐이다: 여는 순간 저장한 뒤에 보여 준다. 이 파일의 Math.random은 불티가 튀는 방향·크기 같은 잔떨림에만 쓴다.
 import { msUntilNextRefill, refillIndex } from '../logic/daily.js';
-import { drawOne } from '../logic/bag.js';
+import { tableOf, unopenedCount, waitingCount, dealCount, dealTable, openCard, openAll, validTable } from '../logic/table.js';
 import { recordCard } from '../logic/stats.js';
 import { cardContexts, cardLabels } from '../logic/record.js';
 import { blessedName } from '../logic/bless.js';
-import { cardAurora, deckLayers } from '../logic/look.js';
+import { cardAurora, cardHint } from '../logic/look.js';
 import { app, save, ensureToday, rollFor, logRolls, settings } from './store.js';
 import { IMG, loaded, METAL_COLOR, GRADE_COLOR, cardFrontUrl, materialIcon } from './art.js';
 import { fillGradeTable, fillItemChanceTable, blessNoteText, refillWords } from './tables.js';
@@ -17,16 +18,19 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const LOG_MAX = 30;
 const BLESS_COLOR = '#ffd76a';
 
-let busy = false;
-let playingAll = false, skipAll = false; // 모두 뽑기를 보여 주는 중 / 눌러서 건너뜀
-let hidden = 0;   // 방금 뽑았지만 아직 화면에 보여 주지 않은 카드 수(목록에서 가린다)
-let dealRun = 0;  // 카드 생성 연출의 번호(새 연출이나 뽑기가 시작되면 앞의 것은 그만둔다)
-const recent = []; // 이번 접속에서 뽑은 카드(화면 표시용, 최근 것이 앞)
+let dealing = false;      // 새 묶음을 펼치는 중(난수를 뽑고 저장하는 동안)
+let zoomBusy = false;     // 크게 보기의 연출 중
+let shownKey = '';        // 화면에 그려 둔 묶음(묶음 번호:장수). 달라지면 새로 그린다
+let freshDeal = false;    // 방금 펼친 묶음이라 날아오는 연출을 보여 줄 차례
+let dealError = '';       // 펼치다 난 오류(다시 시도는 단추로만 — 저절로 되풀이하지 않는다)
+const opening = new Set(); // 뒤집히는 연출이 진행 중인 자리
+const recent = []; // 이번 접속에서 연 카드(화면 표시용, 최근 것이 앞)
 
 const gradeOf = (id) => app.C.grades.find((g) => g.id === id);
 const nameOf = (card) => (card.blessed ? blessedName(app.C.itemNames[card.item], app.B) : app.C.itemNames[card.item]);
 const qtyText = (card) => `${nameOf(card)} ×${card.qty}`;
 const K = () => app.F.card;
+const T = () => app.F.card.table;
 const fxOff = () => settings.lessFx || motionOff();
 const rnd = (a, b) => a + Math.random() * (b - a);
 /** 움직임 하나를 끝까지 기다린다(브라우저가 못 하면 그냥 지나간다) */
@@ -143,116 +147,252 @@ async function present(card) {
   if (!off) await wait(k.flipMs * 0.55 + (cardAurora(card, k) ? k.specialHoldMs : 0));
 }
 
-/** 모두 뽑기에서 한 장 넘기기: 앞면인 채로 빠르게 바뀐다. 특수 카드에서만 잠깐 멈춘다 */
-async function presentQuick(card) {
-  const el = $('card'), inner = el.querySelector('.card-inner'), k = K(), off = fxOff(), special = !!cardAurora(card, k);
-  if (!el.classList.contains('flipped')) {
-    showFront(card);
-    el.classList.add('flipped');
-    if (!off) await wait(k.flipMs * 0.5);
-  } else {
-    if (!off) await play(inner, [{ transform: 'rotateY(180deg) translateX(0)', opacity: 1 }, { transform: 'rotateY(180deg) translateX(-45%)', opacity: 0 }], { duration: k.all.swapMs / 2, easing: 'ease-in' });
-    showFront(card);
-    if (!off) play(inner, [{ transform: 'rotateY(180deg) translateX(45%)', opacity: 0 }, { transform: 'rotateY(180deg) translateX(0)', opacity: 1 }], { duration: k.all.swapMs / 2, easing: 'ease-out' });
-  }
-  burst(card, !special);
-  await wait(off ? (special ? k.all.stepMs : k.all.stepMs / 2) : special ? k.all.specialHoldMs : k.all.stepMs);
+// ───────────── 크게 보기 ─────────────
+
+function openZoom() {
+  const wrap = $('cardWrap');
+  wrap.classList.toggle('has-img', loaded.cardBack);
+  if (loaded.cardBack) wrap.style.setProperty('--back-img', `url("${IMG.cardBack}")`);
+  wrap.style.setProperty('--flip-ms', `${K().flipMs}ms`);
+  wrap.classList.toggle('still', fxOff());
+  $('cardZoom').hidden = false;
 }
 
-const stopDeal = () => { dealRun++; $('cardWrap').classList.remove('dealt'); };
-
-/** 카드 생성: 충전된 카드가 더미 위로 차례로 내려앉고 남은 장수가 올라간다 */
-function playDeal(gained) {
-  const run = ++dealRun, k = K().deal, left = app.state.cards.left, wrap = $('cardWrap');
-  if (fxOff() || gained <= 0) return;
-  const n = Math.min(gained, k.maxCards), total = (n - 1) * k.everyMs + k.ms;
-  for (let i = 0; i < n; i++) {
-    const g = document.createElement('span');
-    g.className = 'card-ghost';
-    wrap.appendChild(g);
-    play(g, [{ transform: 'translateY(-85%) rotate(-7deg) scale(1.12)', opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none', opacity: 1, offset: 0.85 }, { transform: 'none', opacity: 0 }],
-      { duration: k.ms, delay: i * k.everyMs, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' }).then(() => g.remove());
-  }
-  wrap.classList.add('dealt');
-  setTimeout(() => { if (run === dealRun) { wrap.classList.remove('dealt'); renderCount(); } }, total + 80);
-  const t0 = performance.now(), from = Math.max(0, left - gained), num = $('cardsLeft');
-  const step = (now) => { // 남은 장수가 올라가는 숫자
-    if (run !== dealRun) return;
-    const t = Math.min(1, (now - t0) / total);
-    num.textContent = Math.round(from + (app.state.cards.left - from) * t);
-    if (t < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+function closeZoom() {
+  if (zoomBusy) return;
+  $('cardZoom').hidden = true;
+  setAurora(null);
 }
 
-/** 카드 한 장: 난수 3개(등급용·재료용·축복용)를 뽑아 판정 함수에 넘긴다. 축복용 숫자는 축복 대상 재료가 나왔을 때만 쓰이고 기록된다. */
-async function drawCardNow() {
-  const { nonce, rolls } = await rollFor(['cardGrade', 'cardItem', 'cardBless']);
-  const card = drawOne(app.state, app.C, rolls.cardGrade, rolls.cardItem, app.B, rolls.cardBless);
-  logRolls(nonce, rolls, cardLabels(card, app.B), cardContexts(card, app.B));
-  recordCard(app.state.stats, app.C, card, app.B);
-  recent.unshift(card);
-  recent.length = Math.min(recent.length, LOG_MAX);
-  return card;
-}
-
-async function onCardTap() {
-  if (playingAll) { skipAll = true; return; } // 모두 뽑기를 보는 중에 누르면 건너뛴다
-  if (busy || !app.canRoll) return;
-  busy = true;
-  stopDeal();
+/** 연 카드를 큰 카드로 보여 준다(앞면 그대로, 가벼운 빛) */
+function zoomCard(card) {
+  if (zoomBusy) return;
+  openZoom();
   const el = $('card');
-  el.classList.add('drawing');
+  el.classList.add('no-tr');
+  showFront(card);
+  el.classList.add('flipped');
+  void el.offsetWidth;
+  el.classList.remove('no-tr');
+  $('zoomNote').textContent = '아무 곳이나 누르면 닫힙니다';
+  burst(card, true);
+  $('card').focus({ preventScroll: true });
+}
+
+// ───────────── 펼쳐 놓은 카드 ─────────────
+
+const cellOf = (i) => $('cardTable').children[i];
+const labelOf = (card, i) => (card.open ? `${gradeOf(card.grade).name} ${qtyText(card)} · 크게 보기`
+  : `${i + 1}번째 카드 열기` + (cardHint(card, K()) ? ` · ${gradeOf(card.grade).name} 등급의 빛` : ''));
+
+/** 작은 카드의 앞면을 채운다(등급 그림 + 재료 아이콘 + 개수). 이름은 카드 아래에 적는다 */
+function fillFront(cell, card) {
+  const g = gradeOf(card.grade), front = cell.querySelector('.tc-front');
+  const hasImg = !!loaded.cardFront[g.id];
+  front.dataset.grade = g.id;
+  front.style.setProperty('--grade', GRADE_COLOR[g.id]);
+  front.classList.toggle('has-img', hasImg);
+  front.style.setProperty('--front-img', hasImg ? `url("${cardFrontUrl(g.id)}")` : 'none');
+  front.classList.toggle('blessed', !!card.blessed);
+  let icon = materialIcon(card.item, app.C.itemNames[card.item]);
+  if (icon) icon.classList.add('tc-icon', 'photo');
+  else {
+    icon = document.createElement('span');
+    icon.className = 'tc-icon ' + (METAL_COLOR[card.item] ? 'ingot' : card.item === 'stone' ? 'gemstone' : 'orb');
+    icon.style.setProperty('--tone', METAL_COLOR[card.item] || (card.item === 'stone' ? '#7fd6e8' : GRADE_COLOR[g.id]));
+  }
+  const qty = document.createElement('b');
+  qty.className = 'tc-qty';
+  qty.textContent = '×' + card.qty;
+  front.replaceChildren(icon, qty);
+  const name = cell.querySelector('.tc-name');
+  name.textContent = (card.blessed ? '✦' : '') + app.C.itemNames[card.item];
+  name.style.color = card.blessed ? BLESS_COLOR : GRADE_COLOR[g.id];
+  cell.classList.toggle('special', !!cardAurora(card, K()));
+  if (cardAurora(card, K())) cell.style.setProperty('--glow', card.blessed && !K().special.grades.includes(card.grade) ? BLESS_COLOR : GRADE_COLOR[g.id]);
+}
+
+/** 한 자리의 모습을 상태에 맞춘다: 뒷면(좋은 등급이면 아우라) 또는 앞면 */
+function syncCell(cell, card, i) {
+  const btn = cell.querySelector('.tc'), hint = cardHint(card, K());
+  btn.setAttribute('aria-label', labelOf(card, i));
+  cell.classList.toggle('hint', !!hint);
+  cell.dataset.hint = hint ? hint.grade : '';
+  if (hint) hint.colors.slice(0, 3).forEach((c, n) => cell.style.setProperty(`--c${n + 1}`, c));
+  if (card.open && !cell.classList.contains('open')) { fillFront(cell, card); cell.classList.add('open'); }
+}
+
+function buildCell(card, i) {
+  const cell = document.createElement('div');
+  cell.className = 'tc-cell';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'tc';
+  btn.dataset.i = i;
+  const hint = document.createElement('span');
+  hint.className = 'tc-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  const inner = document.createElement('span');
+  inner.className = 'tc-inner';
+  const back = document.createElement('span'), front = document.createElement('span');
+  back.className = 'tc-face tc-back';
+  front.className = 'tc-face tc-front';
+  inner.append(back, front);
+  btn.append(hint, inner);
+  btn.addEventListener('click', () => onCellTap(i));
+  const name = document.createElement('small');
+  name.className = 'tc-name';
+  cell.append(btn, name);
+  cell.classList.add('no-tr'); // 처음 그릴 때는 뒤집히는 움직임 없이
+  syncCell(cell, card, i);
+  return cell;
+}
+
+/** 새 묶음이 날아와 자리에 놓이는 연출. 좋은 등급의 아우라는 놓인 뒤에 켜진다 */
+function playDealIn() {
+  const box = $('cardTable'), t = T(), r0 = box.getBoundingClientRect();
+  [...box.children].forEach((cell, i) => {
+    const r = cell.getBoundingClientRect();
+    const dx = r0.left + r0.width / 2 - (r.left + r.width / 2), dy = r0.top - r.height * 0.9 - r.top;
+    play(cell.querySelector('.tc-inner'), [{ transform: `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) rotate(${i % 2 ? 9 : -9}deg) scale(0.8)`, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'none', opacity: 1 }],
+      { duration: t.dealMs, delay: i * t.dealEveryMs, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' });
+    play(cell.querySelector('.tc-hint'), [{ opacity: 0 }, { opacity: 0 }], { duration: t.dealMs + i * t.dealEveryMs }); // 놓일 때까지 아우라를 가린다
+  });
+}
+
+function renderTable() {
+  const box = $('cardTable'), { cards } = app.state, table = tableOf(cards);
+  box.style.setProperty('--cols', T().cols);
+  box.style.setProperty('--flip-ms', `${K().flipMs}ms`);
+  box.style.setProperty('--hint-spin', `${T().hintSpinSec}s`);
+  box.classList.toggle('has-img', loaded.cardBack);
+  if (loaded.cardBack) box.style.setProperty('--back-img', `url("${IMG.cardBack}")`);
+  box.classList.toggle('still', fxOff());
+  const key = `${cards.dealNo || 0}:${table.length}`;
+  if (!table.length) { // 펼쳐 놓은 카드가 없다: 빈 자리를 보여 준다
+    shownKey = key;
+    opening.clear();
+    if (box.querySelectorAll('.tc-empty').length !== T().size) box.replaceChildren(...Array.from({ length: T().size }, () => {
+      const e = document.createElement('div'), slot = document.createElement('span'), pad = document.createElement('small');
+      e.className = 'tc-cell tc-empty';
+      pad.className = 'tc-name';
+      e.append(slot, pad);
+      return e;
+    }));
+    return;
+  }
+  if (key !== shownKey || box.children.length !== table.length || box.querySelector('.tc-empty')) {
+    shownKey = key;
+    opening.clear();
+    box.replaceChildren(...table.map(buildCell));
+    void box.offsetWidth;
+    for (const c of box.children) c.classList.remove('no-tr');
+    if (freshDeal && !fxOff() && !$('screenCards').hidden) playDealIn();
+    freshDeal = false;
+    return;
+  }
+  table.forEach((card, i) => { if (!opening.has(i)) syncCell(cellOf(i), card, i); else cellOf(i).querySelector('.tc').setAttribute('aria-label', labelOf(card, i)); });
+  for (const cell of box.children) if (cell.classList.contains('open')) { const i = +cell.querySelector('.tc').dataset.i; if (!opening.has(i)) fillFront(cell, table[i]); } // 그림이 늦게 불러와졌을 때 앞면을 다시 채운다
+}
+
+/** 작은 카드가 뒤집히는 순간의 빛과 불티(카드 자리에서 터진다) */
+function burstAt(cell, card) {
+  if (fxOff()) return;
+  const k = K(), fx = $('tableFx'), special = !!cardAurora(card, k), color = card.blessed ? BLESS_COLOR : GRADE_COLOR[card.grade];
+  const r = cell.querySelector('.tc').getBoundingClientRect(), r0 = fx.getBoundingClientRect();
+  const x = r.left + r.width / 2 - r0.left, y = r.top + r.height / 2 - r0.top, w = r.width / 100;
+  const flash = document.createElement('i');
+  flash.className = 'tf-flash';
+  flash.style.cssText = `left:${x}px;top:${y}px;width:${r.width * 2.2}px;height:${r.width * 2.2}px;--c:${color}`;
+  fx.appendChild(flash);
+  play(flash, [{ opacity: 0.9, transform: 'translate(-50%, -50%) scale(0.4)' }, { opacity: 0, transform: `translate(-50%, -50%) scale(${special ? 1.5 : 1})` }], { duration: k.flashMs * (special ? 1.3 : 0.8), easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }).then(() => flash.remove());
+  const n = Math.round((special ? k.sparks.special : k.sparks.normal) * 0.6);
+  for (let s = 0; s < n; s++) {
+    const sp = document.createElement('i'), ang = (s / n) * Math.PI * 2 + rnd(-0.3, 0.3), far = rnd(k.sparks.spreadPct[0], k.sparks.spreadPct[1]) * (special ? 1.15 : 0.85);
+    sp.className = 'tf-spark';
+    sp.style.cssText = `left:${x}px;top:${y}px;width:${rnd(2.5, special ? 6 : 4.5).toFixed(1)}px;--c:${special && s % 3 === 0 ? '#ffffff' : color}`;
+    fx.appendChild(sp);
+    play(sp, [{ transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${(Math.cos(ang) * far * w).toFixed(1)}px), calc(-50% + ${(Math.sin(ang) * far * 1.2 * w).toFixed(1)}px)) scale(0.2)`, opacity: 0 }],
+      { duration: rnd(k.sparks.ms[0], k.sparks.ms[1]) * 0.8, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)' }).then(() => sp.remove());
+  }
+}
+
+/** 한 자리가 열리는 연출: 살짝 떠올랐다가 뒤집히며 빛이 터진다. 저장은 이미 끝난 뒤다 */
+async function playOpen(i, card, delay = 0) {
+  const cell = cellOf(i);
+  if (!cell) return;
+  opening.add(i);
+  try {
+    const off = fxOff(), k = K(), btn = cell.querySelector('.tc');
+    if (!off && delay) await wait(delay);
+    fillFront(cell, card);
+    cell.classList.remove('hint');
+    if (!off) await play(btn, [{ transform: 'none' }, { transform: 'translateY(-7%) scale(1.07)' }], { duration: T().liftMs, easing: 'ease-out' });
+    if (!off) play(btn, [{ transform: 'translateY(-7%) scale(1.07)' }, { transform: 'scale(1.1)', offset: 0.5 }, { transform: 'none' }], { duration: k.flipMs, easing: 'ease-out' });
+    if (off) cell.classList.add('no-tr');
+    cell.classList.add('open');
+    if (!off) { await wait(k.flipMs * 0.45); burstAt(cell, card); await wait(k.flipMs * 0.55); }
+    cell.classList.remove('no-tr');
+  } finally {
+    opening.delete(i);
+    const now = tableOf(app.state.cards)[i];
+    if (now && cellOf(i) === cell) syncCell(cell, now, i);
+  }
+}
+
+const remember = (card) => { recent.unshift(card); recent.length = Math.min(recent.length, LOG_MAX); };
+
+/** 카드 자리를 누름: 안 연 카드면 연다(재료를 넣고 저장한 뒤 연출), 연 카드면 크게 보여 준다 */
+function onCellTap(i) {
+  const before = tableOf(app.state.cards)[i];
+  if (!before) return;
+  if (before.open) { if (!opening.has(i)) zoomCard(before); return; }
+  const card = openCard(app.state, i);
+  if (!card) return;
+  save(); // 저장이 먼저, 연출은 그다음
+  remember(card);
+  opening.add(i);
+  app.refresh();
+  playOpen(i, card).then(() => renderCards());
+}
+
+/** 새 묶음을 펼친다: 카드마다 난수 3개(등급용·재료용·축복용)를 뽑아 자리 순서대로 결과를 정하고 기록·저장한다 */
+async function deal() {
+  if (dealing || !app.canRoll) return;
+  dealing = true;
+  dealError = '';
   try {
     await ensureToday();
-    if (app.state.cards.left <= 0) return;
-    const card = await drawCardNow(); // 판정과 저장이 먼저, 연출은 그다음
-    hidden = 1;
+    const { state, C, B } = app, n = dealCount(state.cards, T().size);
+    if (n <= 0) return;
+    const drawn = [];
+    for (let i = 0; i < n; i++) drawn.push(await rollFor(['cardGrade', 'cardItem', 'cardBless']));
+    const table = dealTable(state, C, drawn.map((d) => ({ grade: d.rolls.cardGrade, item: d.rolls.cardItem, bless: d.rolls.cardBless })), B, T().size);
+    table.forEach((card, i) => { // 축복용 숫자는 축복 대상 재료가 나왔을 때만 쓰이고 기록된다
+      logRolls(drawn[i].nonce, drawn[i].rolls, cardLabels(card, B), cardContexts(card, B));
+      recordCard(state.stats, C, card, B);
+    });
     save();
-    renderCount();
-    await present(card);
+    freshDeal = true;
   } catch (err) {
-    $('cardHint').textContent = '오류: ' + err.message;
+    dealError = '오류: ' + err.message;
   } finally {
-    hidden = 0;
-    busy = false;
-    el.classList.remove('drawing');
+    dealing = false;
     app.refresh();
   }
 }
 
-async function onDrawAll() {
-  if (busy || !app.canRoll) return;
-  busy = true;
-  stopDeal();
-  const el = $('card');
-  el.classList.add('drawing');
-  try {
-    await ensureToday();
-    const cards = [];
-    while (app.state.cards.left > 0) cards.push(await drawCardNow()); // 전부 판정하고 저장한 뒤에 보여 준다
+/** 아래 단추: 펼쳐 놓은 카드가 남아 있으면 모두 열고, 다 열었으면 다음 묶음을 펼친다 */
+function onMainButton() {
+  const { cards } = app.state;
+  if (unopenedCount(cards) > 0) {
+    const table = tableOf(cards), idx = openAll(app.state);
+    if (!idx.length) return;
     save();
-    if (!cards.length) return;
-    hidden = cards.length;
-    playingAll = true; skipAll = false;
-    renderCards();
-    await resetToBack();
-    for (const c of cards) {
-      if (skipAll) break;
-      await presentQuick(c);
-      hidden -= 1;
-      renderLog();
-    }
-    if (skipAll || hidden > 0) { hidden = 0; showFront(cards[cards.length - 1]); el.classList.add('flipped'); setAurora(cards[cards.length - 1]); }
-  } catch (err) {
-    $('cardHint').textContent = '오류: ' + err.message;
-  } finally {
-    hidden = 0;
-    playingAll = false;
-    busy = false;
-    el.classList.remove('drawing');
+    for (const i of idx) { remember(table[i]); opening.add(i); }
     app.refresh();
-  }
+    Promise.all(idx.map((i, n) => playOpen(i, table[i], n * T().waveMs))).then(() => renderCards());
+  } else deal();
 }
 
 function renderCount(keepNumber = false) {
@@ -261,12 +401,25 @@ function renderCount(keepNumber = false) {
   const badge = $('tabCards');
   badge.hidden = left <= 0;
   badge.textContent = left;
-  const layers = deckLayers(left, K());
-  [...$('cardDeck').children].forEach((d, i) => { d.hidden = i >= layers; });
+}
+
+let countRun = 0;
+/** 카드가 충전되면 남은 장수가 올라가는 숫자를 잠깐 보여 준다 */
+function playCountUp(gained) {
+  const run = ++countRun, num = $('cardsLeft'), to = app.state.cards.left, from = Math.max(0, to - gained), t0 = performance.now();
+  if (fxOff() || gained <= 0) return;
+  const step = (now) => {
+    if (run !== countRun) return;
+    const t = Math.min(1, (now - t0) / 600);
+    num.textContent = Math.round(from + (app.state.cards.left - from) * t);
+    if (t < 1) requestAnimationFrame(step); else num.classList.remove('counting');
+  };
+  num.classList.add('counting');
+  requestAnimationFrame(step);
 }
 
 function renderLog() {
-  const shown = recent.slice(hidden);
+  const shown = recent;
   $('drawLogPanel').hidden = shown.length === 0;
   $('drawLog').replaceChildren(...shown.map((c) => {
     const li = document.createElement('li');
@@ -282,44 +435,43 @@ function renderLog() {
 }
 
 function renderTexts() {
-  const { C, state } = app, left = state.cards.left, rw = refillWords(C);
+  const { C, state } = app, { cards } = state, rw = refillWords(C);
+  const un = unopenedCount(cards), waitN = waitingCount(cards), hintNames = T().hintGrades.map((id) => gradeOf(id)).filter(Boolean).map((g) => g.name).join('·');
   $('cardsTitle').textContent = rw.daily ? '오늘의 카드' : '카드 뽑기';
-  $('cardsRule').textContent = `${rw.when} ${C.dailyCards}장${rw.daily ? '' : '(테스트 설정)'} · 안 뽑은 카드는 ${C.dailyCards * C.maxStoredDays}장까지 쌓입니다 · 다음 충전까지 ${timeLeftText()}`;
-  $('cardHint').textContent = playingAll ? '카드를 누르면 건너뜁니다' : left > 0
-    ? '카드를 누르면 한 장 뽑습니다'
-    : `${rw.daily ? '오늘 ' : ''}카드를 다 뽑았습니다 · 다음 충전까지 ${timeLeftText()}`;
+  $('cardsRule').textContent = `${rw.when} ${C.dailyCards}장${rw.daily ? '' : '(테스트 설정)'} · 안 연 카드는 ${C.dailyCards * C.maxStoredDays}장까지 쌓입니다 · 다음 충전까지 ${timeLeftText()}`;
+  $('cardHint').textContent = dealError ? dealError : !app.canRoll ? '이 주소에서는 카드를 펼칠 수 없습니다(https 또는 localhost에서 열어 주세요)'
+    : un > 0 ? `카드를 눌러 여세요${hintNames ? ` · 빛나는 카드는 ${hintNames} 등급` : ''}${waitN > 0 ? ` · 안 펼친 카드 ${waitN}장` : ''}`
+      : cards.left > 0 ? (dealing ? '카드를 펼치는 중…' : `안 펼친 카드가 ${cards.left}장 있습니다`)
+        : `${rw.daily ? '오늘 ' : ''}카드를 다 열었습니다 · 다음 충전까지 ${timeLeftText()}`;
 }
 
 export function renderCards() {
-  const { C, state } = app;
-  const left = state.cards.left;
-  renderCount($('cardWrap').classList.contains('dealt')); // 장수가 올라가는 연출 중에는 숫자를 덮어쓰지 않는다
+  const { C, state } = app, { cards } = state;
+  renderCount($('cardsLeft').classList.contains('counting')); // 장수가 올라가는 연출 중에는 숫자를 덮어쓰지 않는다
+  renderTable();
   renderTexts();
 
-  const card = $('card'), wrap = $('cardWrap');
-  card.disabled = !app.canRoll || (!playingAll && (left <= 0 || busy));
-  wrap.classList.toggle('has-img', loaded.cardBack);
-  if (loaded.cardBack) wrap.style.setProperty('--back-img', `url("${IMG.cardBack}")`);
-  wrap.style.setProperty('--flip-ms', `${K().flipMs}ms`);
-  wrap.classList.toggle('still', fxOff());
-  $('drawAll').disabled = left <= 1 || busy || !app.canRoll;
-  $('drawAll').textContent = left > 1 ? `남은 ${left}장 모두 뽑기` : '남은 카드 모두 뽑기';
+  const un = unopenedCount(cards), next = dealCount(cards, T().size), btn = $('drawAll');
+  btn.textContent = un > 0 ? `모두 열기 (${un}장)` : next > 0 ? `다음 카드 ${next}장 펼치기` : '카드를 다 열었습니다';
+  btn.disabled = !app.canRoll || dealing || (un === 0 && next === 0) || (un === 0 && opening.size > 0);
   renderLog();
 
   const kit = Object.entries(C.starterKit).map(([id, n]) => `${C.itemNames[id]} ${n}개`).join(', ');
   $('starterNote').textContent = state.starterGiven ? `시작 선물로 ${kit}를 받았습니다(첫 실행 때 한 번만).` : '';
 
-  // 카드 생성 연출: 충전된 카드가 있으면 카드 화면을 볼 때 한 번 보여 준다
-  if (app.refilled > 0 && !$('screenCards').hidden && !busy) { const n = app.refilled; app.refilled = 0; playDeal(n); }
+  if ($('screenCards').hidden) return;
+  if (app.refilled > 0) { const n = app.refilled; app.refilled = 0; playCountUp(n); }
+  // 펼쳐 놓은 카드가 하나도 없으면(처음, 저장을 지운 뒤) 바로 펼친다. 다 연 묶음이 보이는 동안에는 단추를 눌러야 다음 묶음이 펼쳐진다
+  if (app.canRoll && !dealing && !dealError && tableOf(cards).length === 0 && cards.left > 0) deal();
 }
 
-/** 시험 도구(?test=1): 등급별 연출 미리 보기. 판정도 저장도 하지 않는다 — 화면에만 보인다 */
+/** 시험 도구(?test=1): 등급별 큰 카드 연출 미리 보기. 판정도 저장도 하지 않는다 — 화면에만 보인다 */
 async function onPreview(card) {
-  if (busy) return;
-  busy = true;
-  stopDeal();
-  $('card').classList.add('drawing');
-  try { await present(card); } finally { busy = false; $('card').classList.remove('drawing'); $('cardHint').textContent = '미리 보기입니다(재료는 들어오지 않았습니다)'; }
+  if (zoomBusy) return;
+  openZoom();
+  zoomBusy = true;
+  $('zoomNote').textContent = '미리 보기입니다(재료는 들어오지 않았습니다)';
+  try { await present(card); } finally { zoomBusy = false; }
 }
 function initPreviewTools() {
   $('cardTools').hidden = !app.testMode;
@@ -337,15 +489,17 @@ function initPreviewTools() {
 }
 
 export function initCards() {
+  if (!validTable(app.state.cards, app.C)) app.state.cards.table = []; // 카드 데이터에 없는 재료가 적힌 저장이면 펼친 카드를 비운다(남은 장수는 그대로)
   initPreviewTools();
   fillGradeTable($('gradeTable'));
   fillItemChanceTable($('itemTable'));
   $('blessNote').textContent = blessNoteText();
-  $('card').addEventListener('click', onCardTap);
-  $('drawAll').addEventListener('click', onDrawAll);
+  $('drawAll').addEventListener('click', onMainButton);
+  $('cardZoom').addEventListener('click', closeZoom);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeZoom(); });
   // 다음 충전까지 남은 시간을 1초마다 고쳐 쓰고, 충전 시각이 되면 바로 충전한다(카드 화면을 보고 있을 때만)
   setInterval(async () => {
     if ($('screenCards').hidden || document.hidden) return;
-    if (!busy && refillIndex(Date.now(), app.C) > (app.state.cards.day ?? -Infinity)) { await ensureToday(); app.refresh(); } else renderTexts();
+    if (!dealing && refillIndex(Date.now(), app.C) > (app.state.cards.day ?? -Infinity)) { await ensureToday(); app.refresh(); } else renderTexts();
   }, 1000);
 }
