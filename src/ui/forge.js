@@ -245,7 +245,8 @@ export function renderForge() {
         : `${num(pv.cost)}개 필요 · 가진 것 ${num(stones)}개 — 카드에서 모으세요`;
 }
 
-function applyProbsOpen() {
+/** 확률 칸을 요약/자세히로 맞춘다(합성 화면의 "자세히"도 같은 설정을 쓴다) */
+export function applyProbsOpen() {
   $('probs').classList.toggle('open', settings.probsOpen);
   $('probsToggle').setAttribute('aria-expanded', settings.probsOpen);
   $('probsToggleText').textContent = settings.probsOpen ? '접기' : '자세히';

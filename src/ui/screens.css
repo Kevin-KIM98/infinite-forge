@@ -421,13 +421,29 @@
 .fus-slot > small.fus-has.on, .fus-tag { color: #ff9fd0; }
 .fus-tag { white-space: nowrap; font-weight: 600; }
 .fus-plus { align-self: center; font-size: 22px; color: #8d8172; }
-.fus-notice { margin-top: 8px; color: #f0b3a8; }
-.fus-panel { overflow: hidden; } /* 결과 도장이 크게 찍히는 순간과 합쳐지는 빛이 칸 밖으로 나가 화면 폭을 넓히지 않게 */
+.fus-notice { color: #f0b3a8; }
+/* 제단 칸: 화면 가로 끝까지(#app의 좌우 여백 14px만큼 밖으로). 넘치는 것은 자른다 — 결과 도장이 크게 찍히는 순간과 흔들림이 화면 폭을 넓히지 않게 */
+.fus-stage { position: relative; margin: 0 -14px; overflow: hidden; }
+.fus-slots:not(.has-bg) { margin: 0 14px; padding-top: 34px; } /* 그림이 없으면 보통 폭의 단색 칸 */
+.fus-help { position: absolute; z-index: 7; top: 0; left: 50%; translate: -50% 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; background: none; cursor: pointer; }
+.fus-help span { display: block; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #6b5a47; background: rgba(29, 22, 16, 0.85); color: #d8cbb8; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
+.fus-help[aria-expanded="true"] span { border-color: var(--accent); color: var(--accent); }
+.fus-help:focus-visible { outline: 0; }
+.fus-help:focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
+.fus-rule, .fus-notice { padding: 0 2px; }
 .fus-stamp { top: 50%; }
 .fus-probs .rows li { align-items: baseline; }
 .fus-probs .rows .label small { display: block; font-size: 12px; color: var(--muted); }
 .fus-probs .rows .dot { align-self: center; }
 .fus-sum { margin: 6px 0 0; font-size: 13px; color: #e5564c; }
+/* 요약(접힘): 결과는 한 줄, 확률은 막대 + 한 줄. "자세히"를 누르면 펼쳐진다(기획서 5-10 "화면 구성") */
+.fus-result { min-height: 0; }
+.fus-probs .probs-head h2 { margin-right: auto; }
+.fus-same { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+.fus-probs:not(.open) .fus-same { display: none; }
+.fus-probs:not(.open) .rows { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 4px; }
+.fus-probs:not(.open) .rows li { display: flex; align-items: center; gap: 5px; font-size: 13.5px; white-space: nowrap; }
+.fus-probs:not(.open) .rows b { font-size: 14px; }
 .fus-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; }
 .fus-btn small { font-size: 12.5px; font-weight: 600; color: #4a2f0c; }
 .fus-btn:disabled small { color: #8d8172; }
@@ -443,20 +459,38 @@
 .fus-slots.fx-on .fus-slot { cursor: pointer; }
 .fus-slots.fx-on .thumb { position: relative; z-index: 4; will-change: transform, filter, opacity; }
 .fus-slots.fx-on .fus-plus { opacity: 0; transition: opacity 0.3s; }
-.fus-slots.has-bg { isolation: isolate; padding: 0 6px 8px; border-radius: 12px; background: #120d09; overflow: hidden; }
-.fus-slots.has-bg::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: 0; aspect-ratio: 3 / 2; pointer-events: none; transition: filter 0.4s;
-  background: linear-gradient(to bottom, rgba(14, 10, 8, 0.7) 0, rgba(14, 10, 8, 0.15) 24%, rgba(14, 10, 8, 0) 40%, rgba(14, 10, 8, 0.1) 62%, #120d09 100%), var(--fus-bg) center / cover no-repeat; }
+.fus-slots.has-bg { --top: 44px; --th: 128px; --lift: 16px; --over: 26px; isolation: isolate; margin: 0; padding: 0; gap: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: #120d09; overflow: hidden; }
+.fus-slots.has-bg::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: var(--top); aspect-ratio: 3 / 2; pointer-events: none; transition: filter 0.4s;
+  background: linear-gradient(to bottom, #120d09 0, rgba(14, 10, 8, 0.25) 16%, rgba(14, 10, 8, 0) 34%, rgba(14, 10, 8, 0.05) 66%, rgba(18, 13, 9, 0.75) 88%, #120d09 100%), var(--fus-bg) center / cover no-repeat; }
 .fus-slots.has-bg.fx-on::before { filter: brightness(1.35) saturate(1.2); }
-/* 무기 그림이 룬 원의 가운데(그림 높이의 52% = 칸 폭의 약 76%)에 오도록 위를 비운다 */
-.fus-slots.has-bg .fus-slot { position: relative; padding-top: calc(75.7% - 36px); background: none; border-color: transparent; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
-.fus-slots.has-bg .fus-role { position: absolute; left: 4px; right: 4px; top: 8px; }
-.fus-slots.has-bg .fus-item .thumb { width: 72px; height: 72px; background: none; border-color: transparent; overflow: visible; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.75)); }
-.fus-slots.has-bg .fus-item .thumb img { max-width: 62px; max-height: 62px; }
-.fus-slots.has-bg .fus-item .thumb img.long { max-height: 92px; }
-.fus-slots.has-bg .fus-empty { margin-top: 0; height: 72px; line-height: 72px; color: #e6d9c6; }
-.fus-slots.has-bg .fus-slot > small { color: #d8cbb8; }
+/* 칸 하나 = 제단의 절반. 룬 원의 가운데는 그림 높이의 52% = 칸 폭의 69.33% 아래에 있다. 무기는 그보다 --lift만큼 위에 떠 있다 */
+.fus-slots.has-bg .fus-slot { position: relative; min-height: 0; padding: calc(var(--top) + 69.33% - var(--th) / 2 - var(--lift)) 0 12px; gap: 0; border: 0; border-radius: 0; background: none; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.fus-slots.has-bg .fus-slot:focus-visible { outline-offset: -3px; }
+.fus-slots.has-bg .fus-role { position: absolute; top: 8px; left: 4px; right: 4px; font-size: 12.5px; }
+.fus-slots.has-bg #fusBase .fus-role { right: 20px; }
+.fus-slots.has-bg #fusMat .fus-role { left: 20px; }
+.fus-slots.has-bg .fus-item { gap: 0; }
+.fus-slots.has-bg .fus-item .thumb { width: var(--th); height: var(--th); background: none; border-color: transparent; overflow: visible; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.8)); }
+.fus-slots.has-bg .fus-item .thumb img { max-width: calc(var(--th) - 14px); max-height: calc(var(--th) - 14px); }
+.fus-slots.has-bg .fus-item .thumb img.long { max-height: calc(var(--th) * 1.3); }
+.fus-slots.has-bg .fus-item .thumb img.tilt { max-height: calc(var(--th) - 8px); }
+.fus-slots.has-bg .fus-item .thumb svg { height: calc(var(--th) * 0.78); }
+/* 이름·공격력·합성 옵션은 그림 아래쪽(룬 원을 가리지 않게): 그림의 아래 끝보다 --over만큼 위에서 시작 */
+.fus-slots.has-bg .fus-item .item-text, .fus-slots.has-bg .fus-empty + small { margin-top: calc(64% - var(--th) / 2 + var(--lift) - var(--over)); padding: 0 6px; }
+.fus-slots.has-bg .fus-item .item-text b { font-size: 15px; }
+.fus-slots.has-bg .fus-item .item-text small, .fus-slots.has-bg .fus-slot > small { font-size: 12.5px; color: #d8cbb8; }
+.fus-slots.has-bg .fus-slot > small.fus-has { margin-top: 2px; padding: 0 6px; }
 .fus-slots.has-bg .fus-slot > small.fus-has.on { color: #ff9fd0; }
-.fus-slots.has-bg .fus-plus { visibility: hidden; } /* 가운데에는 제단의 불꽃이 있다 */
+.fus-slots.has-bg .fus-empty { margin-top: 0; height: var(--th); line-height: var(--th); font-size: 46px; color: #e6d9c6; }
+.fus-slots.has-bg .fus-plus { display: none; } /* 가운데에는 제단의 불꽃이 있다 */
+.fus-slots.has-bg .fus-stamp { top: calc(var(--top) + 34%); }
+.fus-slots.has-bg .fus-flash { width: 88px; height: 88px; margin: -44px 0 0 -44px; }
+/* 빈 칸도 무기가 올라간 칸과 높이가 같게(고를 때 아래 칸들이 밀리지 않도록): 글 3줄 높이 */
+.fus-slots.has-bg .fus-empty + small { min-height: 57px; }
+/* 화면이 낮은 기기: 제단 위의 띠와 무기를 줄여 "합성하기" 버튼까지 한 화면에 들어오게 */
+@media (max-height: 740px) { .fus-slots.has-bg { --top: 24px; --th: 112px; --lift: 12px; --over: 38px; } }
+@media (max-height: 700px) { .fus-slots.has-bg { --top: 6px; --th: 96px; --lift: 10px; --over: 46px; } .fus-slots.has-bg .fus-role { top: 12px; } }
+@media (max-width: 350px) { .fus-slots.has-bg { --th: 92px; --lift: 10px; } .fus-slots.has-bg .fus-role { font-size: 12px; } }
 .fus-slot.fus-new { animation: fusNew var(--ms, 1400ms) ease-out; }
 @keyframes fusNew { 0% { box-shadow: 0 0 0 0 rgba(255, 159, 208, 0); } 25% { box-shadow: 0 0 22px 4px rgba(255, 159, 208, 0.75), inset 0 0 18px rgba(255, 159, 208, 0.35); } 100% { box-shadow: 0 0 0 0 rgba(255, 159, 208, 0); } }
 @media (prefers-reduced-motion: reduce) { .fus-slot.fus-new { animation: none; } }

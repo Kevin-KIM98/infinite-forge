@@ -203,9 +203,8 @@
 
   <!-- 합성 (기획서 5-10) -->
   <section class="screen" id="screenFusion" hidden>
-    <section class="panel fus-panel">
-      <h2>무기 합성</h2>
-      <p class="note" id="fusRule"></p>
+    <!-- 제단: 화면 가로 끝까지(기획서 5-10 "화면 구성") -->
+    <section class="fus-stage" aria-label="무기 합성">
       <div class="fus-slots" id="fusSlots">
         <button type="button" class="fus-slot" id="fusBase" data-role="base"></button>
         <span class="fus-plus" aria-hidden="true">+</span>
@@ -214,18 +213,21 @@
         <canvas class="fus-fx" id="fusFx" aria-hidden="true"></canvas>
         <p class="stamp fus-stamp" id="fusStamp" aria-hidden="true"></p>
       </div>
-      <p class="note fus-notice" id="fusNotice" hidden></p>
+      <button type="button" class="fus-help" id="fusHelp" aria-expanded="false" aria-controls="fusRule" aria-label="합성 규칙 설명"><span aria-hidden="true">?</span></button>
     </section>
+    <p class="note fus-rule" id="fusRule" hidden></p>
+    <p class="note fus-notice" id="fusNotice" hidden></p>
 
-    <section class="result" id="fusResult" aria-live="polite">
-      <p class="result-text" id="fusResultText">합성하면 결과와 나온 숫자가 여기에 나옵니다.</p>
+    <section class="result fus-result" id="fusResult" aria-live="polite">
+      <p class="result-text" id="fusResultText">합성 결과가 여기에 나옵니다.</p>
       <div class="bar small" id="fusResultBar" hidden><i class="mark" id="fusResultMark"></i></div>
     </section>
 
-    <section class="probs open fus-probs" id="fusProbs" aria-label="합성 확률">
-      <div class="probs-head"><h2>합성 확률</h2><span>언제나 같습니다 · 숨은 보정 없음</span></div>
+    <section class="probs fus-probs" id="fusProbs" aria-label="합성 확률">
+      <div class="probs-head"><h2>합성 확률</h2><button type="button" class="probs-toggle" id="fusToggle" aria-expanded="false" aria-controls="fusRows"><span id="fusToggleText">자세히</span></button></div>
       <div class="bar" id="fusBar"></div>
       <ul class="rows" id="fusRows"></ul>
+      <p class="fus-same">언제나 같습니다 · 숨은 보정 없음</p>
       <p class="fus-sum" id="fusSum" hidden></p>
     </section>
 

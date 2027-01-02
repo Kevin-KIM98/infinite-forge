@@ -62,7 +62,7 @@
   "fusion": {
     "_comment": "무기 합성 연출(기획서 5-10 '그림과 연출'). 떠오름 riseMs → 끌려감 pullMs → 부딪힘 hitMs → 결과 outMs. risePx = 떠오르는 높이, meetGapPx = 가운데에서 두 무기 사이의 반 간격, meetUp = 제단 그림이 있을 때 만나는 곳을 위로 올리는 정도(칸 폭의 비율, 불꽃 자리), shakePx = 부딪힐 때 흔들림. motesPerSec = 끌려가는 동안 1초에 나오는 빛 알갱이 수, motePull = 끌려가는 힘, burst = 장면별 알갱이 수, maxParticles = 알갱이 상한. newGlowMs = 성공 뒤 바탕 무기 칸이 빛나는 시간. 겉모습일 뿐 결과·확률과 무관하다(결과는 연출 전에 저장된다)",
     "riseMs": 400, "pullMs": 1000, "hitMs": 300, "outMs": 900,
-    "risePx": 10, "meetGapPx": 16, "meetUp": 0.075, "shakePx": 6,
+    "risePx": 12, "meetGapPx": 24, "meetUp": 0.04, "shakePx": 6,
     "motesPerSec": 90, "motePull": 900, "moteSize": [1.4, 3],
     "burst": { "hit": 40, "success": 70, "fail": 40, "both": 80 },
     "maxParticles": 220,
