@@ -1,5 +1,5 @@
 // 재료 용도 설명(가방 화면에서 재료를 눌렀을 때). 숫자는 전부 data/*.json과 src/logic 함수에서 가져온다.
-import { formatPpm, stoneCost } from '../logic/enhance.js';
+import { formatPpm, stoneCost, itemEffect } from '../logic/enhance.js';
 import { itemChances, blessedChances } from '../logic/cards.js';
 import { isBlessedId, baseId, blessChance } from '../logic/bless.js';
 import { STONE, materialGrades } from '../logic/bag.js';
@@ -16,10 +16,12 @@ export function usageLines(fullId) {
   if (blessed) { // 축복받은 재료(기획서 5-9): 보통 것과 똑같이 쓰고, 등급 점수를 더 준다
     if (M.metals.some((m) => m.id === id)) out.push(`${B.prefix} 재료: 장비를 만들 때 넣은 1개마다 장비 등급 점수를 ${num(P.blessMetal)}점 더 줍니다(장비 하나에 최대 ${num(P.blessMetal * M.craftCost)}점). ${num(M.craftCost)}개 모두 ${B.prefix} 것이면 장비 이름 앞에 "${B.prefix}"이 붙습니다. 보통 ${C.itemNames[id]}과 섞어 쓸 수 있고, 몇 개를 넣을지는 만들 때 고릅니다.`);
     else if (elementOfRune(id, EL)) out.push(`${B.prefix} 재료: 이 룬으로 붙인 속성은 장비 등급 점수를 ${num(P.blessElement)}점 더 줍니다(합 ${num(P.element + P.blessElement)}점). 같은 속성이 이미 붙은 장비에도 바를 수 있습니다.`);
+    else if (id === STONE) out.push(`${B.prefix} 재료: 한 번의 강화에 드는 강화석을 전부 ${B.prefix} 것으로 내면 그 한 번의 성공 확률이 ${formatPpm(B.enhance.stoneBoostPpm)}p 오릅니다. 보통 강화석과 섞어 낼 수는 없습니다. 대장간의 "아이템" 칸(+)을 누르면 맨 위에 켜는 줄이 있습니다.`);
+    else if (E.items[id]) out.push(`${B.prefix} 재료: 보통 ${E.items[id].name}보다 효과가 큽니다(아래). 쓴 그 한 번의 강화에만 적용됩니다.`);
     else if (id === OP.gem) out.push(`${B.prefix} 재료: 이 보석으로 뽑은 칸은 장비 등급 점수를 ${num(P.blessOption)}점 더 줍니다. 옵션의 종류와 수치는 보통 보석과 같은 확률표로 정합니다.`);
   }
   const metal = M.metals.find((m) => m.id === id);
-  const def = E.items[id];
+  const def = E.items[id] ? itemEffect(fullId, E, B) : null; // 축복받은 것이면 축복받은 효과(기획서 5-9)
   const element = elementOfRune(id, EL);
   if (metal) {
     out.push(`쓰임: 장비를 만드는 금속입니다. 같은 금속 ${num(M.craftCost)}개로 무기나 갑옷 1개를 만듭니다.`);
@@ -31,9 +33,13 @@ export function usageLines(fullId) {
     out.push('쓰는 곳: 대장간의 "강화하기" 버튼. 필요한 수는 버튼에 적혀 있습니다.');
   } else if (def) {
     if (def.kind === 'boost') out.push(`쓰임: 그 한 번의 강화에서 성공 확률을 ${formatPpm(def.boostPpm)}p 올립니다. 올린 만큼 유지 → 하락 → 파괴 순서로 줄어듭니다.`);
-    else if (def.kind === 'guarantee') out.push('쓰임: 그 한 번의 강화를 100% 성공으로 만듭니다.');
-    else if (def.kind === 'protect') out.push(`쓰임: 그 한 번의 강화에서 파괴가 나올 자리를 전부 유지로 바꿉니다(장비가 사라지지 않음). 파괴는 +${num(E.destroyFromLevel)}부터 생기므로 그 전에는 쓸 일이 없습니다.`);
-    else if (def.kind === 'pin') out.push(`쓰임: 그 한 번의 강화에서 하락이 나올 자리를 전부 유지로 바꿉니다(단계가 내려가지 않음). 하락은 +${num(E.downFromLevel)}부터 생기므로 그 전에는 쓸 일이 없습니다.`);
+    else if (def.kind === 'guarantee') out.push('쓰임: 그 한 번의 강화를 100% 성공으로 만듭니다.' + (def.blessed && def.awakenPpm ? ` 그리고 그 성공의 각성 확률이 ${formatPpm(def.awakenPpm)}가 됩니다(각성의 종류는 각성 확률표대로 뽑습니다).` : ''));
+    else if (def.kind === 'protect') out.push(def.alsoPin
+      ? `쓰임: 그 한 번의 강화에서 파괴와 하락이 나올 자리를 전부 유지로 바꿉니다(장비가 사라지지도, 단계가 내려가지도 않음). 하락은 +${num(E.downFromLevel)}부터, 파괴는 +${num(E.destroyFromLevel)}부터 생기므로 그 전에는 쓸 일이 없습니다.`
+      : `쓰임: 그 한 번의 강화에서 파괴가 나올 자리를 전부 유지로 바꿉니다(장비가 사라지지 않음). 파괴는 +${num(E.destroyFromLevel)}부터 생기므로 그 전에는 쓸 일이 없습니다.`);
+    else if (def.kind === 'pin') out.push(def.alsoProtect
+      ? `쓰임: 그 한 번의 강화에서 하락과 파괴가 나올 자리를 전부 유지로 바꿉니다(단계가 내려가지도, 장비가 사라지지도 않음). 하락은 +${num(E.downFromLevel)}부터 생기므로 그 전에는 쓸 일이 없습니다.`
+      : `쓰임: 그 한 번의 강화에서 하락이 나올 자리를 전부 유지로 바꿉니다(단계가 내려가지 않음). 하락은 +${num(E.downFromLevel)}부터 생기므로 그 전에는 쓸 일이 없습니다.`);
     out.push(`쓰는 곳: 대장간의 "아이템" 칸(+)을 눌러 올린 뒤 강화하기. 한 번에 ${num(E.maxItemsPerAttempt)}개까지 올릴 수 있고, 올리면 바뀐 확률이 바로 보입니다.`);
     out.push('주의: 올린 것은 강화 결과와 상관없이 사라집니다.');
   } else if (element) {

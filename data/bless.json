@@ -2,5 +2,18 @@
   "_comment": "축복받은 재료(기획서 5-9). 카드에서 items의 재료가 나올 때 chancePpm 확률로 축복받은 것이 된다(1% = 10000). 카드 등급·재료 확률은 바꾸지 않고, 축복용 숫자를 따로 하나 더 뽑아 판정한다. 숨은 보정·천장 없음. 축복이 주는 등급 점수는 data/ranks.json의 points(blessMetal·blessElement·blessOption). prefix = 이름 앞에 붙는 말.",
   "chancePpm": 100000,
   "prefix": "축복받은",
-  "items": ["iron", "steel", "mithril", "orichalcum", "adamantium", "rune_fire", "rune_ice", "rune_lightning", "rune_poison", "option_gem"]
+  "items": ["iron", "steel", "mithril", "orichalcum", "adamantium", "rune_fire", "rune_ice", "rune_lightning", "rune_poison", "option_gem",
+            "stone", "blessing_dust", "blessing_hammer", "divine_ember", "genesis_flame", "ward_charm", "fixing_nail"],
+  "enhance": {
+    "_comment": "강화할 때 쓰는 축복받은 재료의 효과(기획서 5-9, v0.24). 쓴 그 한 번의 강화에만 적용된다. stoneBoostPpm = 이번 시도의 강화석을 전부 축복받은 것으로 냈을 때 더해지는 성공 확률. items = 축복받은 강화 아이템의 효과(보통 것의 값은 data/enhance.json의 items). boostPpm = 성공 확률 가산(보통의 2배), alsoPin = 하락도 유지로, alsoProtect = 파괴도 유지로, awakenPpm = 그 성공의 각성 확률.",
+    "stoneBoostPpm": 30000,
+    "items": {
+      "blessing_dust": { "boostPpm": 60000 },
+      "blessing_hammer": { "boostPpm": 200000 },
+      "divine_ember": { "boostPpm": 600000 },
+      "genesis_flame": { "awakenPpm": 1000000 },
+      "ward_charm": { "alsoPin": true },
+      "fixing_nail": { "alsoProtect": true }
+    }
+  }
 }

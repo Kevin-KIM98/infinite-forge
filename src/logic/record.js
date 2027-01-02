@@ -2,8 +2,8 @@
 // 다시 계산할 때는 실제 판정과 같은 함수(finalProbs, resolve, drawCard, awakenTypeOf …)를 쓴다.
 //
 // 기록 한 줄 = [시도 번호, 용도, 나온 숫자, 함께 남긴 내용(없을 수도 있음)]
-//   enhance    { lv: 그때의 단계, items: 올린 아이템, o: 결과 }
-//   awaken     { m: 그때의 금속, o: 1(일어남) | 0 }
+//   enhance    { lv: 그때의 단계, items: 올린 아이템(축복받은 것은 id 끝 '+'), o: 결과, bs: 1이면 축복받은 강화석, bt: 축복받은 것을 썼을 때의 효과 숫자 지문 }
+//   awaken     { m: 그때의 금속, o: 1(일어남) | 0, f: 1이면 축복받은 창세의 불꽃으로 각성 확률이 바뀐 시도 }
 //   awakenType { o: 적용된 종류, had: 1이면 신화 각인을 이미 갖고 있었음 }
 //   awakenPick { s: 'weapon' | 'armor', o: 특수 효과 이름 }
 //   cardGrade  { o: 등급 }      cardItem { o: 재료, q: 수량 }
@@ -12,7 +12,8 @@
 import { finalProbs, resolve } from './enhance.js';
 import { awakenTypeOf, specialOf } from './awaken.js';
 import { drawCard } from './cards.js';
-import { blessChance, isBlessedRoll } from './bless.js';
+import { blessChance, isBlessedRoll, isBlessedId, blessUseTag } from './bless.js';
+import { itemEffect } from './enhance.js';
 import { optionOf, valueOf, optionRange, valueRange } from './option.js';
 import { commitOf, fairRoll } from './fair.js';
 import { OUTCOMES } from './stats.js';
@@ -78,7 +79,8 @@ const cmp = (recorded, again) => (recorded === undefined || recorded === null ? 
 /**
  * 기록(log)을 시도 번호별로 묶어, 각 시도를 지금의 확률표로 다시 계산한다.
  * 돌려주는 값: 시도 배열(번호 순). 시도 하나 = { nonce, kind, checks: ['ok' | 'diff' | 'none', …], … }
- *   kind 'enhance': roll, level, items, probs, outcome, recorded, range, awaken?, awakenType?, awakenPick?
+ *   kind 'enhance': roll, level, items, blessedStone, probs, outcome, recorded, range, awaken?, awakenType?, awakenPick?
+ *                   (축복받은 것을 쓴 시도인데 그 뒤에 효과 숫자가 바뀌었으면 probs 대신 blessChanged = true)
  *   kind 'card':    gradeRoll, itemRoll, card, recorded, bless?({ roll, recorded, 그리고 확률이 그대로면 ppm, happened / 바뀌었으면 tableChanged })
  *   kind 'look':    roll
  *   kind 'awakenOnly'(시험 도구): awakenType?, awakenPick?
@@ -101,13 +103,20 @@ export function replayLog(log, { E, M, C, OP = null, B = null }) {
         a.level = ctx.lv;
         a.items = ctx.items;
         a.recorded = ctx.o ?? null;
-        try {
-          a.probs = finalProbs(ctx.lv, E, ctx.items);
-          a.outcome = resolve(a.probs, a.roll);
-          a.range = rangeOf(a.probs, a.outcome);
-          a.checks.push(cmp(ctx.o, a.outcome));
-        } catch {
-          a.checks.push('diff'); // 지금의 데이터에 없는 아이템
+        a.blessedStone = ctx.bs === 1;
+        const usedBless = a.blessedStone || ctx.items.some(isBlessedId); // 축복받은 강화석·아이템을 쓴 시도(기획서 5-9)
+        if (usedBless && !(B && B.enhance && ctx.bt === blessUseTag(B))) {
+          a.blessChanged = true; // 그 뒤에 축복 효과 숫자가 바뀌어(또는 데이터를 넘겨받지 못해) 다시 계산할 수 없다
+          a.checks.push('none');
+        } else {
+          try {
+            a.probs = finalProbs(ctx.lv, E, ctx.items, usedBless ? { cfg: B, stone: a.blessedStone } : null);
+            a.outcome = resolve(a.probs, a.roll);
+            a.range = rangeOf(a.probs, a.outcome);
+            a.checks.push(cmp(ctx.o, a.outcome));
+          } catch {
+            a.checks.push('diff'); // 지금의 데이터에 없는 아이템
+          }
         }
       } else {
         a.checks.push('none');
@@ -160,7 +169,24 @@ export function replayLog(log, { E, M, C, OP = null, B = null }) {
       const ctx = g.awaken.ctx;
       const metal = ctx && M.metals.find((m) => m.id === ctx.m);
       a.awaken = { roll: g.awaken.roll, metal: metal ? metal.id : null, ppm: metal ? metal.awakenPpm : null, recorded: ctx ? ctx.o : null };
-      if (metal) {
+      if (metal && ctx.f === 1) {
+        // 축복받은 창세의 불꽃으로 각성 확률이 바뀐 시도: 같은 시도의 강화 기록에 그 아이템이 있어야 하고, 확률은 지금의 축복 데이터에서 다시 읽는다
+        a.awaken.forced = true;
+        const ec = g.enhance && g.enhance.ctx;
+        let ppm = null;
+        if (ec && Array.isArray(ec.items) && B && B.enhance && ec.bt === blessUseTag(B)) {
+          for (const id of ec.items) { try { const k = itemEffect(id, E, B); if (k.blessed && Number.isInteger(k.awakenPpm)) ppm = k.awakenPpm; } catch { /* 모르는 아이템 */ } }
+        }
+        if (ppm === null) {
+          const changed = !!(ec && Array.isArray(ec.items) && ec.items.some(isBlessedId) && !(B && B.enhance && ec.bt === blessUseTag(B)));
+          a.awaken.ppm = null;
+          a.checks.push(changed ? 'none' : 'diff'); // 숫자가 바뀌었으면 비교할 수 없음, 그런 아이템을 쓴 기록이 없으면 맞지 않음
+        } else {
+          a.awaken.ppm = ppm;
+          a.awaken.happened = g.awaken.roll < ppm;
+          a.checks.push(cmp(ctx.o, a.awaken.happened ? 1 : 0));
+        }
+      } else if (metal) {
         a.awaken.happened = g.awaken.roll < metal.awakenPpm;
         a.checks.push(cmp(ctx.o, a.awaken.happened ? 1 : 0));
       } else {

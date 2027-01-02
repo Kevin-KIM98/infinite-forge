@@ -1,5 +1,6 @@
 // 시작점: 데이터·저장을 불러오고 네 화면(대장간·카드·가방·기록)을 잇는다.
 import { STONE, countOf, grantStarter } from '../logic/bag.js';
+import { blessedId } from '../logic/bless.js';
 import { app, loadState, save, ensureToday, assignLooks } from './store.js';
 import { preloadImages } from './art.js';
 import { initForge, renderForge, renderSeedLine } from './forge.js';
@@ -15,6 +16,10 @@ let current = 'forge';
 
 function refresh() {
   $('stones').textContent = countOf(app.state.bag, STONE).toLocaleString('ko-KR');
+  const bs = countOf(app.state.bag, blessedId(STONE)); // 축복받은 강화석(기획서 5-9)
+  $('stonesBless').hidden = bs === 0;
+  $('stonesBless').textContent = bs.toLocaleString('ko-KR');
+  $('stonesBless').setAttribute('aria-label', `축복받은 강화석 ${bs}개`);
   const warn = $('warn');
   warn.hidden = app.canRoll && !app.saveFailed;
   if (!app.canRoll) warn.textContent = '이 주소에서는 검증 가능한 난수를 만들 수 없어 강화와 카드 뽑기가 잠겨 있습니다. https 주소(테스트 주소)로 열어 주세요.';

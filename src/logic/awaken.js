@@ -10,9 +10,12 @@ export function awakenChance(item, cfg) {
   return metalOf(item, cfg).awakenPpm;
 }
 
-/** chanceRoll < 각성 확률이면 각성. typeRoll로 종류, pickRoll로 특수 효과를 고른다. 없으면 null */
-export function rollAwaken(item, cfg, chanceRoll, typeRoll, pickRoll) {
-  if (chanceRoll >= awakenChance(item, cfg)) return null;
+/**
+ * chanceRoll < 각성 확률이면 각성. typeRoll로 종류, pickRoll로 특수 효과를 고른다. 없으면 null
+ * chancePpm을 주면 금속의 각성 확률 대신 그 값으로 판정한다(축복받은 창세의 불꽃, 기획서 5-9). 화면에 미리 보인 값과 같은 값을 넘긴다.
+ */
+export function rollAwaken(item, cfg, chanceRoll, typeRoll, pickRoll, chancePpm = null) {
+  if (chanceRoll >= (chancePpm ?? awakenChance(item, cfg))) return null;
   return applyAwaken(item, cfg, awakenTypeOf(cfg, typeRoll), pickRoll);
 }
 

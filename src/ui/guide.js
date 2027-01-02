@@ -4,6 +4,7 @@
 import { formatPpm, stoneCost } from '../logic/enhance.js';
 import { itemChances } from '../logic/cards.js';
 import { materialGrades } from '../logic/bag.js';
+import { blessedId } from '../logic/bless.js';
 import { SIGMA_LIMIT } from '../logic/stats.js';
 import { app, save } from './store.js';
 import { IMG, loaded, GRADE_COLOR, METAL_COLOR, itemIcon } from './art.js';
@@ -90,7 +91,7 @@ const PAGES = [
         el('p', 'g-note', '재료 하나하나의 확률은 카드 화면의 "카드 확률표"에 있습니다. 숨은 보정이나 천장은 없습니다.'),
         h3(`${app.B.prefix} 재료`),
         p(blessNoteText()),
-        el('p', 'g-note', `${app.B.prefix} 재료는 가방에 따로 쌓이고 금빛으로 보입니다. 보통 재료와 똑같이 쓰되, 장비에 쓰면 장비 등급 점수를 더 줍니다("재료와 장비" 장).`),
+        el('p', 'g-note', `${app.B.prefix} 재료는 가방에 따로 쌓이고 금빛으로 보입니다. 보통 재료와 똑같이 씁니다. 금속·룬·보석은 장비에 쓰면 장비 등급 점수를 더 주고("재료와 장비" 장), 강화석과 강화 아이템은 쓴 그 한 번의 강화를 더 좋게 합니다("강화" 장).`),
       ];
     },
   },
@@ -148,7 +149,7 @@ const PAGES = [
           `${app.B.prefix} 룬: 속성 점수에 +${num(app.R.points.blessElement)}점. 같은 속성이 이미 붙은 장비에도 바를 수 있습니다.`,
           `${app.B.prefix} 보석: 그 보석으로 뽑은 칸에 +${num(app.R.points.blessOption)}점. 옵션의 종류와 수치는 보통 보석과 같은 확률표입니다.`,
         ]),
-        el('p', 'g-note', `${app.B.prefix} 재료는 등급 점수만 더합니다. 강화·각성·옵션 확률은 바꾸지 않습니다.`),
+        el('p', 'g-note', `${app.B.prefix} 금속·룬·보석은 등급 점수만 더합니다. 강화·각성·옵션 확률은 바꾸지 않습니다. 확률을 바꾸는 것은 ${app.B.prefix} 강화석과 강화 아이템뿐이고, 쓴 그 한 번만입니다("강화" 장).`),
       ];
     },
   },
@@ -165,6 +166,7 @@ const PAGES = [
         li.dataset.item = id;
         const text = el('div');
         text.append(el('b', null, def.name), el('span', null, effectText(id)),
+          el('span', 'g-bless', `${app.B.prefix} 것: ${effectText(blessedId(id))}`),
           el('small', null, `카드 1장당 ${formatPpm(Math.round(chances[id] || 0))}`));
         li.append(itemIcon(id, def.name), text);
         items.appendChild(li);
@@ -184,9 +186,11 @@ const PAGES = [
         el('p', 'g-note', `아무리 높아져도 성공 확률은 ${formatPpm(E.minSuccessPpm)} 아래로 내려가지 않고, 파괴 확률은 ${formatPpm(E.maxDestroyPpm)}를 넘지 않습니다.`),
         h3('강화석'),
         p(`한 번 강화할 때 +0에서는 ${stoneCost(0, E)}개가 들고, ${E.stoneCostPerLevels}단계마다 1개씩 늘어납니다(+${costAt}에서는 ${stoneCost(costAt, E)}개). 결과와 상관없이 사라집니다.`),
+        p(`${app.B.prefix} 강화석: 한 번에 드는 강화석을 전부 ${app.B.prefix} 것으로 내면 그 한 번의 성공이 ${formatPpm(app.B.enhance.stoneBoostPpm)}p 오릅니다. 아이템 칸을 누르면 맨 위에 켜는 줄이 나옵니다(가졌을 때만). 보통 것과 섞어 낼 수는 없습니다.`),
         h3('강화 아이템'),
         p(`강화 버튼 위의 칸에 한 번에 ${E.maxItemsPerAttempt}개까지 올릴 수 있습니다. 올리는 즉시 확률이 바뀌어 보이고, 강화를 누르면 결과와 상관없이 사라집니다. 올려도 확률이 바뀌지 않는 아이템은 올릴 수 없습니다.`),
         items,
+        el('p', 'g-note', `카드에서 나올 때마다 ${formatPpm(app.B.chancePpm)} 확률로 "${app.B.prefix}" 것이 나옵니다. 보통 것과 똑같이 올리고, 효과는 위의 금빛 줄과 같습니다. 올리는 즉시 바뀐 확률이 보이며, 그 확률 그대로 판정합니다.`),
       ];
     },
   },

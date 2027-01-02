@@ -418,3 +418,21 @@ th { color: var(--accent); font-weight: 600; }
 .chips button.bless.on { border-color: #ffd76a; background: #4a3a14; color: #ffe9a8; box-shadow: 0 0 10px #ffd76a55; }
 .chips button .bless-tag { margin-left: 6px; }
 .blessed-name { color: #ffe08a; text-shadow: 0 0 10px #ffc94a99, 0 1px 2px #000c; }
+
+/* 축복받은 강화석·강화 아이템 (기획서 5-9, v0.24) */
+.stones .bless-tag { margin-left: 2px; }
+.slot.blessed { border-color: #ffd76a; box-shadow: 0 0 0 1px #ffd76a66, 0 0 10px #ffc94a55; }
+.item-ico.blessed-ico { box-shadow: 0 0 0 2px #ffd76a, 0 0 10px #ffc94a88; }
+.item-ico.stone-ico { background: radial-gradient(circle at 35% 30%, #fff3c4, #ffd76a 45%, #b8862b 100%); clip-path: polygon(50% 4%, 92% 38%, 74% 96%, 26% 96%, 8% 38%); border: 0; }
+.sheet-add.on { background: #ffd76a; color: #2a1c00; border-color: #ffd76a; }
+.slots-hint.blessed { color: #ffe08a; }
+.enhance.bless-pay { box-shadow: 0 0 0 2px #ffe9a8, 0 0 18px #ffc94a88; }
+.enhance.bless-pay .enhance-sub { font-weight: 700; }
+.mini-awaken.blessed b, .mini-awaken.blessed { color: #ffe08a; }
+.sub-h { font-size: 14px; margin: 14px 0 6px; color: var(--text); }
+.g-items .g-bless { display: block; color: #ffe08a; font-size: 12.5px; }
+.g-items .g-bless::before { content: "✦"; font-size: 0.8em; margin-right: 0.2em; }
+#blessUseTable th, #blessUseTable td { white-space: normal; text-align: left; vertical-align: top; font-size: 12.5px; line-height: 1.4; }
+#blessUseTable td:first-child { white-space: nowrap; }
+#blessUseTable td:last-child { color: #ffe08a; }
+.slots-hint { word-break: keep-all; }

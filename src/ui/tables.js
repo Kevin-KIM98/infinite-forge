@@ -2,10 +2,12 @@
 // 숫자는 전부 data/*.json과 src/logic 함수에서 가져온다.
 import { PPM, baseProbs, formatPpm } from '../logic/enhance.js';
 import { itemChances, blessedChances } from '../logic/cards.js';
-import { materialGrades } from '../logic/bag.js';
+import { STONE, materialGrades } from '../logic/bag.js';
+import { blessedId } from '../logic/bless.js';
 import { optionSum, valueChances } from '../logic/option.js';
 import { app } from './store.js';
 import { GRADE_COLOR } from './art.js';
+import { effectText } from './items.js';
 
 const num = (n) => n.toLocaleString('ko-KR');
 export const TABLE_LEVELS = [0, 3, 5, 7, 10, 12, 15, 20, 25, 30, 40, 50, 56, 100, 1000, 9999]; // 강화 확률표에 보여 줄 단계
@@ -83,8 +85,27 @@ export function fillItemChanceTable(table, only = null) {
 /** 축복받은 재료 안내 한 줄(카드 확률표 아래). 숫자는 data/bless.json */
 export function blessNoteText() {
   const { B, C, M, EL, OP } = app;
+  const all = Object.keys(C.itemNames).every((id) => B.items.includes(id));
   const kinds = [M.metals.some((m) => B.items.includes(m.id)) && '금속', EL.elements.some((e) => B.items.includes(e.rune)) && '속성 룬', B.items.includes(OP.gem) && C.itemNames[OP.gem]].filter(Boolean);
-  return `${B.prefix} 재료: 카드에서 ${kinds.join(' · ')} 중 하나가 나올 때마다 ${formatPpm(B.chancePpm)} 확률로 "${B.prefix}" 것이 됩니다. 카드마다 숫자를 하나 더 뽑아 따로 판정하며, 위의 등급·재료 확률은 바뀌지 않습니다. "그중 축복" 칸은 카드 1장에서 그 재료가 ${B.prefix} 것으로 나올 확률입니다. 숨은 보정이나 천장은 없습니다.`;
+  const when = all ? '카드에서 재료가 나올 때마다(모든 재료)' : `카드에서 ${kinds.join(' · ')} 중 하나가 나올 때마다`;
+  return `${B.prefix} 재료: ${when} ${formatPpm(B.chancePpm)} 확률로 "${B.prefix}" 것이 됩니다. 카드마다 숫자를 하나 더 뽑아 따로 판정하며, 위의 등급·재료 확률은 바뀌지 않습니다. "그중 축복" 칸은 카드 1장에서 그 재료가 ${B.prefix} 것으로 나올 확률입니다. 숨은 보정이나 천장은 없습니다.`;
+}
+
+/**
+ * 강화할 때 쓰는 축복받은 재료의 효과표: 재료 | 보통 | 축복받았을 때 (기획서 5-9).
+ * 글은 아이템 칸과 같은 함수(effectText)로 만들고, 숫자는 data/enhance.json과 data/bless.json에서 읽는다.
+ */
+export function fillBlessUseTable(table) {
+  const { B, C, E } = app;
+  table.querySelector('tbody').replaceChildren(
+    row([C.itemNames[STONE], '강화 비용', `전부 ${B.prefix} 것으로 내면 성공 +${formatPpm(B.enhance.stoneBoostPpm)}p`]),
+    ...Object.keys(E.items).map((id) => row([E.items[id].name, effectText(id), effectText(blessedId(id))])));
+}
+
+/** 효과표 아래의 안내 글 */
+export function blessUseNoteText() {
+  const { B, E } = app;
+  return `${B.prefix} 강화석·아이템은 쓴 그 한 번의 강화에만 위 효과를 줍니다. 고르거나 올리는 즉시 강화 버튼 위의 확률이 바뀌어 보이고, 그 확률 그대로 판정합니다. 성공은 100%에서 멈추며, 아이템은 보통 것과 합쳐 한 번에 ${E.maxItemsPerAttempt}개까지입니다. 쓴 것은 그 시도의 기록에 남아 검증에서 다시 계산됩니다. 숨은 보정이나 천장은 없습니다.`;
 }
 
 /** 장비 등급의 점수표: 붙은 것 | 점수 (기획서 5-8) */

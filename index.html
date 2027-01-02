@@ -13,7 +13,7 @@
   <header class="top">
     <h1>무한 대장간</h1>
     <div class="top-right">
-      <div class="stones" aria-label="가진 강화석"><span class="gem" aria-hidden="true"></span>강화석 <b id="stones">-</b></div>
+      <div class="stones" aria-label="가진 강화석"><span class="gem" aria-hidden="true"></span>강화석 <b id="stones">-</b><span class="bless-tag" id="stonesBless" hidden></span></div>
       <button type="button" class="help" id="helpBtn" aria-label="게임 설명서 열기">?</button>
     </div>
   </header>
@@ -254,6 +254,9 @@
       <summary>전체 강화 확률표</summary>
       <p class="note">게임이 실제 판정에 쓰는 데이터와 함수로 계산한 값입니다. +56부터는 끝없이 같은 확률입니다.</p>
       <div class="table-wrap"><table id="table"><thead><tr><th>단계</th><th>성공</th><th>유지</th><th>하락</th><th>파괴</th></tr></thead><tbody></tbody></table></div>
+      <h3 class="sub-h">축복받은 강화석·강화 아이템의 효과</h3>
+      <div class="table-wrap"><table id="blessUseTable"><thead><tr><th>재료</th><th>보통</th><th>축복받았을 때</th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="blessUseNote"></p>
     </details>
 
     <details class="fold">

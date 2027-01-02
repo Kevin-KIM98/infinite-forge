@@ -4,12 +4,12 @@ import { formatPpm, formatRoll } from '../logic/enhance.js';
 import { dayLabel } from '../logic/daily.js';
 import { replayLog, verifyDay } from '../logic/record.js';
 import { optionText } from '../logic/option.js';
-import { blessedName } from '../logic/bless.js';
+import { blessedName, isBlessedId, baseId } from '../logic/bless.js';
 import { OUTCOMES, SIGMA_LIMIT, enhanceRows, judge } from '../logic/stats.js';
 import { app, cfgs, passDayForTest } from './store.js';
 import { OUTCOME, rangeText } from './forge.js';
 import { GRADE_COLOR, METAL_COLOR } from './art.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable, fillRankPointTable, fillRankTable, blessNoteText } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable, fillRankPointTable, fillRankTable, blessNoteText, fillBlessUseTable, blessUseNoteText } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -40,6 +40,7 @@ async function copy(text, msgEl) {
 /** 시도 하나를 기록 목록의 한 줄로 만든다. a = replayLog가 돌려준 시도 */
 function attemptLine(a, tableChanged) {
   const { E, M, C } = app;
+  const usedName = (id) => { const d = E.items[baseId(id)]; return d ? (isBlessedId(id) ? blessedName(d.name, app.B) : d.name) : id; }; // 올린 아이템 이름(축복받은 것은 "축복받은 ○○")
   const li = el('li');
   const head = el('p', 'rec-head');
   const no = el('span', 'rec-no', '#' + (a.nonce + 1));
@@ -54,7 +55,11 @@ function attemptLine(a, tableChanged) {
       res.style.color = o.color;
       head.append('강화 · ', res, ` · ${after}`);
       subs.push(`나온 숫자 ${formatRoll(a.roll)} · ${o.name} 구간 ${rangeText(a.range)}`
-        + (a.items.length ? ` · 올린 아이템: ${a.items.map((id) => E.items[id]?.name || id).join(', ')}` : ''));
+        + (a.items.length ? ` · 올린 아이템: ${a.items.map(usedName).join(', ')}` : '')
+        + (a.blessedStone ? ` · ${blessedName(C.itemNames.stone, app.B)}으로 냄` : ''));
+    } else if (a.blessChanged) {
+      head.append('강화');
+      subs.push(`나온 숫자 ${formatRoll(a.roll)} · ${app.B.prefix} 재료를 쓴 시도인데(${[...a.items.filter(isBlessedId).map(usedName), a.blessedStone && blessedName(C.itemNames.stone, app.B)].filter(Boolean).join(', ')}) 그 뒤에 효과 숫자가 바뀌어 다시 계산할 수 없습니다`);
     } else {
       head.append('강화');
       subs.push(`나온 숫자 ${formatRoll(a.roll)} · 그때의 단계를 남기기 전의 기록이라 구간은 다시 계산할 수 없습니다`);
@@ -92,7 +97,11 @@ function attemptLine(a, tableChanged) {
 
   if (a.awaken) {
     const metal = M.metals.find((m) => m.id === a.awaken.metal);
-    subs.push(metal
+    subs.push(a.awaken.forced
+      ? (a.awaken.ppm != null
+        ? `각성 판정: 나온 숫자 ${formatRoll(a.awaken.roll)} · ${blessedName(E.items.genesis_flame.name, app.B)}을 올린 시도는 ${formatPpm(a.awaken.ppm).slice(0, -1)} 미만이면 각성 → ${a.awaken.happened ? '각성!' : '각성 없음'}`
+        : `각성 판정: 나온 숫자 ${formatRoll(a.awaken.roll)} · 각성 확률을 바꾸는 ${app.B.prefix} 아이템의 기록과 맞지 않거나 그 뒤에 효과 숫자가 바뀌어 다시 계산할 수 없습니다`)
+      : metal
       ? `각성 판정: 나온 숫자 ${formatRoll(a.awaken.roll)} · ${metal.name}은 ${formatPpm(metal.awakenPpm).slice(0, -1)} 미만이면 각성 → ${a.awaken.happened ? '각성!' : '각성 없음'}`
       : `각성 판정: 나온 숫자 ${formatRoll(a.awaken.roll)}`);
   }
@@ -278,6 +287,8 @@ export function initVerify() {
   fillGradeTable($('gradeTable2'));
   fillItemChanceTable($('itemTable2'));
   $('blessNote2').textContent = blessNoteText();
+  fillBlessUseTable($('blessUseTable'));
+  $('blessUseNote').textContent = blessUseNoteText();
   fillOptionTable($('optTable2'));
   fillRankPointTable($('rankPointTable'));
   fillRankTable($('rankTable'));

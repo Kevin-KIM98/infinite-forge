@@ -8,13 +8,13 @@ import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
 import { rangeOf } from '../logic/record.js';
-import { fullyBlessed, blessCount, blessOf } from '../logic/bless.js';
+import { fullyBlessed, blessCount, blessOf, blessedId, isBlessedId, blessedName } from '../logic/bless.js';
 import { formOf, lookOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel } from '../logic/look.js';
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, settings, saveSettings } from './store.js';
 import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
 import { unlockSound, sfxResult, sfxPreview, sfxMute } from './sfx.js';
 import { IMG, loaded, METAL_COLOR, shownForm, stageArt } from './art.js';
-import { initItems, renderSlots, clearSlots, closeSheet } from './items.js';
+import { initItems, renderSlots, clearSlots, closeSheet, blessFor } from './items.js';
 import { initElements, renderElement, closeElemSheet } from './elements.js';
 import { elementOf } from '../logic/element.js';
 import { initOptions, renderOption, closeOptSheet, optionInfoText } from './options.js';
@@ -133,6 +133,8 @@ export function renderForge() {
     for (const id of ['pSuccess', 'pStay', 'pDown', 'pDestroy', 'pSum', 'pAwaken', 'pAwakenMini']) $(id).textContent = '-';
     $('probs').classList.remove('bad-sum'); // 결과 도장은 그대로 둔다(파괴되어 모루가 비었을 때도 "파괴"가 찍혀야 한다)
     $('awakenMetal').textContent = '';
+    btn.classList.remove('bless-pay');
+    $('pAwakenMini').parentElement.classList.remove('blessed');
     drawBar($('probBar'), { success: 0, stay: 0, down: 0, destroy: 0 });
     btn.disabled = busy;
     $('enhanceMain').textContent = '가방에서 장비 고르기';
@@ -199,7 +201,8 @@ export function renderForge() {
   const slots = renderSlots(item);
   renderElement(item);
   renderOption(item);
-  const pv = previewAttempt(item, E, M, slots);
+  const bless = blessFor(item); // 축복받은 강화석으로 내는가(축복받은 아이템은 slots 안에 id로 들어 있다)
+  const pv = previewAttempt(item, E, M, slots, bless);
   renderInfo(item);
   const p = pv.probs;
   $('level').textContent = '지금 +' + num(item.level);
@@ -213,15 +216,24 @@ export function renderForge() {
   $('pSum').classList.toggle('bad', sum !== PPM);
   $('probs').classList.toggle('bad-sum', sum !== PPM); // 합계가 100%가 아니면 요약에서도 합계를 보여 준다
   $('pAwaken').textContent = $('pAwakenMini').textContent = formatPpm(pv.awakenPpm); // 요약과 자세히가 같은 값
-  $('awakenMetal').textContent = `(${metal.name})`;
+  const forcedAwaken = pv.awakenPpm !== metal.awakenPpm; // 축복받은 창세의 불꽃을 올린 시도(기획서 5-9)
+  $('awakenMetal').textContent = forcedAwaken ? `(${blessedName(E.items.genesis_flame.name, app.B)})` : `(${metal.name})`;
+  $('pAwakenMini').parentElement.classList.toggle('blessed', forcedAwaken);
   drawBar($('probBar'), p);
 
-  const enough = stones >= pv.cost;
+  const bStones = countOf(app.state.bag, blessedId(STONE)), bStoneName = blessedName(app.C.itemNames[STONE], app.B);
+  const enough = bless.stone ? bStones >= pv.cost : stones >= pv.cost;
   btn.disabled = busy || !enough || !app.canRoll;
+  btn.classList.toggle('bless-pay', bless.stone || slots.some(isBlessedId));
   $('enhanceMain').textContent = enough ? '강화하기' : '강화석 부족';
-  $('enhanceSub').textContent = enough
-    ? `강화석 ${num(pv.cost)}개${slots.length ? ` + 아이템 ${slots.length}개` : ''} 사용 · 가진 것 ${num(stones)}개`
-    : `${num(pv.cost)}개 필요 · 가진 것 ${num(stones)}개 — 카드에서 모으세요`;
+  const withItems = slots.length ? ` + 아이템 ${slots.length}개` : '';
+  $('enhanceSub').textContent = bless.stone
+    ? `✦${app.C.itemNames[STONE]} ${num(pv.cost)}개${withItems} 사용 · 가진 것 ${num(bStones)}개` // ✦ = 축복받은 것(위쪽 강화석 수 옆의 표시와 같다). 좁은 화면에서 한 줄에 들어가게 짧게 쓴다
+    : enough
+      ? `강화석 ${num(pv.cost)}개${withItems} 사용 · 가진 것 ${num(stones)}개`
+      : bStones >= pv.cost
+        ? `${num(pv.cost)}개 필요 · 가진 것 ${num(stones)}개 — ${bStoneName} ${num(bStones)}개로 낼 수 있습니다(아이템 칸에서 켜기)`
+        : `${num(pv.cost)}개 필요 · 가진 것 ${num(stones)}개 — 카드에서 모으세요`;
 }
 
 function applyProbsOpen() {
@@ -240,7 +252,7 @@ function showResult(r, played, morph) {
   text.textContent = '';
   const strong = document.createElement('strong');
   strong.textContent = o.name;
-  text.append(strong, ` · ${move}` + (morph ? ` · ${morph.name} 형태로` : '') + (r.itemIds.length ? ` · 아이템 ${r.itemIds.length}개 사용` : ''), document.createElement('br'),
+  text.append(strong, ` · ${move}` + (morph ? ` · ${morph.name} 형태로` : '') + (r.itemIds.length ? ` · 아이템 ${r.itemIds.length}개 사용` : '') + (r.blessedStone ? ` · ${blessedName(app.C.itemNames[STONE], app.B)}으로 냄` : ''), document.createElement('br'),
     `나온 숫자 ${formatRoll(r.roll)} · ${o.name} 구간 ${range}`);
 
   const bar = $('resultBar');
@@ -294,7 +306,7 @@ async function onEnhance() {
     const { nonce, rolls } = await rollFor(['enhance', 'awaken', 'awakenType', 'awakenPick']);
     const used = [...renderSlots(item)];
     const part = app.Q.parts.find((p) => p.id === item.part), formBefore = formOf(item, app.O, part);
-    const r = attemptEnhance(item, app.state.bag, app.E, app.M, used, rolls);
+    const r = attemptEnhance(item, app.state.bag, app.E, app.M, used, rolls, blessFor(item)); // 화면에 보인 것과 같은 축복 값
     logRolls(nonce, rolls, r.usedRolls, r.contexts);
     recordEnhance(app.state.stats, r);
     clearSlots(); // 한 번 쓰면 칸을 비운다(연타로 귀한 아이템이 나가지 않게)

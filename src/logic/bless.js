@@ -1,6 +1,7 @@
 // 축복받은 재료(기획서 5-9). 화면 코드 없이 규칙만 다룬다.
 // 카드에서 대상 재료가 나올 때 공개된 확률로 축복받은 것이 된다. 화면의 확률표와 실제 판정이 이 파일의 같은 함수를 쓴다.
-// 축복은 장비 등급 점수만 올린다. 강화·각성·옵션 판정(enhance.js, awaken.js, option.js의 확률표)은 축복을 보지 않는다.
+// 장비에 남는 축복(금속·룬·보석)은 장비 등급 점수만 올린다. 강화·각성·옵션 판정은 그 축복을 보지 않는다.
+// 강화할 때 쓰는 축복받은 재료(강화석·강화 아이템)의 효과는 enhance.js의 finalProbs와 attempt.js가 cfg.enhance의 숫자로 계산한다(v0.24).
 import { PPM } from './enhance.js';
 
 const MARK = '+'; // 가방에서 축복받은 재료의 id = 원래 id 뒤에 이 글자 (예: 'iron+')
@@ -18,6 +19,14 @@ export function isBlessedRoll(itemId, cfg, roll) {
   if (!ppm) return false;
   if (!Number.isInteger(roll) || roll < 0 || roll >= PPM) throw new Error('난수가 범위를 벗어났습니다');
   return roll < ppm;
+}
+
+/** 강화에 쓰는 축복 효과 숫자의 지문(짧은 해시). 축복받은 강화석·아이템을 쓴 시도의 기록에 함께 남겨, 나중에 숫자가 바뀌었는지 알아본다. */
+export function blessUseTag(cfg) {
+  const text = JSON.stringify(cfg.enhance);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 /** "철" → "축복받은 철" */
