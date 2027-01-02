@@ -25,7 +25,8 @@
 | 축복받은 강화석·강화 아이템의 금빛 표시 | 아이템 목록의 금빛 줄과 금빛 테두리, 축복받은 강화석의 금빛 보석 모양, 강화 버튼의 금빛 테두리(기획서 5-9, v0.24) | 코드(CSS) | - | 완료(2027-01-02) — 그림 파일 없이 코드로 그림. 아이템 그림은 보통 것과 같은 그림에 금빛 테두리 |
 | 축복받은 재료의 금빛 표시 | 카드 앞면의 금빛과 빛 줄기, 가방·목록의 금빛 줄과 "축복 n" 이름표, 장비의 금빛 가루와 금색 이름(기획서 5-9, v0.23) | 코드(CSS, src/ui/fx.js) | - | 완료(2027-01-02) — 그림 파일 없이 코드로 그림. 가루 숫자는 data/effects.json의 blessFx |
 | 등급 표시(F~SSS) | 장비 이름 앞의 작은 딱지(v0.21) | 코드(CSS) | - | 완료(2027-01-02) — 색은 data/ranks.json |
-| 합성 화면(v0.35) | 무기 합성의 두 칸·합쳐지는 연출·결과 도장 | 코드(CSS) + 기존 무기 그림 | - | 코드로 그림 — 합성 제단 같은 전용 그림은 만들지 않음(요청 시 1장) |
+| bg_fusion | 합성 제단(룬 원 2개와 가운데 불꽃) — 합성 화면의 무기 두 칸 배경 | assets/img/bg_fusion.webp | 1200×800 | 완료(2027-01-02) — 1장만 생성(Higgsfield 기본 이미지 모델, 3:2). 받은 2496×1664 PNG를 1200×800 WebP(114KB)로 줄임. 없으면 단색 칸 |
+| 합성 연출(v0.36) | 떠오름·끌려감·부딪힘·결과의 움직임과 빛 알갱이·섬광·결과 도장 | 코드(src/ui/fusionfx.js, CSS) + 기존 무기 그림 | 파일 없음 | 완료(2027-01-02) — 숫자는 data/effects.json의 fusion. 소리는 있는 것(울림·망치·결과 소리)을 씀 |
 | card_back | 카드 뒷면 | assets/img/card_back.webp | 480×720 | 완료(2027-01-01) |
 | card_front_등급 (6장) | 카드 앞면 틀: 일반(쇠·가죽)·고급(청동·옥)·희귀(푸른 강철·사파이어)·영웅(은·자수정)·전설(금·호박)·신화(흑요석·루비). 위쪽 이름판에 등급, 가운데 칸에 아이콘·개수, 아래 판에 재료 이름을 코드가 얹는다 | assets/img/card_front_common.webp 외 5장 | 480×720, 44~62KB(합 0.3MB) | 완료(2027-01-02) — 그림이 없으면 등급 색 테두리의 도형 카드 |
 | 카드 연출(펼치기·열기·오로라) | 10장이 날아와 위 5·아래 5로 놓임, 좋은 등급 뒷면의 도는 아우라, 뒤집힐 때의 빛·불티, 크게 보기의 오로라 띠(기획서 5-1-1, v0.28) | 코드(CSS + src/ui/cards.js) | 파일 없음 | 완료(2027-01-02) — 숫자는 data/effects.json의 card·card.table. 새 그림은 만들지 않음(카드 뒷면·앞면 그림을 그대로 씀) |
@@ -41,6 +42,9 @@
 
 **bg_forge** — 3:2
 > Photorealistic interior of a medieval fantasy blacksmith forge at night, wide shot. A heavy iron anvil on a tree-stump block stands in the center foreground, lit by warm orange firelight. Behind it a stone furnace with glowing coals and flames, blacksmith tools hanging on dark stone walls, drifting embers in the air. Moody cinematic lighting, dark vignette toward the edges, rich realistic detail. No people, no text, no watermark, no logos.
+
+**bg_fusion** — 3:2
+> Photorealistic ritual fusion altar inside a dark medieval fantasy blacksmith forge at night, symmetrical straight-on view from slightly above. A wide, low altar slab of dark worn stone fills the frame. Engraved into the flat top of the altar are two large circular rune circles, one on the left side and one on the right side, each an empty ring of glowing carved runes with nothing placed inside: the left circle glows warm gold, the right circle glows ember red. Exactly between the two circles, in the center, a small iron brazier bowl holds a bright blue-white magical flame, with thin glowing channels carved in the stone linking both circles to the flame. Behind the altar a dark stone wall with a faint orange furnace glow and a few drifting embers. The lower part of the frame is the plain dark stone front of the altar. Moody cinematic lighting, high detail, dark vignette toward the edges, same warm-dark color mood as a blacksmith forge lit by firelight. No people, no weapons, no objects inside the circles, no text, no letters, no watermark, no logos.
 
 **scene_hammer** — 3:2
 > Photorealistic dramatic close-up inside a dark blacksmith forge: a heavy hammer striking a glowing red-hot sword blade lying on an iron anvil, a burst of bright sparks flying outward from the impact in the center of the frame, roaring furnace flames behind. Only the blacksmith's gloved hands and leather apron are partly visible, no face. Cinematic lighting, high contrast, intense orange glow, shallow depth of field. No text, no watermark, no logos.

@@ -2,9 +2,9 @@
 // 여기 있는 색은 그림용이다. 확률이나 능력치가 아니다.
 const url = (name) => new URL(`../../assets/img/${name}.webp`, import.meta.url).href;
 
-export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), hammer: url('fx_hammer'), cardBack: url('card_back'), items: url('icons_items'), materials: url('icons_materials') };
+export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), hammer: url('fx_hammer'), cardBack: url('card_back'), items: url('icons_items'), materials: url('icons_materials'), fusion: url('bg_fusion') };
 export const cardFrontUrl = (grade) => url('card_front_' + grade); // 카드 앞면: 등급별 1장(card_front_common …)
-export const loaded = { bg: false, hit: false, cardBack: false, items: false, materials: false, parts: {}, cardFront: {} }; // parts의 이름은 그림 파일 이름(item_sword, item_sword_f1 …)
+export const loaded = { bg: false, fusion: false, hit: false, cardBack: false, items: false, materials: false, parts: {}, cardFront: {} }; // parts의 이름은 그림 파일 이름(item_sword, item_sword_f1 …)
 
 const PART_IDS = ['sword', 'spear', 'bow', 'staff', 'helmet', 'armor', 'gloves', 'boots'];
 const PART_SHAPE = { sword: 'long', spear: 'long top', staff: 'long top', bow: 'tilt' }; // 나머지는 똑바로. top = 머리 쪽이 넓어지는 무기(넓은 형태는 덜 기울여 그린다)
@@ -43,6 +43,7 @@ export function preloadImages(onChange) {
   const load = (src, done) => { const im = new Image(); im.onload = () => { done(im); onChange(); }; im.src = src; };
   load(IMG.bg, () => { loaded.bg = true; });
   load(IMG.hit, () => { loaded.hit = true; });
+  load(IMG.fusion, () => { loaded.fusion = true; }); // 합성 제단(없으면 단색 칸)
   load(IMG.cardBack, () => { loaded.cardBack = true; });
   load(IMG.items, () => { loaded.items = true; });
   load(IMG.materials, () => { loaded.materials = true; });

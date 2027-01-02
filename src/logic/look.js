@@ -216,6 +216,12 @@ export function fusionSound(r, soundFusion) {
   return { outcome: soundFusion[r.outcome] || null };
 }
 
+/** 합성 연출 동안(결과가 드러나기 전) 낼 소리: 끌려가는 동안의 낮은 울림과 부딪힐 때의 망치 소리 한 번.
+ *  결과를 받지 않는다 — 어떤 결과든 똑같이 들려야 미리 알 수 없다. fx = effects.json의 fusion(연출 시간) */
+export function fusionSequenceSound(soundFusion, fx) {
+  return { rumbleSec: fx.pullMs / 1000, hit: { index: soundFusion.hitIndex, power: soundFusion.hitPower } };
+}
+
 /** 옵션 보석을 뽑은 뒤 낼 소리. r = socketOption의 결과. 일반인지 전설인지만 다르다(종류·수치와 무관) */
 export function optionSound(r, blessed = false) {
   return { legend: !!r.def.legend, bless: !!blessed };

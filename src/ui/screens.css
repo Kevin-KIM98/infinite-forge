@@ -416,7 +416,7 @@
 .fus-item .thumb img { max-width: 54px; max-height: 54px; }
 .fus-item .thumb img.long { max-height: 80px; }
 .fus-item .item-text { flex: none; width: 100%; align-items: center; text-align: center; }
-.fus-item .item-text b { font-size: 14px; }
+.fus-item .item-text b { font-size: 14px; word-break: keep-all; }
 .fus-item .item-text small { font-size: 12px; }
 .fus-slot > small.fus-has.on, .fus-tag { color: #ff9fd0; }
 .fus-tag { white-space: nowrap; font-weight: 600; }
@@ -436,13 +436,30 @@
 .fus-pick-list .item-text small.own { color: #b9a58d; }
 .fus-pick-list li.none .thumb, .fus-pick-list li.none .item-text b { opacity: 0.5; }
 /* 합쳐지는 연출: 두 칸이 가운데로 모이며 밝아진다(겉모습만. 결과는 그 전에 정해져 저장된다) */
-.fus-slots.merging #fusBase { animation: fusL var(--ms, 1400ms) cubic-bezier(0.5, 0, 0.9, 0.4) forwards; }
-.fus-slots.merging #fusMat { animation: fusR var(--ms, 1400ms) cubic-bezier(0.5, 0, 0.9, 0.4) forwards; }
-.fus-slots.merging .fus-plus { animation: fusPlus var(--ms, 1400ms) ease-in forwards; }
-@keyframes fusL { 0% { translate: 0 0; } 15% { translate: -3% 0; } 85% { translate: 24% 0; filter: brightness(1.5); } 100% { translate: 27% 0; filter: brightness(2.6); box-shadow: 0 0 34px #ffd9a0; } }
-@keyframes fusR { 0% { translate: 0 0; } 15% { translate: 3% 0; } 85% { translate: -24% 0; filter: brightness(1.5); } 100% { translate: -27% 0; filter: brightness(2.6); opacity: 0.55; box-shadow: 0 0 34px #ffd9a0; } }
-@keyframes fusPlus { 0% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 2.4; } }
-@media (prefers-reduced-motion: reduce) { .fus-slots.merging #fusBase, .fus-slots.merging #fusMat, .fus-slots.merging .fus-plus { animation: none; } }
+/* 합성 제단 그림과 연출(기획서 5-10 "그림과 연출"). 그림이 없으면 위의 단색 칸 그대로 */
+.fus-flash { position: absolute; z-index: 6; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(circle, #fff 0, rgba(191, 230, 255, 0.85) 30%, rgba(255, 210, 122, 0.35) 55%, transparent 72%); }
+.fus-fx { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+.fus-slots.fx-on { cursor: pointer; }
+.fus-slots.fx-on .fus-slot { cursor: pointer; }
+.fus-slots.fx-on .thumb { position: relative; z-index: 4; will-change: transform, filter, opacity; }
+.fus-slots.fx-on .fus-plus { opacity: 0; transition: opacity 0.3s; }
+.fus-slots.has-bg { isolation: isolate; padding: 0 6px 8px; border-radius: 12px; background: #120d09; overflow: hidden; }
+.fus-slots.has-bg::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: 0; aspect-ratio: 3 / 2; pointer-events: none; transition: filter 0.4s;
+  background: linear-gradient(to bottom, rgba(14, 10, 8, 0.7) 0, rgba(14, 10, 8, 0.15) 24%, rgba(14, 10, 8, 0) 40%, rgba(14, 10, 8, 0.1) 62%, #120d09 100%), var(--fus-bg) center / cover no-repeat; }
+.fus-slots.has-bg.fx-on::before { filter: brightness(1.35) saturate(1.2); }
+/* 무기 그림이 룬 원의 가운데(그림 높이의 52% = 칸 폭의 약 76%)에 오도록 위를 비운다 */
+.fus-slots.has-bg .fus-slot { position: relative; padding-top: calc(75.7% - 36px); background: none; border-color: transparent; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.fus-slots.has-bg .fus-role { position: absolute; left: 4px; right: 4px; top: 8px; }
+.fus-slots.has-bg .fus-item .thumb { width: 72px; height: 72px; background: none; border-color: transparent; overflow: visible; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.75)); }
+.fus-slots.has-bg .fus-item .thumb img { max-width: 62px; max-height: 62px; }
+.fus-slots.has-bg .fus-item .thumb img.long { max-height: 92px; }
+.fus-slots.has-bg .fus-empty { margin-top: 0; height: 72px; line-height: 72px; color: #e6d9c6; }
+.fus-slots.has-bg .fus-slot > small { color: #d8cbb8; }
+.fus-slots.has-bg .fus-slot > small.fus-has.on { color: #ff9fd0; }
+.fus-slots.has-bg .fus-plus { visibility: hidden; } /* 가운데에는 제단의 불꽃이 있다 */
+.fus-slot.fus-new { animation: fusNew var(--ms, 1400ms) ease-out; }
+@keyframes fusNew { 0% { box-shadow: 0 0 0 0 rgba(255, 159, 208, 0); } 25% { box-shadow: 0 0 22px 4px rgba(255, 159, 208, 0.75), inset 0 0 18px rgba(255, 159, 208, 0.35); } 100% { box-shadow: 0 0 0 0 rgba(255, 159, 208, 0); } }
+@media (prefers-reduced-motion: reduce) { .fus-slot.fus-new { animation: none; } }
 /* 메뉴가 다섯 칸: 좁은 화면에서 글자가 잘리지 않게 */
 .tabs button { white-space: nowrap; }
 @media (max-width: 359px) { .tabs button { font-size: 14px; padding: 0 2px; } .tabs .badge { margin-left: 3px; padding: 1px 5px; min-width: 18px; } }

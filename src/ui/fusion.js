@@ -5,11 +5,14 @@
 import { PPM, formatPpm, formatRoll } from '../logic/enhance.js';
 import { FUSION_OUTCOMES, FUSION_ROLLS, fusionSum, fusionOf, isFusable, fuseBlock, canFuse, fuse } from '../logic/fusion.js';
 import { fusionContexts } from '../logic/record.js';
-import { fusionSound } from '../logic/look.js';
+import { fusionSound, fusionSequenceSound } from '../logic/look.js';
 import { shownItems } from '../logic/bag.js';
 import { app, save, today, ensureToday, rollFor, logRolls, settings } from './store.js';
-import { unlockSound, sfxResult } from './sfx.js';
+import { unlockSound, sfxResult, sfxRumble, sfxHit, sfxStopSequence } from './sfx.js';
+import { musicDuck } from './music.js';
 import { motionOff } from './fx.js';
+import { playFusion } from './fusionfx.js';
+import { IMG, loaded } from './art.js';
 import { itemTitle, statOf, forgeBusy, rangeText } from './forge.js';
 import { itemThumb, itemText } from './bagview.js';
 import { fillFusionTable } from './tables.js';
@@ -28,6 +31,7 @@ let confirming = false; // 확인 창이 열려 있는가
 let busy = false;       // 합치는 중(숫자 뽑기 + 연출). 이때는 화면을 다시 그리지 않는다
 let last = null;        // 마지막 결과 { r, rolls } 또는 { error }
 let notice = '';        // 칸을 저절로 비웠을 때의 알림
+let seq = null;         // 돌고 있는 합성 연출({ done, skip }) — 제단을 누르면 건너뛴다
 
 /** 합성 중인가(가방의 폐기 단추 등이 묻는다) */
 export const fusionBusy = () => busy;
@@ -204,6 +208,9 @@ export function renderFusion() {
   for (const it of list) if (it.level >= FU.minLevel) levels.set(it.level, (levels.get(it.level) || 0) + 1);
   const hasPair = [...levels.values()].some((n) => n >= 2);
   $('fusRule').textContent = `강화 단계가 같은 무기 2개를 합칩니다(+${num(FU.minLevel)} 이상). 바탕 무기에 합성 옵션이 붙고, 재료 무기는 결과와 상관없이 사라집니다.`;
+  const stage = $('fusSlots'); // 합성 제단 그림(없으면 단색 칸 그대로)
+  stage.classList.toggle('has-bg', loaded.fusion);
+  if (loaded.fusion) stage.style.setProperty('--fus-bg', `url("${IMG.fusion}")`);
   slotButton('base');
   slotButton('mat');
   $('fusBase').disabled = $('fusMat').disabled = forgeBusy();
@@ -241,8 +248,6 @@ export function renderFusion() {
   renderConfirm();
 }
 
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-
 async function onFuse() {
   if (busy || forgeBusy() || !app.canRoll) return;
   if (!canFuse(app.state, pick.base, pick.mat, app.FU, app.Q).ok) return;
@@ -254,6 +259,7 @@ async function onFuse() {
   notice = '';
   const less = settings.lessFx || motionOff();
   const stage = $('fusSlots');
+  let ducked = false, glowNew = false;
   try {
     await ensureToday();
     const { nonce, rolls } = await rollFor(FUSION_ROLLS);
@@ -263,14 +269,24 @@ async function onFuse() {
     last = { r, rolls };
     pick.mat = null;
     if (r.outcome === 'both') pick.base = null;
-    if (!less) { // 두 무기가 가운데로 모였다가 결과가 나온다
-      $('fusResultText').textContent = '합치는 중… 결과는 이미 정해져 저장되었습니다.';
-      stage.style.setProperty('--ms', app.F.sound.fusion.mergeMs + 'ms');
-      stage.classList.add('merging');
-      await wait(app.F.sound.fusion.mergeMs);
-    }
     const snd = fusionSound(r, app.F.sound.fusion); // 저장이 먼저, 소리는 그다음(겉소리)
-    if (snd.outcome && settings.sound) sfxResult({ outcome: snd.outcome, less });
+    let sounded = false;
+    const resultSound = () => { if (!sounded) { sounded = true; if (snd.outcome && settings.sound) sfxResult({ outcome: snd.outcome, less }); } };
+    if (!less) { // 떠오름 → 끌려감 → 부딪힘 → 결과(기획서 5-10 "그림과 연출"). 부딪힘까지는 어떤 결과든 같다
+      $('fusResultText').textContent = '합치는 중… 결과는 이미 정해져 저장되었습니다. 제단을 누르면 건너뜁니다.';
+      const ss = fusionSequenceSound(app.F.sound.fusion, app.F.fusion);
+      musicDuck(true); ducked = true;
+      seq = playFusion({ stage, outcome: r.outcome, onPhase: (name) => {
+        if (name === 'pull') sfxRumble(ss.rumbleSec);
+        else if (name === 'hit') sfxHit(ss.hit.index, ss.hit.power);
+        else if (name === 'out') resultSound(); // 결과가 드러나는 순간
+      } });
+      const end = await seq.done;
+      seq = null;
+      if (end.skipped) sfxStopSequence();
+      glowNew = r.outcome === 'success';
+    }
+    resultSound();
     const stamp = $('fusStamp');
     stamp.textContent = app.FU.outcomeNames[r.outcome];
     stamp.dataset.outcome = FUSION_KIND[r.outcome];
@@ -280,9 +296,17 @@ async function onFuse() {
   } catch (err) {
     last = { error: err.message };
   } finally {
-    stage.classList.remove('merging');
+    seq = null;
+    if (ducked) musicDuck(false); // 결과 소리가 지나간 뒤에 음악이 돌아온다
     busy = false;
     app.refresh();
+    if (glowNew) { // 새 합성 옵션이 붙은 바탕 무기 칸이 잠깐 빛난다
+      const slot = $('fusBase');
+      slot.style.setProperty('--ms', app.F.fusion.newGlowMs + 'ms');
+      slot.classList.remove('fus-new');
+      void slot.offsetWidth;
+      slot.classList.add('fus-new');
+    }
   }
 }
 
@@ -290,6 +314,8 @@ export function initFusion() {
   fillFusionTable($('fusTable'));
   $('fusBase').addEventListener('click', () => { if (!busy && !forgeBusy()) { picking = 'base'; renderFusion(); $('fusPickClose').focus({ preventScroll: true }); } });
   $('fusMat').addEventListener('click', () => { if (!busy && !forgeBusy()) { picking = 'mat'; renderFusion(); $('fusPickClose').focus({ preventScroll: true }); } });
+  $('fusSlots').addEventListener('click', () => { if (busy && seq) seq.skip(); }); // 연출 중에 제단을 누르면 건너뛴다
+  $('fusBase').addEventListener('animationend', (e) => { if (e.animationName === 'fusNew') $('fusBase').classList.remove('fus-new'); });
   $('fusPickClose').addEventListener('click', () => { picking = null; renderFusion(); });
   $('fusPickSheet').addEventListener('click', (e) => { if (e.target === $('fusPickSheet')) { picking = null; renderFusion(); } });
   $('fusBtn').addEventListener('click', () => {

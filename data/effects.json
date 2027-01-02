@@ -59,6 +59,23 @@
     "lessBurst": 0.4,
     "hammer": { "_comment": "망치 그림의 크기(모루 칸 높이의 비율)와 각도(0 = 똑바로 섬, 음수 = 왼쪽으로 기움). handleX·faceX·faceY는 그림 안에서 손잡이 가운데와 때리는 면의 자리(0~1), along은 타격마다 장비의 어디를 치는지(장비 반지름의 비율)", "size": 0.5, "minPx": 140, "maxPx": 280, "upDeg": -40, "hitDeg": -88, "handleX": 0.48, "faceX": 0.02, "faceY": 0.09, "along": [0.3, -0.05, 0.14] }
   },
+  "fusion": {
+    "_comment": "무기 합성 연출(기획서 5-10 '그림과 연출'). 떠오름 riseMs → 끌려감 pullMs → 부딪힘 hitMs → 결과 outMs. risePx = 떠오르는 높이, meetGapPx = 가운데에서 두 무기 사이의 반 간격, meetUp = 제단 그림이 있을 때 만나는 곳을 위로 올리는 정도(칸 폭의 비율, 불꽃 자리), shakePx = 부딪힐 때 흔들림. motesPerSec = 끌려가는 동안 1초에 나오는 빛 알갱이 수, motePull = 끌려가는 힘, burst = 장면별 알갱이 수, maxParticles = 알갱이 상한. newGlowMs = 성공 뒤 바탕 무기 칸이 빛나는 시간. 겉모습일 뿐 결과·확률과 무관하다(결과는 연출 전에 저장된다)",
+    "riseMs": 400, "pullMs": 1000, "hitMs": 300, "outMs": 900,
+    "risePx": 10, "meetGapPx": 16, "meetUp": 0.075, "shakePx": 6,
+    "motesPerSec": 90, "motePull": 900, "moteSize": [1.4, 3],
+    "burst": { "hit": 40, "success": 70, "fail": 40, "both": 80 },
+    "maxParticles": 220,
+    "newGlowMs": 1400,
+    "colors": {
+      "base": "#ffd27a", "mat": "#ff8a5c", "fused": "#ff9fd0",
+      "pull": ["#ffd27a", "#ff9fd0", "#fff2c4"],
+      "hit": ["#ffffff", "#bfe6ff", "#fff2c4"],
+      "success": ["#ffd27a", "#fff2c4", "#ff9fd0"],
+      "fail": ["#8d8172", "#b9a58d", "#5c5147"],
+      "both": ["#e5564c", "#ff8a5c", "#5a1512"]
+    }
+  },
   "sound": {
     "_comment": "효과음(기획서 5-6 강화 효과음, card = 5-1-1 카드 소리, rune·option = 5-5 속성 룬·옵션 보석 소리). 소리 파일 없이 src/ui/sfx.js가 이 숫자로 소리를 만든다. volume = 전체 크기(0~1), lessGain = 연출 줄이기일 때의 배율, 나머지 gain은 소리별 크기, Hz는 음 높이. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
     "volume": 0.7, "lessGain": 0.6,
@@ -107,7 +124,7 @@
         "poison": { "gain": 0.26, "sec": 0.8, "hz": [170, 430], "bubbles": 7 }
       }
     },
-    "fusion": { "_comment": "무기 합성 효과음(기획서 5-10). 합성 결과마다 강화의 어느 결과 소리를 낼지(success·stay·down·destroy 중 하나). mergeMs = 합쳐지는 연출 시간(겉모습만, 결과는 그 전에 정해져 저장된다)", "success": "success", "fail": "stay", "both": "destroy", "mergeMs": 1400 },
+    "fusion": { "_comment": "무기 합성 효과음(기획서 5-10). 합성 결과마다 강화의 어느 결과 소리를 낼지(success·stay·down·destroy 중 하나). hitIndex·hitPower = 부딪힐 때 나는 망치 소리(sound.hit의 몇 번째 음, 세기) — 어떤 결과든 같다. 겉소리일 뿐 결과와 무관하다", "success": "success", "fail": "stay", "both": "destroy", "hitIndex": 2, "hitPower": 1.1 },
     "option": {
       "_comment": "옵션 보석 효과음(기획서 5-5 '소리'). set = 보석이 칸에 박히는 딸깍 소리, gapSec = 그 뒤 결과 울림까지의 틈, normal·legend = 일반·전설 옵션의 울림(hz = 차례로 나는 음들, ringSec = 울리는 길이, sparkle = 반짝임 수). 옵션 종류·수치에 따라 달라지지 않는다. 축복받은 보석의 반짝임은 card.bless를 쓴다. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
       "set": { "gain": 0.3, "hz": 1500 },

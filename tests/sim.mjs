@@ -11,7 +11,7 @@ import { dayIndex, dayLabel, msUntilNextDay, refreshCards, refillMinutes, refill
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems, discardItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint, cardSound, bestCardSound, runeSound, optionSound, fusionSound } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint, cardSound, bestCardSound, runeSound, optionSound, fusionSound, fusionSequenceSound } from '../src/logic/look.js';
 import { tableOf, unopenedCount, waitingCount, dealCount, dealTable, openCard, openAll, validTable } from '../src/logic/table.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, optionTag, blessTag, fusionTag, cardLabels, appendLog, cardContexts, optionContexts, fusionContexts, replayLog, verifyDay } from '../src/logic/record.js';
@@ -1533,9 +1533,17 @@ console.log('\n[무기 합성] 표의 확률 = 실제 판정, 재료는 반드�
   // 소리
   {
     const S = F.sound.fusion;
-    check('합성 소리: 결과마다 강화의 결과 소리 이름이 정해져 있다', FUSION_OUTCOMES.every((k) => ['success', 'stay', 'down', 'destroy'].includes(S[k]) && F.sound[S[k]]) && fusionSound({ outcome: 'success' }, S).outcome === S.success && fusionSound({ outcome: 'both' }, S).outcome === S.both && Number.isInteger(S.mergeMs) && S.mergeMs <= 3000);
+    const X = F.fusion;
+    check('합성 소리: 결과마다 강화의 결과 소리 이름이 정해져 있다', FUSION_OUTCOMES.every((k) => ['success', 'stay', 'down', 'destroy'].includes(S[k]) && F.sound[S[k]]) && fusionSound({ outcome: 'success' }, S).outcome === S.success && fusionSound({ outcome: 'both' }, S).outcome === S.both);
+    const ss = fusionSequenceSound(S, X);
+    check('합성 연출의 소리(울림·망치)는 결과를 받지 않는다 — 어떤 결과든 같다', fusionSequenceSound.length === 2 && ss.rumbleSec === X.pullMs / 1000 && Number.isInteger(ss.hit.index) && ss.hit.index >= 0 && ss.hit.index < F.sound.hit.hz.length && ss.hit.power > 0 && ss.hit.power <= 1.5, `울림 ${ss.rumbleSec}초 · 망치 ${ss.hit.index}번 음`);
+    const total = X.riseMs + X.pullMs + X.hitMs + X.outMs;
+    check('합성 연출 숫자: 네 장면의 시간이 양의 정수이고 합쳐서 4초를 넘지 않는다', ['riseMs', 'pullMs', 'hitMs', 'outMs', 'newGlowMs'].every((k) => Number.isInteger(X[k]) && X[k] > 0) && total <= 4000, `${X.riseMs} + ${X.pullMs} + ${X.hitMs} + ${X.outMs} = ${total}ms`);
+    const most = Math.max(X.burst.success, X.burst.fail, X.burst.both) + X.burst.hit + Math.ceil(X.motesPerSec * X.pullMs / 1000);
+    check('합성 연출 숫자: 알갱이 상한이 있고, 한 번에 나오는 수가 상한 안이다', Number.isInteger(X.maxParticles) && X.maxParticles <= F.maxParticles && most <= X.maxParticles && ['hit', 'success', 'fail', 'both'].every((k) => Number.isInteger(X.burst[k]) && X.burst[k] > 0), `많아야 ${most}개 / 상한 ${X.maxParticles}`);
+    check('합성 연출 숫자: 색이 다 있다(결과 셋·끌려감·부딪힘)', ['pull', 'hit', 'success', 'fail', 'both'].every((k) => Array.isArray(X.colors[k]) && X.colors[k].length > 0 && X.colors[k].every((c) => /^#[0-9a-f]{6}$/i.test(c))) && ['base', 'mat', 'fused'].every((k) => /^#[0-9a-f]{6}$/i.test(X.colors[k])));
     const one = () => JSON.stringify(fuse(mk([L, L]), 1, 2, FU, Q, { fusion: 432100, fusionType: 555555, fusionValue: 222222 }).option);
-    const before = one(); S.mergeMs = 9; S.success = 'stay';
+    const before = one(); X.pullMs = 9; X.outMs = 1; X.burst.success = 0; S.hitPower = 0; S.success = 'stay';
     check('소리·연출 숫자를 바꿔도 합성 결과는 같다', one() === before);
   }
 }
