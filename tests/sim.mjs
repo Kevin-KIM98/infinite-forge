@@ -13,10 +13,11 @@ import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/
 import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, nextEffectLevel } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, optionTag, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
+import { rankPoints, rankIndexOf, rankOf, rankedStat } from '../src/logic/rank.js';
 import { OPTION_ROLLS, optionSum, optionRange, optionOf, valueCount, valueOf, valueRange, valueChances, optionText, optionSlots, optionTexts, canSocket, socketOption } from '../src/logic/option.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
-const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json'), OP = load('options.json');
+const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json'), OP = load('options.json'), R = load('ranks.json');
 
 let pass = 0, fail = 0;
 function check(name, ok, info = '') {
@@ -678,7 +679,7 @@ console.log('\n[15] 속성 룬: 확정으로 붙고, 겉모습과 이름표만 �
   const r1 = applyRune(st, it, EL, 'rune_fire');
   check(`룬 ${EL.runeCost}개를 쓰면 그 룬의 속성이 붙는다(확정)`, r1.element.id === 'fire' && r1.replaced === null && it.element === 'fire' && countOf(st.bag, 'rune_fire') === 2 - EL.runeCost && elementOf(it, EL).name === '화염');
   check('모든 룬이 제 속성을 준다', EL.elements.every((e) => elementOfRune(e.rune, EL) === e));
-  check('속성이 붙어도 능력치·확률·장식은 그대로(겉모습과 이름표만)', itemStat(it, M, E) === before.stat && JSON.stringify(previewAttempt(it, E, M)) === before.pv && JSON.stringify(lookOf(it, O)) === before.look);
+  check('속성이 붙어도 등급 전 능력치·확률·장식은 그대로(등급 점수만 오른다)', rankPoints(it, R, OP).total === R.points.element && itemStat(it, M, E) === before.stat && JSON.stringify(previewAttempt(it, E, M)) === before.pv && JSON.stringify(lookOf(it, O)) === before.look);
   const same = canApplyRune(it, st.bag, EL, 'rune_fire');
   check('같은 속성의 룬은 다시 바를 수 없다(룬이 남아 있어도)', same.ok === false && countOf(st.bag, 'rune_fire') >= EL.runeCost && same.reason.includes('이미'));
   const can2 = canApplyRune(it, st.bag, EL, 'rune_ice');
@@ -749,7 +750,7 @@ console.log('\n[16] 옵션 보석: 표의 확률대로 나오고, 기록만 된�
   const r1 = socketOption(st, it, OP, 1, { optionType: 0, optionValue: 650000 });
   check(`보석 ${OP.gemCost}개를 쓰면 고른 칸에 옵션이 붙는다`, r1.def.id === 'crit' && r1.value === 7 && r1.text === '치명타 확률 +7%' && r1.replaced === null && r1.slot === 1
     && countOf(st.bag, OP.gem) === 10 - OP.gemCost && optionSlots(it, OP)[1].text === '치명타 확률 +7%' && optionSlots(it, OP)[0] === null && optionSlots(it, OP)[2] === null);
-  check('옵션이 붙어도 능력치·강화 확률·장식·이펙트는 그대로(기록만)', itemStat(it, M, E) === before.stat && JSON.stringify(previewAttempt(it, E, M)) === before.pv && JSON.stringify(lookOf(it, O)) === before.look && JSON.stringify(effectsOf(it, F, O, EL)) === before.fx && it.element === 'fire');
+  check('옵션이 붙어도 등급 전 능력치·강화 확률·장식·이펙트는 그대로(등급 점수만 오른다)', rankPoints(it, R, OP).total === R.points.element + R.points.option && itemStat(it, M, E) === before.stat && JSON.stringify(previewAttempt(it, E, M)) === before.pv && JSON.stringify(lookOf(it, O)) === before.look && JSON.stringify(effectsOf(it, F, O, EL)) === before.fx && it.element === 'fire');
   const r2 = socketOption(st, it, OP, 1, { optionType: 999999, optionValue: 999999 });
   check('찬 칸을 다시 뽑으면 전의 옵션이 사라지고 새 옵션이 된다(보석은 또 든다)', r2.replaced.text === '치명타 확률 +7%' && r2.def.legend === true && r2.text === '전설 · 방어 관통 +20%' && canSocket(it, st.bag, OP, 1).replaces.text === r2.text
     && countOf(st.bag, OP.gem) === 10 - 2 * OP.gemCost && optionTexts(it, OP).length === 1);
@@ -814,6 +815,42 @@ console.log('\n[16] 옵션 보석: 표의 확률대로 나오고, 기록만 된�
   const v2 = await verifyDay(rec, { E, M, C, OP: OP2 });
   check('그 뒤에 옵션 확률표가 바뀌면 "다시 계산할 수 없음"으로 센다(틀렸다고 하지 않음)', optionTag(OP2) !== optionTag(OP) && v2.ok && v2.badOutcomes.length === 0 && v2.unknown === 12 && replayLog(rec.log, { E, M, C, OP: OP2 }).every((a) => a.tableChanged && a.recorded));
   check('옵션 기능이 생겨도 그날의 확률표 지문은 그대로(예전 기록이 "표가 바뀜"으로 보이지 않음)', dataTag({ E, M, C, OP }) === dataTag({ E, M, C }));
+}
+
+console.log('\n[장비 등급] F~SSS: 붙은 것을 점수로 세어 등급을 매긴다(기획서 5-8)');
+{
+  const ids = R.ranks.map((r) => r.id);
+  check('등급은 F·E·D·C·B·A·S·SS·SSS 아홉 개이고 가장 낮은 등급은 0점·추가 없음', ids.join() === 'F,E,D,C,B,A,S,SS,SSS' && R.ranks[0].min === 0 && R.ranks[0].bonusPpm === 0);
+  check('등급이 오를수록 필요 점수와 능력치 추가가 커진다', R.ranks.every((r, i) => i === 0 || (r.min > R.ranks[i - 1].min && r.bonusPpm > R.ranks[i - 1].bonusPpm)) && R.ranks.every((r) => Number.isInteger(r.min) && Number.isInteger(r.bonusPpm)));
+  check('기획서의 등급표와 같다', R.ranks.map((r) => r.min).join() === '0,1,2,4,6,8,11,14,18' && R.ranks.map((r) => r.bonusPpm / 10000).join() === '0,3,6,10,15,22,30,40,55');
+  check('기획서의 점수표와 같다', R.points.special === 2 && R.points.option === 1 && R.points.optionLegend === 2 && R.points.element === 1);
+  const mk = (extra = {}) => ({ id: 1, slot: 'weapon', part: 'sword', metal: 'steel', level: 12, ...extra });
+  const plain = mk();
+  check('아무것도 안 붙은 장비는 F 등급이고 능력치가 그대로', rankOf(plain, R, OP).id === 'F' && rankOf(plain, R, OP).points === 0 && rankedStat(plain, M, E, R, OP) === itemStat(plain, M, E));
+  check('강화 단계·금속·고대의 힘·신화 각인은 점수를 주지 않는다', rankPoints(mk({ level: 500, metal: 'adamantium', ancient: 3, transcend: 2, mythicMark: true, awakenings: [{}, {}, {}] }), R, OP).total === 0);
+  const crit = OP.table.find((t) => !t.legend), leg = OP.table.find((t) => t.legend);
+  const full = mk({ specials: ['빙결', '빙결', '흡혈'], element: 'fire', options: [{ id: crit.id, v: crit.min }, null, { id: leg.id, v: leg.max }] });
+  const pts = rankPoints(full, R, OP);
+  check('특수 효과 3개 + 일반 옵션 1칸 + 전설 옵션 1칸 + 속성 = 6+1+2+1 = 10점(같은 효과도 하나마다 센다)', pts.total === 10 && pts.parts.map((x) => x.id + x.points).join() === 'special6,optionLegend2,option1,element1');
+  const rk = rankOf(full, R, OP);
+  check('10점은 A 등급(+22%)이고 다음 S까지 1점', rk.id === 'A' && rk.bonusPpm === 220000 && rk.next.id === 'S' && rk.next.need === 1 && !rk.shine);
+  check('능력치 = 등급 전 능력치 × (1 + 등급 추가)', Math.abs(rankedStat(full, M, E, R, OP) / itemStat(full, M, E) - 1.22) < 1e-12);
+  check('점수마다 등급이 표대로 갈린다(경계 포함)', [[0, 'F'], [1, 'E'], [2, 'D'], [3, 'D'], [4, 'C'], [5, 'C'], [6, 'B'], [7, 'B'], [8, 'A'], [10, 'A'], [11, 'S'], [13, 'S'], [14, 'SS'], [17, 'SS'], [18, 'SSS'], [999, 'SSS']].every(([n, id]) => R.ranks[rankIndexOf(n, R)].id === id));
+  const top = rankOf(mk({ specials: Array(9).fill('빙결') }), R, OP);
+  check('SSS는 가장 높은 등급(다음 등급 없음)이고 S부터 반짝인다', top.id === 'SSS' && top.next === null && top.shine && rankOf(mk({ specials: Array(6).fill('흡혈') }), R, OP).id === 'S' && rankOf(mk({ specials: Array(6).fill('흡혈') }), R, OP).shine);
+  check('등급은 강화·각성 확률을 바꾸지 않는다', JSON.stringify(previewAttempt(full, E, M)) === JSON.stringify(previewAttempt(plain, E, M)));
+  check('강화 단계가 달라도 같은 것이 붙었으면 같은 등급', rankOf({ ...full, level: 0 }, R, OP).id === rk.id && rankOf({ ...full, level: 99 }, R, OP).points === rk.points);
+  // 전설 옵션을 일반 옵션으로 다시 뽑으면 점수가 줄어 등급이 내려갈 수 있다
+  const st = newState(); st.items.push(full); addMaterial(st.bag, OP.gem, 1);
+  socketOption(st, full, OP, 2, { optionType: 0, optionValue: 0 });
+  check('전설 옵션이 일반 옵션으로 바뀌면 점수가 줄어든다', rankPoints(full, R, OP).total === 9 && rankOf(full, R, OP).id === 'A');
+  // 묘지: 파괴 당시 능력치(등급 포함)가 남고, 묘지 기록만으로도 같은 등급이 나온다
+  const stat = rankedStat(full, M, E, R, OP), live = rankOf(full, R, OP);
+  const g = buryItem(st, full, 150, stat);
+  check('묘지에 등급이 반영된 능력치가 남고, 묘지 기록으로도 같은 등급이 나온다', g.stat === stat && rankOf(g, R, OP).id === live.id && rankOf(g, R, OP).points === live.points);
+  check('예전 묘지 기록(옵션·특수 효과 기록 없음)은 F 등급으로 오류 없이 나온다', rankOf({ id: 3, part: 'sword', metal: 'iron', level: 14, awakenings: 2 }, R, OP).id === 'F');
+  const st2 = parse(serialize(st));
+  check('저장했다 불러와도 등급이 같다(등급은 저장하지 않고 매번 계산)', !('rank' in st2.graveyard[0]) && rankOf(st2.graveyard[0], R, OP).id === live.id);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

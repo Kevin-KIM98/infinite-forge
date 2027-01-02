@@ -4,7 +4,7 @@ import { dayLabel } from '../logic/daily.js';
 import { lookOf } from '../logic/look.js';
 import { app, save, today, rollLook } from './store.js';
 import { METAL_COLOR, GRADE_COLOR, partArt, hasItemIcon, itemIcon } from './art.js';
-import { itemTitle, statText, fmtStat } from './forge.js';
+import { itemTitle, statText, fmtStat, rankChip, itemRank } from './forge.js';
 import { elemTag } from './elements.js';
 import { optTag } from './options.js';
 import { optionTexts } from '../logic/option.js';
@@ -38,7 +38,7 @@ function renderItems() {
     const text = document.createElement('span');
     text.className = 'item-text';
     const name = document.createElement('b');
-    name.textContent = `${itemTitle(it)} +${num(it.level)}`;
+    name.append(rankChip(it), ` ${itemTitle(it)} +${num(it.level)}`);
     const sub = document.createElement('small');
     sub.textContent = statText(it);
     const tag = elemTag(it);
@@ -61,6 +61,8 @@ function renderItems() {
 function graveLines(g, part) {
   const statName = part ? app.Q.statNames[part.slot] : '능력치';
   const out = [`파괴 당시 ${statName}: ` + (g.statBig ? '셀 수 없이 큼' : g.stat != null ? fmtStat(g.stat) : '기록 없음')];
+  const rank = itemRank(g);
+  out.push(`등급 ${rank.id} (${rank.points}점)`);
   const element = app.EL.elements.find((e) => e.id === g.element);
   out.push(`속성: ${element ? element.name : '없음'}`);
   if (g.options) { // 옵션 기능이 생긴 뒤에 파괴된 장비만
@@ -107,7 +109,7 @@ function renderGraves() {
     const text = document.createElement('span');
     text.className = 'item-text';
     const name = document.createElement('b');
-    name.textContent = `${metal ? metal.name : g.metal} ${partName} +${num(g.level)}`;
+    name.append(rankChip(g), ` ${metal ? metal.name : g.metal} ${partName} +${num(g.level)}`);
     const sub = document.createElement('small');
     sub.textContent = `${g.day != null ? dayLabel(g.day) : '날짜 기록 없음'} · 시도 ${num(g.attempts)}회 · 각성 ${num(g.awakenings)}회`;
     text.append(name, sub);

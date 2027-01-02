@@ -8,7 +8,7 @@ import { OUTCOMES, SIGMA_LIMIT, enhanceRows, judge } from '../logic/stats.js';
 import { app, cfgs, passDayForTest } from './store.js';
 import { OUTCOME, rangeText } from './forge.js';
 import { GRADE_COLOR, METAL_COLOR } from './art.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable, fillRankPointTable, fillRankTable } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -269,6 +269,8 @@ export function initVerify() {
   fillGradeTable($('gradeTable2'));
   fillItemChanceTable($('itemTable2'));
   fillOptionTable($('optTable2'));
+  fillRankPointTable($('rankPointTable'));
+  fillRankTable($('rankTable'));
   $('verifyBtn').addEventListener('click', onVerify);
   $('copyCommit').addEventListener('click', () => copy(app.state.fair.commit, $('copyMsg')));
   $('copyPrev').addEventListener('click', () => {

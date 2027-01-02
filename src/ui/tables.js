@@ -79,6 +79,25 @@ export function fillItemChanceTable(table, only = null) {
   table.querySelector('tbody').replaceChildren(...rows);
 }
 
+/** 장비 등급의 점수표: 붙은 것 | 점수 (기획서 5-8) */
+export function fillRankPointTable(table) {
+  const P = app.R.points;
+  table.querySelector('tbody').replaceChildren(
+    row(['특수 효과 1개 (각성)', `${P.special}점`]), row(['옵션 1칸 (옵션 보석)', `${P.option}점`]),
+    row(['전설 옵션 1칸', `${P.optionLegend}점`]), row(['속성 (속성 룬)', `${P.element}점`]));
+}
+
+/** 장비 등급표: 등급 | 필요 점수 | 능력치 추가 */
+export function fillRankTable(table) {
+  table.querySelector('tbody').replaceChildren(...app.R.ranks.map((r) => {
+    const chip = document.createElement('span');
+    chip.className = 'rank-chip';
+    chip.style.setProperty('--rc', r.color);
+    chip.textContent = r.id;
+    return row([chip, `${r.min}점 이상`, r.bonusPpm ? '+' + formatPpm(r.bonusPpm) : '없음']);
+  }));
+}
+
 /** 옵션 보석 확률표: 옵션 | 나올 확률 | 수치(값마다의 확률). 마지막 줄은 합계 */
 export function fillOptionTable(table) {
   const { OP } = app;

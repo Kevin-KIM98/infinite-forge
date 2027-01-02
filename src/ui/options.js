@@ -34,7 +34,7 @@ export function optTag(item) {
 export function optionInfoText(item) {
   const texts = optionTexts(item, app.OP);
   return texts.length
-    ? `옵션 ${texts.length}/${app.OP.slots}: ${texts.join(', ')} — 전투가 생기면 작동합니다. 지금은 기록만 됩니다(능력치·확률은 그대로).`
+    ? `옵션 ${texts.length}/${app.OP.slots}: ${texts.join(', ')} — 칸마다 장비 등급 점수를 줍니다(일반 ${app.R.points.option}점, 전설 ${app.R.points.optionLegend}점). 수치는 전투가 생기면 작동합니다.`
     : '옵션: 없음 — 모루 칸의 "옵션" 버튼에서 옵션 보석으로 붙입니다.';
 }
 

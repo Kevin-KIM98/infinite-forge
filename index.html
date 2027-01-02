@@ -114,6 +114,7 @@
       <summary id="infoSummary">장비 정보</summary>
       <p class="note" id="infoHistory"></p>
       <p class="note" id="infoStat"></p>
+      <p class="note" id="infoRank"></p>
       <p class="note" id="infoElement"></p>
       <p class="note" id="infoOptions"></p>
       <ul class="info-list" id="infoAwaken"></ul>
@@ -257,6 +258,12 @@
       <div class="table-wrap"><table id="gradeTable2"><thead><tr><th>카드 등급</th><th>확률</th></tr></thead><tbody></tbody></table></div>
       <div class="table-wrap"><table id="itemTable2"><thead><tr><th>재료</th><th>등급</th><th>카드 1장당</th></tr></thead><tbody></tbody></table></div>
     </details>
+    <details class="fold" id="rankFold">
+      <summary>장비 등급표 (F ~ SSS)</summary>
+      <p class="note">장비에 붙은 것을 점수로 세어 등급을 매깁니다. 확률을 쓰지 않는 계산이라 같은 장비는 언제나 같은 등급입니다. 등급은 능력치만 올리고, 강화·각성·카드 확률은 바꾸지 않습니다.</p>
+      <div class="table-wrap"><table id="rankPointTable"><thead><tr><th>붙은 것</th><th>점수</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-wrap"><table id="rankTable"><thead><tr><th>등급</th><th>필요 점수</th><th>능력치 추가</th></tr></thead><tbody></tbody></table></div>
+    </details>
     <details class="fold" id="optionFold">
       <summary>옵션 보석 확률표</summary>
       <p class="note">옵션 보석 1개로 장비의 칸 하나에 아래 확률로 옵션이 붙습니다. 수치는 범위 안의 정수가 같은 확률입니다. 숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다.</p>
@@ -289,7 +296,7 @@
     <div class="sheet-head"><h2 id="elemTitle">속성 룬 바르기</h2><button type="button" id="elemClose">닫기</button></div>
     <p class="elem-now" id="elemNow"></p>
     <ul class="sheet-list" id="elemList"></ul>
-    <p class="note">속성은 겉모습(이펙트의 색과 입자)과 이름표만 바꿉니다. 능력치와 강화·각성 확률은 그대로입니다. 장비 하나에 속성 하나이며, 다른 룬을 바르면 새 속성으로 바뀌고 전에 쓴 룬은 돌아오지 않습니다.</p>
+    <p class="note">속성은 겉모습(이펙트의 색과 입자)과 이름표를 바꾸고, 장비 등급 점수를 줍니다. 강화·각성 확률은 그대로입니다. 장비 하나에 속성 하나이며, 다른 룬을 바르면 새 속성으로 바뀌고 전에 쓴 룬은 돌아오지 않습니다.</p>
   </section>
 </div>
 
@@ -301,7 +308,7 @@
     <p class="opt-result" id="optResult" hidden></p>
     <p class="note">칸을 골라 "뽑기"를 누르면 아래 표의 확률로 옵션 하나가 정해집니다. 몇 번을 뽑아도 확률은 표 그대로입니다(숨은 보정·천장 없음). 나온 숫자는 "기록" 탭에 남아 검증할 수 있습니다.</p>
     <div class="table-wrap"><table id="optTable"><thead><tr><th>옵션</th><th>나올 확률</th><th>수치</th></tr></thead><tbody></tbody></table></div>
-    <p class="note">옵션은 전투가 생기면 작동합니다. 지금은 기록만 되고 능력치와 강화·각성 확률은 그대로입니다. 쓴 보석은 돌아오지 않습니다.</p>
+    <p class="note">옵션이 붙은 칸은 장비 등급 점수를 줍니다(전설 옵션은 더 많이). 수치는 전투가 생기면 작동합니다. 강화·각성 확률은 그대로입니다. 쓴 보석은 돌아오지 않습니다.</p>
   </section>
 </div>
 

@@ -30,13 +30,13 @@ export function usageLines(id) {
     out.push(`쓰는 곳: 대장간의 "아이템" 칸(+)을 눌러 올린 뒤 강화하기. 한 번에 ${num(E.maxItemsPerAttempt)}개까지 올릴 수 있고, 올리면 바뀐 확률이 바로 보입니다.`);
     out.push('주의: 올린 것은 강화 결과와 상관없이 사라집니다.');
   } else if (element) {
-    out.push(`쓰임: 장비에 ${element.name} 속성을 붙입니다. 룬 ${num(EL.runeCost)}개를 쓰고 100% 확정입니다. 속성은 이펙트의 색과 이름표만 바꿉니다(능력치·확률은 그대로).`);
+    out.push(`쓰임: 장비에 ${element.name} 속성을 붙입니다. 룬 ${num(EL.runeCost)}개를 쓰고 100% 확정입니다. 속성은 이펙트의 색과 이름표를 바꾸고 장비 등급 점수 ${num(app.R.points.element)}점을 줍니다(확률은 그대로).`);
     out.push('쓰는 곳: 대장간 모루 칸 왼쪽 위의 "속성" 버튼');
   } else if (id === OP.gem) {
     const legend = OP.table.filter((t) => t.legend).reduce((a, t) => a + t.ppm, 0);
     out.push(`쓰임: 장비의 옵션 칸(장비마다 ${num(OP.slots)}개) 하나에 옵션을 무작위로 붙입니다. 보석 ${num(OP.gemCost)}개를 쓰고, 전설 옵션이 나올 확률은 ${formatPpm(legend)}입니다. 종류별 확률과 수치 범위는 뽑는 화면과 "기록" 탭의 옵션 보석 확률표에 있습니다.`);
     out.push('쓰는 곳: 대장간 모루 칸 왼쪽의 "옵션" 버튼. 칸을 골라 "뽑기"를 누릅니다.');
-    out.push('주의: 이미 옵션이 있는 칸에 다시 쓰면 전의 옵션은 사라집니다. 옵션은 전투가 생기면 작동하고, 지금은 기록만 됩니다(능력치·확률은 그대로).');
+    out.push('주의: 이미 옵션이 있는 칸에 다시 쓰면 전의 옵션은 사라집니다. 옵션이 붙은 칸은 장비 등급 점수를 줍니다(일반 ' + app.R.points.option + '점, 전설 ' + app.R.points.optionLegend + '점). 수치는 전투가 생기면 작동합니다.');
   } else {
     out.push('쓰임: 아직 쓸 곳이 없습니다. 이 재료를 쓰는 기능은 준비 중입니다. 모아 두면 나중에 쓸 수 있습니다.');
   }

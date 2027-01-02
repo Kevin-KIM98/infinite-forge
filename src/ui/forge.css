@@ -396,3 +396,11 @@ th { color: var(--accent); font-weight: 600; }
 .v3-forms button.now strong::after { content: " · 지금"; color: var(--accent); font-weight: 600; }
 .v3-forms button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #v3Now { min-height: 2.9em; margin-bottom: 0; }
+
+/* 장비 등급 표시(기획서 5-8): 등급마다 색(--rc)이 다르고 S 이상은 반짝인다 */
+.rank-chip { display: inline-grid; place-items: center; min-width: 1.55em; height: 1.45em; padding: 0 0.32em; border-radius: 0.38em; font-size: 0.72em; font-weight: 800; letter-spacing: 0.02em; line-height: 1; vertical-align: 0.12em; color: #17110c; background: linear-gradient(160deg, #fff8 0, transparent 42%), var(--rc, #9a9186); box-shadow: 0 0 0 1px #0006, 0 0 8px color-mix(in srgb, var(--rc, #9a9186) 55%, transparent); text-shadow: none; }
+.rank-chip.shine { position: relative; overflow: hidden; box-shadow: 0 0 0 1px #0006, 0 0 12px var(--rc), 0 0 22px color-mix(in srgb, var(--rc) 60%, transparent); }
+.rank-chip.shine::after { content: ""; position: absolute; inset: -20% -60%; background: linear-gradient(105deg, transparent 42%, #fffc 50%, transparent 58%); translate: -70% 0; animation: rank-shine 2.6s ease-in-out infinite; }
+@keyframes rank-shine { 0%, 55% { translate: -70% 0; } 100% { translate: 70% 0; } }
+@media (prefers-reduced-motion: reduce) { .rank-chip.shine::after { animation: none; opacity: 0; } }
+#infoRank .rank-chip { font-size: 12px; }

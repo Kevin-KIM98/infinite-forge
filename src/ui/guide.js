@@ -9,7 +9,7 @@ import { app, save } from './store.js';
 import { IMG, loaded, GRADE_COLOR, METAL_COLOR, itemIcon } from './art.js';
 import { OUTCOME } from './forge.js';
 import { effectText } from './items.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable, fillRankTable } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -115,6 +115,8 @@ const PAGES = [
       const gemGrade = C.grades.find((x) => x.id === grades[OP.gem]);
       const optT = table(['옵션', '나올 확률', '수치']);
       fillOptionTable(optT);
+      const rankT = table(['등급', '필요 점수', '능력치 추가']);
+      fillRankTable(rankT);
       const partsOf = (slot) => Q.parts.filter((x) => x.slot === slot).map((x) => x.name).join(' · ');
       return [
         p(`같은 금속 ${M.craftCost}개로 장비 하나를 만듭니다. 가방 화면에서 금속과 부위를 골라 "만들기"를 누릅니다.`),
@@ -128,11 +130,15 @@ const PAGES = [
         el('p', 'g-note', `좋은 금속일수록 기본 능력치가 높고 귀합니다. 강화 1단계마다 능력치가 ${E.statMultiplierPerLevel}배가 됩니다. 만든 장비는 가방에서 "모루에 올리기"로 대장간에 올립니다.`),
         h3('속성 룬'),
         p(`${runeGrade ? runeGrade.name + ' ' : ''}카드에서 나오는 룬(${app.EL.elements.map((e) => e.name).join(' · ')})을 대장간의 "속성" 버튼으로 장비에 바르면 그 속성이 붙습니다. 룬 ${num(app.EL.runeCost)}개를 쓰고 100% 확정입니다.`),
-        el('p', 'g-note', '속성은 이펙트의 색과 이름표만 바꿉니다. 능력치와 확률은 그대로입니다. 다른 룬을 바르면 속성이 바뀌고, 전에 쓴 룬은 돌아오지 않습니다.'),
+        el('p', 'g-note', `속성은 이펙트의 색과 이름표를 바꾸고, 장비 등급 점수 ${num(app.R.points.element)}점을 줍니다. 확률은 그대로입니다. 다른 룬을 바르면 속성이 바뀌고, 전에 쓴 룬은 돌아오지 않습니다.`),
         h3('옵션 보석'),
         p(`${gemGrade ? gemGrade.name + ' ' : ''}카드에서 나오는 ${C.itemNames[OP.gem]}을 대장간의 "옵션" 버튼에서 쓰면, 장비의 옵션 칸(장비마다 ${num(OP.slots)}개) 하나에 아래 확률로 옵션이 붙습니다. 보석 ${num(OP.gemCost)}개를 씁니다.`),
         optT,
-        el('p', 'g-note', '수치는 범위 안의 정수가 같은 확률입니다. 몇 번을 뽑아도 확률은 표 그대로입니다(숨은 보정·천장 없음). 이미 옵션이 있는 칸을 다시 뽑으면 전의 옵션은 사라집니다. 옵션은 전투가 생기면 작동하고, 지금은 기록만 됩니다.'),
+        el('p', 'g-note', '수치는 범위 안의 정수가 같은 확률입니다. 몇 번을 뽑아도 확률은 표 그대로입니다(숨은 보정·천장 없음). 이미 옵션이 있는 칸을 다시 뽑으면 전의 옵션은 사라집니다. 옵션의 수치는 전투가 생기면 작동합니다.'),
+        h3('장비 등급 (F ~ SSS)'),
+        p(`장비에 붙은 것을 점수로 세어 등급을 매깁니다: 특수 효과(각성) ${num(app.R.points.special)}점, 옵션 ${num(app.R.points.option)}점(전설 옵션 ${num(app.R.points.optionLegend)}점), 속성 ${num(app.R.points.element)}점. 등급이 높을수록 능력치가 더 붙습니다.`),
+        rankT,
+        el('p', 'g-note', '등급은 확률을 쓰지 않는 계산입니다. 같은 것이 붙은 장비는 언제나 같은 등급이고, 강화·각성·카드 확률은 등급과 상관없이 그대로입니다.'),
       ];
     },
   },

@@ -2,7 +2,8 @@
 // 이 파일에는 확률 숫자를 적지 않는다(표시와 판정이 같은 함수를 쓰게 하기 위해).
 import { PPM, formatPpm, formatRoll } from '../logic/enhance.js';
 import { previewAttempt, attemptEnhance } from '../logic/attempt.js';
-import { itemStat, metalOf, rollAwaken, specialGroup } from '../logic/awaken.js';
+import { metalOf, rollAwaken, specialGroup } from '../logic/awaken.js';
+import { rankOf, rankedStat } from '../logic/rank.js';
 import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
@@ -50,9 +51,27 @@ export function itemTitle(item) {
   return `${metalOf(item, app.M).name} ${partOf(item).name}`;
 }
 
+/** 장비의 능력치(장비 등급의 추가분 포함 — 기획서 5-8). 화면과 묘지 기록이 모두 이 값을 쓴다. */
+export const statOf = (item) => rankedStat(item, app.M, app.E, app.R, app.OP);
+
 /** "공격력 19.5" 같은 능력치 글자 */
 export function statText(item) {
-  return `${app.Q.statNames[item.slot]} ${fmtStat(itemStat(item, app.M, app.E))}`;
+  return `${app.Q.statNames[item.slot]} ${fmtStat(statOf(item))}`;
+}
+
+/** 장비(또는 묘지 기록)의 등급 */
+export const itemRank = (item) => rankOf(item, app.R, app.OP);
+
+/** 등급 표시(작은 딱지). 등급마다 색이 다르고 높은 등급은 반짝인다. */
+export function rankChip(item) {
+  const r = itemRank(item);
+  const chip = document.createElement('span');
+  chip.className = 'rank-chip' + (r.shine ? ' shine' : '');
+  chip.dataset.rank = r.id;
+  chip.style.setProperty('--rc', r.color);
+  chip.textContent = r.id;
+  chip.setAttribute('aria-label', `장비 등급 ${r.id}`);
+  return chip;
 }
 
 function awakenSummary(item) {
@@ -151,7 +170,7 @@ export function renderForge() {
   $('fxList').replaceChildren(...fxNames.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
 
   const name = $('itemName');
-  name.textContent = itemTitle(item) + ' ';
+  name.replaceChildren(rankChip(item), ' ' + itemTitle(item) + ' ');
   const lv = document.createElement('span');
   lv.className = 'lv';
   lv.textContent = '+' + num(item.level);
@@ -262,7 +281,7 @@ async function onEnhance() {
     logRolls(nonce, rolls, r.usedRolls, r.contexts);
     recordEnhance(app.state.stats, r);
     clearSlots(); // 한 번 쓰면 칸을 비운다(연타로 귀한 아이템이 나가지 않게)
-    if (r.destroyed) buryItem(app.state, item, today(), itemStat(item, app.M, app.E)); // 묘지에 파괴 당시 모습을 남긴다
+    if (r.destroyed) buryItem(app.state, item, today(), statOf(item)); // 묘지에 파괴 당시 모습을 남긴다
     save(); // 결과는 여기서 이미 정해지고 저장된다. 아래 연출은 보여 주는 순서일 뿐이다(건너뛰거나 창을 닫아도 결과는 같다).
     // 형태가 바뀌는 단계인가(겉모습만. 판정과 무관하다). 새 형태 그림은 연출 동안 미리 불러 둔다
     const formAfter = r.destroyed ? null : formOf(item, app.O, part);
@@ -357,17 +376,26 @@ function renderInfo(item) {
   const metal = metalOf(item, M);
   const aw = item.awakenings || [];
   const h = item.history || { attempts: 0, success: 0, stay: 0, down: 0 };
-  $('infoSummary').textContent = `장비 정보 · 각성 ${aw.length}회 · 강화 시도 ${num(h.attempts)}회`;
+  const rank = itemRank(item);
+  $('infoSummary').textContent = `장비 정보 · 등급 ${rank.id} · 각성 ${aw.length}회 · 강화 시도 ${num(h.attempts)}회`;
   $('infoHistory').textContent = `강화 시도 ${num(h.attempts)}회 — 성공 ${num(h.success)} · 유지 ${num(h.stay)} · 하락 ${num(h.down)}`
     + (item.madeDay != null ? ` · 만든 날 ${dayLabel(item.madeDay)}` : '');
   const perLevel = item.mythicMark ? M.mythicMarkMultiplierPerLevel : E.statMultiplierPerLevel;
   $('infoStat').textContent = `${app.Q.statNames[item.slot]} = ${metal.name} 기본 ${num(metal.baseStat)}`
     + (item.ancient ? ` × 고대의 힘 ${M.ancientMultiplier}배 ${item.ancient}번` : '')
     + (item.transcend ? ` × 초월 ${M.transcendMultiplier}배 ${item.transcend}번` : '')
-    + ` × 강화 ${perLevel}배 ${num(item.level)}번${item.mythicMark ? '(신화 각인)' : ''} = ${fmtStat(itemStat(item, M, E))}`;
+    + ` × 강화 ${perLevel}배 ${num(item.level)}번${item.mythicMark ? '(신화 각인)' : ''}`
+    + (rank.bonusPpm ? ` × 등급 ${rank.id} ${rank.multiplier}배` : '') + ` = ${fmtStat(statOf(item))}`;
+  // 등급: 점수가 어디서 나왔는지와 다음 등급까지 남은 점수(기획서 5-8)
+  const unit = { special: '개', option: '칸', optionLegend: '칸', element: '' };
+  const from = rank.parts.map((x) => `${x.name} ${x.id === 'element' ? '' : x.count + unit[x.id] + ' '}${x.points}점`).join(' + ');
+  const P = app.R.points;
+  $('infoRank').replaceChildren(rankChip(item), ` 등급 ${rank.id} · ${rank.points}점${from ? ` (${from})` : ''} · 능력치 ${rank.bonusPpm ? '+' + formatPpm(rank.bonusPpm) : '추가 없음'}`
+    + (rank.next ? ` · 다음 ${rank.next.id} 등급까지 ${rank.next.need}점` : ' · 가장 높은 등급입니다')
+    + ` — 점수: 특수 효과 ${P.special}점, 옵션 ${P.option}점(전설 ${P.optionLegend}점), 속성 ${P.element}점`);
   const element = elementOf(item, app.EL);
   $('infoElement').textContent = element
-    ? `속성: ${element.name} — 겉모습(이펙트 색)과 이름표만 바꿉니다. 능력치·확률은 그대로입니다.`
+    ? `속성: ${element.name} — 이펙트 색과 이름표를 바꾸고, 장비 등급 점수 ${app.R.points.element}점을 줍니다. 확률은 그대로입니다.`
     : '속성: 없음 — 모루 칸의 "속성" 버튼에서 룬을 바르면 붙습니다.';
   $('infoOptions').textContent = optionInfoText(item);
   const list = $('infoAwaken');
@@ -388,7 +416,7 @@ function renderInfo(item) {
     }));
   }
   $('infoSpecial').textContent = (item.specials || []).length
-    ? `특수 효과: ${item.specials.join(', ')} — 전투가 생기면 작동합니다. 지금은 기록만 됩니다.` : '';
+    ? `특수 효과: ${item.specials.join(', ')} — 하나마다 장비 등급 점수 ${app.R.points.special}점. 효과 자체는 전투가 생기면 작동합니다.` : '';
 }
 
 export function initForge() {
