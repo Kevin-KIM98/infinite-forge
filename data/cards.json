@@ -1,5 +1,6 @@
 {
-  "_comment": "등급 확률은 ppm. 등급 안의 재료는 weight 비율로 나온다. 숨은 보정·천장 없음.",
+  "_comment": "등급 확률은 ppm. 등급 안의 재료는 weight 비율로 나온다. 숨은 보정·천장 없음. 충전(기획서 5-1): refillMinutes분마다 dailyCards장이 들어오고, 안 뽑은 카드는 dailyCards × maxStoredDays장까지 쌓인다. refillMinutes = 10은 테스트 설정이고 정식 값은 1440(하루 1번, 한국 시간 자정). dailyCards·maxStoredDays라는 이름은 하루 1번 충전이던 때의 것으로, 뜻은 '한 번에 들어오는 장수'와 '몇 번 치까지 쌓이는가'다.",
+  "refillMinutes": 10,
   "dailyCards": 10,
   "maxStoredDays": 3,
   "starterKit": { "iron": 5, "stone": 10 },

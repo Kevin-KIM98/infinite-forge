@@ -10,7 +10,7 @@ import { app, save } from './store.js';
 import { IMG, loaded, GRADE_COLOR, METAL_COLOR, itemIcon } from './art.js';
 import { OUTCOME } from './forge.js';
 import { effectText } from './items.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable, fillRankTable, blessNoteText, slotWords } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable, fillRankTable, blessNoteText, slotWords, refillWords } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -80,7 +80,7 @@ const PAGES = [
         g.pool.map((e) => C.itemNames[e.item] + (e.qty > 1 ? ` ${e.qty}개` : '')).join(', '))));
       return [
         ul([
-          `매일 자정(한국 시간)에 카드 ${C.dailyCards}장이 들어옵니다.`,
+          `${refillWords(C).when} 카드 ${C.dailyCards}장이 들어옵니다.` + (refillWords(C).daily ? '' : ' 지금은 테스트 설정이며, 정식 규칙은 하루 1번(한국 시간 자정)입니다.'),
           `안 뽑은 카드는 ${C.dailyCards * C.maxStoredDays}장까지 쌓입니다.`,
           `처음 시작할 때 한 번, 시작 선물로 ${kit}를 받습니다.`,
         ]),
@@ -302,7 +302,8 @@ export function renderStart() {
   $('startBg').classList.toggle('has-img', loaded.hit);
   if (loaded.hit) $('startBg').style.backgroundImage = `url("${IMG.hit}")`;
   const left = state.cards.left;
-  $('startInfo').textContent = (left > 0 ? `오늘 뽑을 카드 ${left}장` : `오늘 카드는 다 뽑았습니다(매일 ${C.dailyCards}장)`)
+  const rw = refillWords(C);
+  $('startInfo').textContent = (left > 0 ? `${rw.daily ? '오늘 ' : ''}뽑을 카드 ${left}장` : rw.daily ? `오늘 카드는 다 뽑았습니다(매일 ${C.dailyCards}장)` : `카드를 다 뽑았습니다(${rw.when} ${C.dailyCards}장)`)
     + (shownItems(state, app.Q).length ? ` · 장비 ${num(shownItems(state, app.Q).length)}개` : '');
 }
 

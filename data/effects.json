@@ -75,6 +75,33 @@
     "destroy": { "gain": 0.42, "shards": 12 },
     "awaken": { "gain": 0.14, "hz": [220, 277.2, 329.6, 440, 659.3], "sec": 2.2 }
   },
+  "card": {
+    "_comment": "카드 화면의 연출(기획서 5-1-1). 겉모습만 정하며 카드 확률·판정과 무관하다. special = 뒤집힌 뒤 오로라가 붙는 카드(등급 id 목록, blessed = 축복받은 재료도 포함). deckAt = 남은 장수가 이 수 이상이면 더미가 한 겹씩 두꺼워 보인다. deal = 충전될 때 내려앉는 카드(최대 장수·간격·한 장의 시간). all = 모두 뽑기(한 장 보여 주는 시간·넘기는 시간·특수 카드에서 멈추는 시간). aurora.kinds = 오로라의 띠 수와 색(등급별, blessed는 축복받은 재료). 시간은 ms.",
+    "special": { "grades": ["heroic", "legendary", "mythic"], "blessed": true },
+    "deckAt": [2, 11, 21],
+    "deal": { "maxCards": 6, "everyMs": 90, "ms": 420 },
+    "discardMs": 170,
+    "riseMs": 190,
+    "chargeMs": 460,
+    "shakeDeg": 2.2,
+    "liftPct": 4,
+    "flipMs": 420,
+    "flashMs": 640,
+    "sparks": { "normal": 8, "special": 20, "ms": [450, 950], "spreadPct": [55, 125] },
+    "specialHoldMs": 450,
+    "all": { "stepMs": 230, "swapMs": 140, "specialHoldMs": 900 },
+    "aurora": {
+      "alpha": 0.92,
+      "blurPx": 11,
+      "swaySec": [3.2, 5.8],
+      "kinds": {
+        "heroic": { "bands": 4, "colors": ["#b98af2", "#7f9cff", "#e3b5ff"] },
+        "legendary": { "bands": 5, "colors": ["#e0a44a", "#ffd76a", "#ff8a3c"] },
+        "mythic": { "bands": 7, "colors": ["#e5564c", "#ff8a3c", "#ffd76a", "#ff5fa2", "#b98af2"] },
+        "blessed": { "bands": 4, "colors": ["#ffd76a", "#fff3c4", "#ffb84d"] }
+      }
+    }
+  },
   "blessFx": { "name": "축복의 금빛 가루", "perSec": 3, "perBless": 0.6, "maxPerSec": 7, "hues": [44, 52], "size": [4.5, 9], "lifeSec": [1.4, 2.4] },
   "bursts": { "heat": 22, "hit": 18, "success": 70, "stay": 14, "steam": 10, "down": 12, "wisp": 12, "destroy": 64, "awaken": 50 }
 }

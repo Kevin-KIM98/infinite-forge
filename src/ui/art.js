@@ -3,7 +3,8 @@
 const url = (name) => new URL(`../../assets/img/${name}.webp`, import.meta.url).href;
 
 export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), hammer: url('fx_hammer'), cardBack: url('card_back'), items: url('icons_items') };
-export const loaded = { bg: false, hit: false, cardBack: false, items: false, parts: {} }; // parts의 이름은 그림 파일 이름(item_sword, item_sword_f1 …)
+export const cardFrontUrl = (grade) => url('card_front_' + grade); // 카드 앞면: 등급별 1장(card_front_common …)
+export const loaded = { bg: false, hit: false, cardBack: false, items: false, parts: {}, cardFront: {} }; // parts의 이름은 그림 파일 이름(item_sword, item_sword_f1 …)
 
 const PART_IDS = ['sword', 'spear', 'bow', 'staff', 'helmet', 'armor', 'gloves', 'boots'];
 const PART_SHAPE = { sword: 'long', spear: 'long top', staff: 'long top', bow: 'tilt' }; // 나머지는 똑바로. top = 머리 쪽이 넓어지는 무기(넓은 형태는 덜 기울여 그린다)
@@ -44,6 +45,7 @@ export function preloadImages(onChange) {
   load(IMG.hit, () => { loaded.hit = true; });
   load(IMG.cardBack, () => { loaded.cardBack = true; });
   load(IMG.items, () => { loaded.items = true; });
+  for (const g of Object.keys(GRADE_COLOR)) load(cardFrontUrl(g), () => { loaded.cardFront[g] = true; });
   for (const id of PART_IDS) loadPart(partImage(id, 0));
 }
 

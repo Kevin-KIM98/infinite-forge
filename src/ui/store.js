@@ -79,7 +79,9 @@ let dayJob = null;
 export function ensureToday() {
   dayJob ||= (async () => {
     const s = app.state;
-    let changed = refreshCards(s.cards, Date.now(), app.C) > 0;
+    const gained = refreshCards(s.cards, Date.now(), app.C);
+    if (gained > 0) app.refilled = (app.refilled || 0) + gained; // 카드 화면이 "카드 생성" 연출에 쓴다(기획서 5-1-1)
+    let changed = gained > 0;
     if (app.canRoll && (s.fair.day !== today() || !s.fair.serverSeed)) {
       await startDay();
       changed = true;

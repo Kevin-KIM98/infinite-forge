@@ -164,3 +164,20 @@ export function nextEffectLevel(level, cfg) {
     : cfg.shapeFromLevel + (Math.floor((level - cfg.shapeFromLevel) / cfg.shapeEvery) + 1) * cfg.shapeEvery;
   return next ? Math.min(next, shapeNext) : shapeNext;
 }
+
+/**
+ * 카드의 오로라(기획서 5-1-1). 특수 카드(정해진 등급, 또는 축복받은 재료)면 { bands, colors, kinds }, 아니면 null.
+ * card = { grade, blessed }, cardFx = data/effects.json의 card. 뒤집힌 뒤의 겉모습만 정한다(확률·판정과 무관).
+ * 등급과 축복이 겹치면 띠 수는 큰 쪽, 색은 등급 색 뒤에 금빛을 잇는다.
+ */
+export function cardAurora(card, cardFx) {
+  const sp = cardFx.special, kinds = [];
+  if (sp.grades.includes(card.grade) && cardFx.aurora.kinds[card.grade]) kinds.push(card.grade);
+  if (sp.blessed && card.blessed && cardFx.aurora.kinds.blessed) kinds.push('blessed');
+  if (!kinds.length) return null;
+  const list = kinds.map((k) => cardFx.aurora.kinds[k]);
+  return { kinds, bands: Math.max(...list.map((k) => k.bands)), colors: list.flatMap((k) => k.colors) };
+}
+
+/** 남은 장수에 따른 카드 더미의 겹 수(맨 위 카드 아래로 보이는 겹) */
+export const deckLayers = (left, cardFx) => cardFx.deckAt.filter((n) => left >= n).length;

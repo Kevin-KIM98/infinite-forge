@@ -7,11 +7,11 @@ import { blessedId, isBlessedId, baseId, blessChance, isBlessedRoll, blessedName
 import { rollAwaken, applyAwaken, itemStat, awakenTypeOf } from '../src/logic/awaken.js';
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
 import { previewAttempt, attemptEnhance, canAddItem, canUseBlessedStone, awakenPpmFor } from '../src/logic/attempt.js';
-import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
+import { dayIndex, dayLabel, msUntilNextDay, refreshCards, refillMinutes, refillIndex, msUntilNextRefill } from '../src/logic/daily.js';
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, deckLayers } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, optionTag, blessTag, cardLabels, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
 import { rankPoints, rankIndexOf, rankOf, rankedStat } from '../src/logic/rank.js';
@@ -222,23 +222,58 @@ console.log('\n[7] 강화 한 번(화면이 쓰는 함수): 미리 본 확률 = 
   }
 }
 
-console.log('\n[8] 하루 카드 수: 한국 시간 자정에 충전, 3일치까지만 쌓임');
+console.log('\n[8] 카드 충전: 정해진 간격마다 들어오고, 3번 치까지만 쌓임(기획서 5-1)');
 {
   const t = (iso) => Date.parse(iso);
   check('한국 시간 23:59와 00:00은 다른 날', dayIndex(t('2027-01-01T14:59:59Z')) + 1 === dayIndex(t('2027-01-01T15:00:00Z')));
   check('날짜 표시가 한국 날짜', dayLabel(dayIndex(t('2027-01-01T15:00:00Z'))) === '2027-01-02');
   check('자정까지 남은 시간', msUntilNextDay(t('2027-01-01T14:59:00Z')) === 60000);
+  // 정식 규칙: 하루 1번(간격 1440분)
+  const CD = { ...C, refillMinutes: 1440 };
+  check('간격이 하루면 충전 칸 번호 = 날짜 번호, 남은 시간 = 자정까지', refillIndex(t('2027-01-01T03:00:00Z'), CD) === dayIndex(t('2027-01-01T03:00:00Z')) && msUntilNextRefill(t('2027-01-01T14:59:00Z'), CD) === 60000
+    && refillMinutes({}) === 1440 && refillMinutes({ refillMinutes: 0 }) === 1440 && refillMinutes({ refillMinutes: 2.5 }) === 1440);
   const cards = { left: 0, day: null };
-  check(`처음이면 하루치 ${C.dailyCards}장`, refreshCards(cards, t('2027-01-01T03:00:00Z'), C) === C.dailyCards && cards.left === C.dailyCards);
-  check('같은 날 다시 확인해도 늘지 않음', refreshCards(cards, t('2027-01-01T10:00:00Z'), C) === 0 && cards.left === C.dailyCards);
+  check(`하루 간격: 처음이면 한 번 치 ${C.dailyCards}장`, refreshCards(cards, t('2027-01-01T03:00:00Z'), CD) === C.dailyCards && cards.left === C.dailyCards);
+  check('하루 간격: 같은 날 다시 확인해도 늘지 않음', refreshCards(cards, t('2027-01-01T10:00:00Z'), CD) === 0 && cards.left === C.dailyCards);
   cards.left = 0;
-  check('다 뽑으면 그날은 0장(잠김)', refreshCards(cards, t('2027-01-01T14:59:59Z'), C) === 0 && cards.left === 0);
-  check('자정이 지나면 다시 하루치', refreshCards(cards, t('2027-01-01T15:00:00Z'), C) === C.dailyCards && cards.left === C.dailyCards);
-  check('안 뽑고 하루 더 지나면 2일치', refreshCards(cards, t('2027-01-02T15:00:01Z'), C) === C.dailyCards && cards.left === 2 * C.dailyCards);
-  refreshCards(cards, t('2027-01-20T15:00:01Z'), C);
-  check(`오래 안 들어와도 ${C.maxStoredDays}일치(${C.dailyCards * C.maxStoredDays}장)까지만`, cards.left === C.dailyCards * C.maxStoredDays);
+  check('하루 간격: 다 뽑으면 그날은 0장(잠김)', refreshCards(cards, t('2027-01-01T14:59:59Z'), CD) === 0 && cards.left === 0);
+  check('하루 간격: 자정이 지나면 다시 한 번 치', refreshCards(cards, t('2027-01-01T15:00:00Z'), CD) === C.dailyCards && cards.left === C.dailyCards);
+  check('하루 간격: 안 뽑고 하루 더 지나면 2번 치', refreshCards(cards, t('2027-01-02T15:00:01Z'), CD) === C.dailyCards && cards.left === 2 * C.dailyCards);
+  refreshCards(cards, t('2027-01-20T15:00:01Z'), CD);
+  check(`하루 간격: 오래 안 들어와도 ${C.maxStoredDays}번 치(${C.dailyCards * C.maxStoredDays}장)까지만`, cards.left === C.dailyCards * C.maxStoredDays);
   const d = cards.day;
-  check('시계를 과거로 돌려도 더 주지 않음', refreshCards(cards, t('2027-01-05T00:00:00Z'), C) === 0 && cards.day === d);
+  check('하루 간격: 시계를 과거로 돌려도 더 주지 않음', refreshCards(cards, t('2027-01-05T00:00:00Z'), CD) === 0 && cards.day === d);
+
+  // 지금 데이터의 간격(테스트 설정 10분)
+  const every = refillMinutes(C), stepMs = every * 60000, cap = C.dailyCards * C.maxStoredDays;
+  check(`데이터: 충전 간격은 ${every}분(1분 이상의 정수)이고 하루를 나누어떨어뜨린다`, Number.isInteger(C.refillMinutes) && every >= 1 && 1440 % every === 0);
+  const base = t('2027-01-01T15:00:00Z'); // 한국 시간 자정 = 충전 칸의 시작
+  check('충전 시각은 한국 시간 자정부터 간격만큼씩 끊은 시각이다', refillIndex(base, C) === refillIndex(base - 1, C) + 1 && refillIndex(base + stepMs - 1, C) === refillIndex(base, C) && refillIndex(base + stepMs, C) === refillIndex(base, C) + 1);
+  check('다음 충전까지 남은 시간', msUntilNextRefill(base, C) === stepMs && msUntilNextRefill(base + stepMs - 1000, C) === 1000 && msUntilNextRefill(base + 1, C) === stepMs - 1);
+  const c2 = { left: 0, day: null };
+  check(`처음이면 한 번 치 ${C.dailyCards}장`, refreshCards(c2, base + 1000, C) === C.dailyCards && c2.left === C.dailyCards && c2.every === every);
+  check('같은 칸 안에서는 다시 확인해도 늘지 않음', refreshCards(c2, base + stepMs - 1, C) === 0 && c2.left === C.dailyCards);
+  c2.left = 0;
+  check('다 뽑으면 다음 충전까지 0장', refreshCards(c2, base + stepMs - 1, C) === 0 && c2.left === 0);
+  check(`간격(${every}분)이 지나면 다시 ${C.dailyCards}장`, refreshCards(c2, base + stepMs, C) === C.dailyCards && c2.left === C.dailyCards);
+  check('안 뽑고 한 칸 더 지나면 2번 치', refreshCards(c2, base + 2 * stepMs + 5, C) === C.dailyCards && c2.left === 2 * C.dailyCards);
+  check(`오래 지나도 ${cap}장까지만(한꺼번에 많이 지나도 같다)`, refreshCards(c2, base + 500 * stepMs, C) === C.dailyCards && c2.left === cap && refreshCards({ left: 3, day: refillIndex(base, C), every }, base + 100000 * stepMs, C) === cap - 3);
+  const d2 = c2.day;
+  check('시계를 과거로 돌려도 더 주지 않음', refreshCards(c2, base, C) === 0 && c2.day === d2 && c2.left === cap);
+  let sum = 0; const c3 = { left: 0, day: null };
+  for (let k = 0; k < 6; k++) { sum += refreshCards(c3, base + k * stepMs + 7, C); c3.left = 0; }
+  check('칸마다 꼬박꼬박 받으면 칸 수 × 한 번 치만큼만 받는다(더도 덜도 아님)', sum === 6 * C.dailyCards);
+
+  // 간격 숫자가 바뀔 때: 저장이 이어진다
+  const old = { left: 4, day: dayIndex(base + 3600000) }; // 하루 간격이던 때의 저장(every 없음), 그날 이미 받음
+  const got = refreshCards(old, base + 3600000, C);
+  check('하루 간격이던 저장을 짧은 간격으로 열면: 그날 자정부터 지난 칸만큼 받는다(상한까지)', every === 1440 ? got === 0 : (got === Math.min(cap, 4 + Math.min(Math.floor(3600000 / stepMs), C.maxStoredDays) * C.dailyCards) - 4 && old.every === every && old.day === refillIndex(base + 3600000, C)));
+  const back = { left: 0, day: refillIndex(base + 3600000, C), every };
+  check('짧은 간격의 저장을 하루 간격으로 되돌리면: 그날은 더 안 주고, 다음 날 자정에 준다(막히지 않는다)', refreshCards(back, base + 2 * 3600000, CD) === 0 && back.every === 1440 && back.day === dayIndex(base)
+    && refreshCards(back, base + 86400000, CD) === C.dailyCards);
+  const st2 = newState(); refreshCards(st2.cards, base, C);
+  const re = parse(serialize(st2));
+  check('저장했다 불러와도 충전 기록(칸 번호·간격)이 남는다', re && re.cards.day === st2.cards.day && re.cards.every === every && refreshCards(re.cards, base + 1, C) === 0);
 }
 
 console.log('\n[9] 가방·카드 받기·제작·저장');
@@ -1167,6 +1202,27 @@ console.log('\n[갑옷 숨김] 갑옷 4부위는 가려 두되 지우지 않는�
   const gv = graveView(gs, 'new', Q), gAll = graveView(gs, 'new'), gBack = graveView(gs, 'level', QA);
   check('묘지: 숨긴 부위의 기록은 빠지고(요약도 무기만), 저장에는 남아 숨김을 떼면 돌아온다', gv.count === 1 && gv.best === 15 && gv.list[0].part === 'sword' && gAll.count === 2 && gBack.count === 2 && gBack.best === 30 && gs.graveyard.length === 2);
   check('숨김은 확률과 무관하다: 갑옷의 강화 확률·각성 판정 코드는 그대로다', JSON.stringify(previewAttempt({ ...helmet }, E, M)) === JSON.stringify(previewAttempt({ ...helmet, slot: 'weapon', part: 'sword' }, E, M)) && M.specials.armor.length > 0);
+}
+
+console.log('\n[카드 연출] 오로라가 붙는 카드와 카드 더미는 데이터대로이고, 확률과 무관하다(기획서 5-1-1, v0.26)');
+{
+  const K = F.card, ids = C.grades.map((g) => g.id);
+  check('데이터: 특수 등급은 실제 카드 등급이고, 그 등급마다 오로라 색과 띠 수가 있다', K.special.grades.length > 0 && K.special.grades.every((g) => ids.includes(g) && K.aurora.kinds[g] && K.aurora.kinds[g].bands >= 1 && K.aurora.kinds[g].colors.length >= 1)
+    && K.aurora.kinds.blessed && K.special.grades.join() === 'heroic,legendary,mythic' && K.special.blessed === true);
+  check('보통 카드(일반·고급·희귀)는 오로라가 없다', ['common', 'uncommon', 'rare'].every((g) => cardAurora({ grade: g, blessed: false }, K) === null));
+  check('영웅·전설·신화 카드는 오로라가 있고, 등급이 높을수록 띠가 많다', K.special.grades.every((g) => { const a = cardAurora({ grade: g, blessed: false }, K); return a && a.kinds.join() === g && a.bands === K.aurora.kinds[g].bands && a.colors.join() === K.aurora.kinds[g].colors.join(); })
+    && K.aurora.kinds.heroic.bands < K.aurora.kinds.legendary.bands && K.aurora.kinds.legendary.bands < K.aurora.kinds.mythic.bands);
+  const b0 = cardAurora({ grade: 'common', blessed: true }, K), b1 = cardAurora({ grade: 'legendary', blessed: true }, K);
+  check('축복받은 재료의 카드는 등급과 상관없이 금빛 오로라가 있다', b0 && b0.kinds.join() === 'blessed' && b0.bands === K.aurora.kinds.blessed.bands);
+  check('등급과 축복이 겹치면: 띠 수는 큰 쪽, 색은 등급 색 뒤에 금빛', b1 && b1.kinds.join() === 'legendary,blessed' && b1.bands === Math.max(K.aurora.kinds.legendary.bands, K.aurora.kinds.blessed.bands)
+    && b1.colors.join() === [...K.aurora.kinds.legendary.colors, ...K.aurora.kinds.blessed.colors].join());
+  check('데이터에서 끄면 꺼진다(축복 제외, 등급 목록 비움)', cardAurora({ grade: 'common', blessed: true }, { ...K, special: { grades: [], blessed: false } }) === null && cardAurora({ grade: 'mythic', blessed: false }, { ...K, special: { grades: [], blessed: true } }) === null);
+  check('카드 더미의 겹: 남은 장수가 많을수록 두껍고, 1장 이하면 겹이 없다', deckLayers(0, K) === 0 && deckLayers(1, K) === 0 && deckLayers(K.deckAt[0], K) === 1 && deckLayers(K.deckAt[K.deckAt.length - 1], K) === K.deckAt.length
+    && K.deckAt.every((n, i) => i === 0 || n > K.deckAt[i - 1]) && K.deckAt.length <= 3);
+  check('연출 숫자가 모두 0보다 큰 수다', [K.discardMs, K.riseMs, K.chargeMs, K.flipMs, K.flashMs, K.specialHoldMs, K.all.stepMs, K.all.swapMs, K.all.specialHoldMs, K.deal.maxCards, K.deal.everyMs, K.deal.ms, K.sparks.normal, K.sparks.special].every((n) => Number.isFinite(n) && n > 0));
+  // 연출 데이터는 판정에 쓰이지 않는다: 같은 숫자면 카드 결과가 같다
+  const r1 = drawCard(C, 123456, 654321), r2 = drawCard(C, 123456, 654321);
+  check('카드 판정은 연출 데이터를 쓰지 않는다(같은 숫자 → 같은 카드, 판정 함수가 받는 것은 카드 데이터뿐)', JSON.stringify(r1) === JSON.stringify(r2) && drawCard.length <= 5);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

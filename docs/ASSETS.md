@@ -26,7 +26,8 @@
 | 축복받은 재료의 금빛 표시 | 카드 앞면의 금빛과 빛 줄기, 가방·목록의 금빛 줄과 "축복 n" 이름표, 장비의 금빛 가루와 금색 이름(기획서 5-9, v0.23) | 코드(CSS, src/ui/fx.js) | - | 완료(2027-01-02) — 그림 파일 없이 코드로 그림. 가루 숫자는 data/effects.json의 blessFx |
 | 등급 표시(F~SSS) | 장비 이름 앞의 작은 딱지(v0.21) | 코드(CSS) | - | 완료(2027-01-02) — 색은 data/ranks.json |
 | card_back | 카드 뒷면 | assets/img/card_back.webp | 480×720 | 완료(2027-01-01) |
-| card_front | 카드 앞면 | 코드 | - | 지금은 등급 색 테두리 + 도형 자리표시 |
+| card_front_등급 (6장) | 카드 앞면 틀: 일반(쇠·가죽)·고급(청동·옥)·희귀(푸른 강철·사파이어)·영웅(은·자수정)·전설(금·호박)·신화(흑요석·루비). 위쪽 이름판에 등급, 가운데 칸에 아이콘·개수, 아래 판에 재료 이름을 코드가 얹는다 | assets/img/card_front_common.webp 외 5장 | 480×720, 44~62KB(합 0.3MB) | 완료(2027-01-02) — 그림이 없으면 등급 색 테두리의 도형 카드 |
+| 카드 연출(생성·뽑기·오로라) | 카드 더미, 내려앉는 카드, 떨림과 모이는 빛, 뒤집힐 때의 빛·불티, 특수 카드의 오로라 띠(기획서 5-1-1) | 코드(CSS + src/ui/cards.js) | 파일 없음 | 완료(2027-01-02) — 숫자는 data/effects.json의 card |
 | icons_items | 강화 아이템 6종 아이콘(가루·망치·불씨·불꽃·부적·못, 가로 3 × 세로 2 한 장) | assets/img/icons_items.webp | 480×320 | 완료(2027-01-01) |
 | icon_material | 나머지 재료 11종 아이콘(금속 5·강화석·룬 4·옵션 보석) | - | 128×128 | 필요 — 지금은 색 도형(속성 룬은 속성 색 동그라미에 첫 글자) |
 | fx_enhance | 강화 성공·유지·하락·파괴·각성 연출, 장비 이펙트(입자) | 코드 | - | 완료(7단계) — 이미지 없이 코드로 그림(src/ui/fx.js, data/effects.json) |
@@ -56,6 +57,16 @@
 
 **card_back** — 2:3
 > Photorealistic ornate fantasy trading card back, flat straight-on view, the card design fills the entire frame edge to edge with no background and no perspective. Dark worn leather surface with an embossed antique bronze border and corner ornaments, and in the center a round bronze emblem showing an anvil with a crossed hammer and flames. Warm ember-orange glow in the engraved lines, rich texture, symmetrical design. No text, no letters, no numbers, no watermark, no logos.
+
+**card_front_등급 (6장)** — 2:3, 항목당 1장. 생성 후 480×720으로 축소(배경 제거 없음). 공통 문구의 [ ] 두 곳만 등급마다 바꿈
+> Photorealistic ornate fantasy trading card front frame, flat straight-on view, the card design fills the entire frame edge to edge with no background and no perspective. [테두리]. Layout: a small blank [금속] nameplate banner at the top center, a large empty recessed central panel of plain [가운데 칸] taking most of the card, and a wide blank [금속] plate across the bottom. All plates and the central panel are completely empty. Soft even lighting, no text, no letters, no numbers, no symbols, no watermark, no logos, no characters, no items.
+- common: Worn dark forged iron border with rivets and simple hammered corner plates, muted gray-brown tones / iron / dark brown leather
+- uncommon: Aged bronze border with green patina, green jade inlays and leaf-scroll corner ornaments, emerald green tones / bronze / very dark green leather
+- rare: Polished blue steel border with engraved filigree, faceted sapphire gems set in the four corners, deep blue tones / steel / very dark navy blue velvet
+- heroic: Dark polished silver border with elaborate engraved scrollwork, clusters of violet amethyst crystals set in the four corners, rich purple tones / silver / very dark purple velvet
+- legendary: Lavish polished gold border with deep baroque filigree, glowing amber gems set in the four corners, a small golden sunburst crest above the top banner, warm gold and orange tones / gold / very dark warm brown velvet
+- mythic: Black obsidian border carved like dragon scales with glowing molten red-gold veins running through it, large blood-red rubies set in the four corners, a small flaming crown crest above the top banner, intense crimson tones / dark-gold / very dark crimson velvet
+- 이름판의 위치가 그림마다 조금 달라, 글자 자리는 등급별로 맞춰 두었다(src/ui/screens.css의 `.card-front[data-grade=…]`). 그림을 다시 만들면 이 자리도 다시 맞춰야 한다
 
 **fx_hammer** — 9:16. 생성 후 배경 제거 → 망치만 잘라 높이 560으로 축소. 머리가 위, 때리는 면이 왼쪽을 보게(코드가 이 방향을 기준으로 돌린다 — `data/effects.json`의 `sequence.hammer`)
 > Photorealistic medieval blacksmith forging hammer, product photograph, exact side view. The hammer stands perfectly vertical: heavy dark forged steel cross-peen head at the top with its flat striking face pointing to the left, worn scuffed steel with soot marks, long straight hickory wooden handle pointing straight down, slightly darkened from use. The whole hammer is visible and centered with margin around it. Soft even studio lighting, plain solid light gray background, no cast shadow, no hands, no text, no watermark, no logos.

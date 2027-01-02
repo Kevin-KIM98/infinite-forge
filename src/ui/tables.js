@@ -3,11 +3,21 @@
 import { PPM, baseProbs, formatPpm } from '../logic/enhance.js';
 import { itemChances, blessedChances } from '../logic/cards.js';
 import { STONE, materialGrades, openParts } from '../logic/bag.js';
+import { refillMinutes } from '../logic/daily.js';
 import { blessedId } from '../logic/bless.js';
 import { optionSum, valueChances } from '../logic/option.js';
 import { app } from './store.js';
 import { GRADE_COLOR } from './art.js';
 import { effectText } from './items.js';
+
+/**
+ * 카드 충전 간격을 글로(기획서 5-1). daily = 정식 규칙(하루 1번)인가, when = "매일 자정(한국 시간)에" / "10분마다"
+ */
+export function refillWords(C) {
+  const m = refillMinutes(C);
+  if (m === 1440) return { daily: true, when: '매일 자정(한국 시간)에' };
+  return { daily: false, when: (m % 60 === 0 ? `${m / 60}시간` : `${m}분`) + '마다' };
+}
 
 const hasSlot = (slot) => openParts(app.Q).some((p) => p.slot === slot);
 

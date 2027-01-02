@@ -48,7 +48,7 @@
 .card-left span { color: var(--muted); font-size: 15px; }
 .card-head .note { margin-top: 6px; }
 .card-stage { display: flex; justify-content: center; padding: 6px 0; perspective: 900px; }
-.card { width: 188px; aspect-ratio: 2 / 3; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 14px; }
+.card { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 14px; }
 .card:disabled { cursor: default; }
 .card:disabled:not(.flipped) { opacity: 0.45; }
 .card-inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.42s cubic-bezier(0.2, 0.7, 0.2, 1); }
@@ -60,8 +60,6 @@
 }
 .card-back { display: grid; place-items: center; background: repeating-linear-gradient(45deg, #3a2417 0 10px, #2c1b11 10px 20px); border: 2px solid #8a5a18; }
 .card-back-ph { color: var(--accent); font-weight: 700; letter-spacing: 0.2em; }
-.card.has-img .card-back { background: var(--back-img) center / cover no-repeat; border: 0; }
-.card.has-img .card-back-ph { display: none; }
 .card-front {
   transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   background: radial-gradient(90% 70% at 50% 40%, color-mix(in srgb, var(--grade, #9a9185) 34%, #1b1511) 0%, #1b1511 100%);
@@ -132,7 +130,6 @@
 @media (max-height: 700px) {
   .tabs button { min-height: 50px; }
   #app { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
-  .card { width: 150px; }
   .card-left b { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -253,3 +250,80 @@
 .mat-list > li.blessed .mat-name { color: #ffe08a; font-weight: 700; }
 .mat-list > li.blessed .mat-name::before { content: "✦"; font-size: 0.8em; margin-right: 0.25em; color: #ffe9a8; }
 @media (prefers-reduced-motion: reduce) { .card-front.blessed::after { animation: none; } }
+
+/* ───────────── 카드 화면의 연출(기획서 5-1-1). 숫자는 data/effects.json의 card ───────────── */
+.card-stage { padding: 26px 0 18px; perspective: none; }
+.card-wrap { --cw: 188px; position: relative; width: var(--cw); aspect-ratio: 2 / 3; }
+.card-wrap > .card { position: relative; z-index: 2; width: 100%; height: 100%; display: block; perspective: 900px; }
+.card-inner { transition-duration: var(--flip-ms, 0.42s); }
+.card.no-tr .card-inner { transition: none; }
+.card:disabled:not(.flipped).drawing { opacity: 1; }
+.card-wrap.has-img .card-back { background: var(--back-img) center / cover no-repeat; border: 0; }
+.card-wrap.has-img .card-back-ph { display: none; }
+
+/* 카드 더미: 남은 장수에 따라 겹이 보인다 */
+.card-deck { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.card-deck i { position: absolute; inset: 0; border-radius: 14px; background: repeating-linear-gradient(45deg, #3a2417 0 10px, #2c1b11 10px 20px); border: 1px solid #5a3b14; box-shadow: 0 0 0 1px #00000088, 0 6px 14px rgba(0, 0, 0, 0.5); filter: brightness(0.66); }
+.card-wrap.has-img .card-deck i { background: var(--back-img) center / cover no-repeat; border: 0; }
+.card-deck i:nth-child(1) { transform: translate(4px, 5px); }
+.card-deck i:nth-child(2) { transform: translate(8px, 10px); filter: brightness(0.5); }
+.card-deck i:nth-child(3) { transform: translate(12px, 15px); filter: brightness(0.4); }
+.card-deck i[hidden] { display: none; }
+
+/* 카드 생성: 내려앉는 카드와 내려앉은 뒤의 빛 */
+.card-ghost { position: absolute; inset: 0; z-index: 3; border-radius: 14px; pointer-events: none; opacity: 0;
+  background: repeating-linear-gradient(45deg, #3a2417 0 10px, #2c1b11 10px 20px); box-shadow: 0 0 22px #ffd9a0aa, 0 10px 22px rgba(0, 0, 0, 0.55); }
+.card-wrap.has-img .card-ghost { background: var(--back-img) center / cover no-repeat; }
+.card-wrap.dealt > .card { animation: card-dealt 0.9s ease-out; }
+@keyframes card-dealt { 0%, 40% { filter: none; } 60% { filter: brightness(1.45) drop-shadow(0 0 14px #ffd9a0); } 100% { filter: none; } }
+
+/* 뒤집히는 순간의 빛과 불티 */
+.card-flash { position: absolute; inset: -34%; z-index: 4; pointer-events: none; opacity: 0; border-radius: 50%; mix-blend-mode: screen;
+  background: radial-gradient(closest-side, #fff 0%, color-mix(in srgb, var(--c, #fff1d0) 80%, #fff) 22%, color-mix(in srgb, var(--c, #fff1d0) 55%, transparent) 48%, transparent 72%); }
+.card-fxbox { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.card-fxbox i { position: absolute; left: 50%; top: 50%; border-radius: 50%; background: var(--c, #fff); box-shadow: 0 0 8px 2px var(--c, #fff); }
+
+/* 특수 카드의 오로라: 카드 뒤에서 일렁이는 빛의 띠 */
+.card-aurora { position: absolute; inset: -20% -24% -8%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s ease; }
+.card-aurora.on { opacity: var(--aurora-a, 0.9); }
+.card-aurora i { position: absolute; bottom: 0; width: 32%; border-radius: 50% 50% 40% 40% / 60% 60% 30% 30%; mix-blend-mode: screen; transform-origin: 50% 100%; will-change: transform, opacity;
+  background: linear-gradient(to top, transparent 0%, color-mix(in srgb, var(--c) 75%, transparent) 22%, var(--c) 46%, color-mix(in srgb, var(--c2) 80%, transparent) 72%, transparent 100%);
+  animation: aurora-sway 4s ease-in-out infinite alternate; }
+@keyframes aurora-sway {
+  0% { transform: translateX(-14%) skewX(-9deg) scaleY(0.86); opacity: 0.5; }
+  50% { transform: translateX(6%) skewX(5deg) scaleY(1.04); opacity: 1; }
+  100% { transform: translateX(16%) skewX(11deg) scaleY(0.92); opacity: 0.62; }
+}
+.card-wrap.special .card-front { box-shadow: 0 0 0 1px color-mix(in srgb, var(--grade) 70%, #fff) inset, 0 0 22px color-mix(in srgb, var(--grade) 75%, transparent), 0 8px 20px rgba(0, 0, 0, 0.55); }
+.card-wrap.still .card-aurora i, .card-wrap.still.dealt > .card { animation: none; }
+@media (prefers-reduced-motion: reduce) { .card-aurora i, .card-wrap.dealt > .card { animation: none; } }
+
+/* 카드 앞면: 등급별 실사 그림 위에 등급·재료·개수를 얹는다. 그림이 없으면 위의 도형 카드 그대로 */
+.cf-mid { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.card-front.has-img { background: #14100c var(--front-img) center / cover no-repeat; border: 0; justify-content: center; gap: 0; }
+.card-front.has-img .cf-grade { top: var(--top-y, 9%); translate: 0 -50%; font-size: calc(var(--cw) * 0.074); color: #1c140b; text-shadow: 0 1px 0 #ffffff66; letter-spacing: 0.14em; }
+.card-front.has-img .cf-mid { position: absolute; left: 0; right: 0; top: 47%; translate: 0 -50%; gap: calc(var(--cw) * 0.06); }
+.card-front.has-img .cf-icon { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
+.card-front.has-img .cf-qty { font-size: calc(var(--cw) * 0.115); font-weight: 800; color: #fff7e6; text-shadow: 0 2px 6px #000, 0 0 12px color-mix(in srgb, var(--grade) 70%, transparent); }
+.card-front.has-img .cf-name { position: absolute; left: 12%; right: 12%; top: var(--bottom-y, 86%); translate: 0 -50%; text-align: center; white-space: nowrap;
+  font-size: calc(var(--cw) * 0.084); color: #1c140b; text-shadow: 0 1px 0 #ffffff66; }
+.card-front.has-img .cf-name.long { font-size: calc(var(--cw) * 0.066); letter-spacing: -0.04em; }
+.card-front[data-grade="common"] { --top-y: 8.4%; --bottom-y: 87%; }
+.card-front[data-grade="uncommon"] { --top-y: 8.9%; --bottom-y: 86.6%; }
+.card-front[data-grade="rare"] { --top-y: 9.6%; --bottom-y: 87%; }
+.card-front[data-grade="heroic"] { --top-y: 13.6%; --bottom-y: 85.2%; }
+.card-front[data-grade="legendary"] { --top-y: 13.3%; --bottom-y: 84.8%; }
+.card-front[data-grade="mythic"] { --top-y: 13.6%; --bottom-y: 84.5%; }
+.card-front.has-img[data-grade="common"] .cf-grade, .card-front.has-img[data-grade="common"] .cf-name { color: #efe6d8; text-shadow: 0 1px 2px #000; }
+.cf-icon.photo { width: calc(var(--cw) * 0.44); height: calc(var(--cw) * 0.44); border-radius: 14px; background-color: transparent; box-shadow: 0 0 0 2px color-mix(in srgb, var(--grade) 70%, #000), 0 6px 14px rgba(0, 0, 0, 0.6); }
+/* 축복받은 재료: 그림 카드에서는 금빛 테두리와 빛 줄기, 금색 개수 */
+.card-front.has-img.blessed { background: #14100c var(--front-img) center / cover no-repeat; box-shadow: 0 0 0 2px #ffd76a inset, 0 0 26px #ffd76aaa, 0 0 60px #ffb84d66; }
+.card-front.has-img.blessed .cf-name { color: #1c140b; text-shadow: 0 0 6px #fff3c4, 0 1px 0 #fff8; }
+.card-front.has-img.blessed[data-grade="common"] .cf-name { color: #ffe9a8; text-shadow: 0 0 8px #ffd76a, 0 1px 2px #000; }
+.card-front.has-img.blessed .cf-qty { color: #ffe9a8; text-shadow: 0 2px 6px #000, 0 0 14px #ffd76a; }
+@media (max-height: 700px) {
+  .card-wrap { --cw: 150px; }
+  .card-stage { padding: 20px 0 14px; }
+}
+.card-tools { display: grid; gap: 6px; }
+.card-tools[hidden] { display: none; }

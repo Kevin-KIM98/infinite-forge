@@ -128,26 +128,35 @@
   <!-- 카드 뽑기 -->
   <section class="screen" id="screenCards" hidden>
     <section class="panel card-head">
-      <h2>오늘의 카드</h2>
+      <h2 id="cardsTitle">오늘의 카드</h2>
       <p class="card-left"><b id="cardsLeft">-</b><span>장 남음</span></p>
       <p class="note" id="cardsRule"></p>
     </section>
 
     <div class="card-stage">
-      <button class="card" id="card" type="button" aria-label="카드 한 장 뽑기">
-        <span class="card-inner">
-          <span class="card-face card-back" aria-hidden="true"><span class="card-back-ph">카드</span></span>
-          <span class="card-face card-front" id="cardFront">
-            <span class="cf-grade" id="cfGrade"></span>
-            <span class="cf-icon" id="cfIcon" aria-hidden="true"></span>
-            <span class="cf-name" id="cfName"></span>
-            <span class="cf-qty" id="cfQty"></span>
+      <div class="card-wrap" id="cardWrap">
+        <span class="card-aurora" id="cardAurora" aria-hidden="true"></span>
+        <span class="card-deck" id="cardDeck" aria-hidden="true"><i></i><i></i><i></i></span>
+        <button class="card" id="card" type="button" aria-label="카드 한 장 뽑기">
+          <span class="card-inner">
+            <span class="card-face card-back" aria-hidden="true"><span class="card-back-ph">카드</span></span>
+            <span class="card-face card-front" id="cardFront">
+              <span class="cf-grade" id="cfGrade"></span>
+              <span class="cf-mid"><span class="cf-icon" id="cfIcon" aria-hidden="true"></span><span class="cf-qty" id="cfQty"></span></span>
+              <span class="cf-name" id="cfName"></span>
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
+        <span class="card-flash" id="cardFlash" aria-hidden="true"></span>
+        <span class="card-fxbox" id="cardFxBox" aria-hidden="true"></span>
+      </div>
     </div>
     <p class="hint" id="cardHint" aria-live="polite"></p>
     <button class="ghost" id="drawAll" type="button">남은 카드 모두 뽑기</button>
+    <div class="card-tools" id="cardTools" hidden>
+      <p class="note">시험 도구: 연출만 미리 봅니다. 카드는 줄지 않고 재료도 들어오지 않습니다.</p>
+      <div class="chips" id="cardPreview"></div>
+    </div>
 
     <section class="panel" id="drawLogPanel" hidden>
       <h2>방금 뽑은 카드</h2>
