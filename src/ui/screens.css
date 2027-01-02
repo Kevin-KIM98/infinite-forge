@@ -88,6 +88,21 @@
 .item-list, .mat-list { list-style: none; margin: 0; padding: 0; }
 .item-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .item-list li:last-child { border-bottom: 0; }
+/* 장비 설명(기획서 5-2-2): 그림·이름을 누르면 그 줄 아래에 펼쳐진다 */
+.item-list li { flex-wrap: wrap; }
+.item-hint { margin: 0 0 4px; font-size: 12px; }
+.item-list button.item-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; }
+.item-open .item-text b::after { content: "›"; display: inline-block; margin-left: 6px; color: var(--muted); font-weight: 400; transition: rotate 0.15s; }
+.item-open[aria-expanded="true"] .item-text b::after { rotate: 90deg; }
+.item-more { flex: 0 0 100%; min-width: 0; padding: 8px 10px; margin: 0 0 6px; border-radius: 8px; background: #221b15; font-size: 13px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; word-break: keep-all; }
+.item-more p { margin: 0; padding: 5px 0; border-bottom: 1px solid #33291f; }
+.item-more p:last-child { border-bottom: 0; }
+.item-more p > b { display: inline-block; min-width: 0; margin-right: 2px; color: var(--text); font-weight: 600; }
+.item-more .im-probs span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item-more .im-probs [data-outcome="awaken"] { color: var(--accent); }
+.item-more small { display: block; font-size: 12px; opacity: 0.85; }
+.item-more .im-tip { font-size: 12px; }
+.item-more .rank-chip { vertical-align: 1px; }
 /* 묘지: 파괴된 장비 기록(가방 화면) */
 .grave-sort { padding: 0 12px 8px; }
 .grave-list { list-style: none; margin: 0; padding: 0 12px; }

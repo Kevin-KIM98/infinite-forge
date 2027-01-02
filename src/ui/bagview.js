@@ -10,6 +10,7 @@ import { elemTag } from './elements.js';
 import { optTag } from './options.js';
 import { optionTexts, optionSlots } from '../logic/option.js';
 import { usageLines } from './usage.js';
+import { bagInfoRows } from './iteminfo.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -20,6 +21,7 @@ let graveOrder = 'new', graveShown = GRAVE_PAGE;
 const graveOpen = new Set(); // 자세히 펼쳐 둔 줄(화면을 다시 그려도 유지)
 const matOpen = new Set();   // 용도 설명을 펼쳐 둔 재료
 let discardId = null;        // 폐기 확인 창에 올라 있는 장비(없으면 null)
+let infoOpenId = null;       // 설명을 펼쳐 둔 장비(한 번에 하나 — 기획서 5-2-2)
 
 /** 작은 장비 그림. look(장비의 모습)을 주면 그 형태의 그림에 테두리 빛·오라 색만 간단히 보여 준다. */
 function thumb(partId, metalId, partName, look = null) {
@@ -35,9 +37,25 @@ function renderItems() {
   const items = shownItems(state, app.Q); // 숨긴 부위(갑옷류)의 장비는 보이지 않는다(기획서 5-2)
   $('itemCount').textContent = items.length ? `${items.length}개` : '';
   $('itemEmpty').hidden = items.length > 0;
+  $('itemHint').hidden = items.length === 0;
+  if (!items.some((x) => x.id === infoOpenId)) infoOpenId = null; // 그 사이 장비가 없어졌으면(파괴·폐기) 접는다
   $('itemList').replaceChildren(...items.map((it) => {
     const li = document.createElement('li');
     const text = itemText(it);
+    // 그림과 이름을 누르면 설명이 그 줄 아래에 펼쳐진다(기획서 5-2-2). 보기 전용: 아무것도 바꾸지 않는다
+    const isOpen = infoOpenId === it.id;
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'item-open';
+    head.setAttribute('aria-expanded', String(isOpen));
+    head.setAttribute('aria-controls', `itemMore${it.id}`);
+    head.append(itemThumb(it), text);
+    head.addEventListener('click', () => { infoOpenId = isOpen ? null : it.id; renderItems(); });
+    const more = document.createElement('div');
+    more.className = 'item-more';
+    more.id = `itemMore${it.id}`;
+    more.hidden = !isOpen;
+    if (isOpen) more.append(...bagInfoRows(it)); // 펼친 것만 만든다
     const btn = document.createElement('button');
     btn.type = 'button';
     const onAnvil = state.anvilId === it.id;
@@ -56,7 +74,8 @@ function renderItems() {
     const acts = document.createElement('span'); // 단추 둘을 세로로: 이름 글 자리를 줄이지 않는다
     acts.className = 'item-acts';
     acts.append(btn, del);
-    li.append(itemThumb(it), text, acts);
+    li.classList.toggle('open', isOpen);
+    li.append(head, acts, more);
     return li;
   }));
   renderDiscard();

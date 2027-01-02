@@ -19,6 +19,7 @@ import { initElements, renderElement, closeElemSheet } from './elements.js';
 import { elementOf } from '../logic/element.js';
 import { initOptions, renderOption, closeOptSheet, optionInfoText } from './options.js';
 import { initView3d, renderView3d, closeView3d } from './view3d.js';
+import { historyBody, statFormulaText, rankBody, rankRuleText, elementBody, awakenInfo, specialText } from './iteminfo.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -403,51 +404,33 @@ function renderInfo(item) {
   const fold = $('infoFold');
   fold.hidden = !item;
   if (!item) return;
-  const { E, M } = app;
-  const metal = metalOf(item, M);
   const aw = item.awakenings || [];
   const h = item.history || { attempts: 0, success: 0, stay: 0, down: 0 };
   const rank = itemRank(item);
+  // 글은 가방의 장비 설명과 같은 함수로 만든다(src/ui/iteminfo.js — 기획서 5-2-2)
   $('infoSummary').textContent = `장비 정보 · 등급 ${rank.id} · 각성 ${aw.length}회 · 강화 시도 ${num(h.attempts)}회`;
-  $('infoHistory').textContent = `강화 시도 ${num(h.attempts)}회 — 성공 ${num(h.success)} · 유지 ${num(h.stay)} · 하락 ${num(h.down)}`
-    + (item.madeDay != null ? ` · 만든 날 ${dayLabel(item.madeDay)}` : '');
-  const perLevel = item.mythicMark ? M.mythicMarkMultiplierPerLevel : E.statMultiplierPerLevel;
-  $('infoStat').textContent = `${app.Q.statNames[item.slot]} = ${metal.name} 기본 ${num(metal.baseStat)}`
-    + (item.ancient ? ` × 고대의 힘 ${M.ancientMultiplier}배 ${item.ancient}번` : '')
-    + (item.transcend ? ` × 초월 ${M.transcendMultiplier}배 ${item.transcend}번` : '')
-    + ` × 강화 ${perLevel}배 ${num(item.level)}번${item.mythicMark ? '(신화 각인)' : ''}`
-    + (rank.bonusPpm ? ` × 등급 ${rank.id} ${rank.multiplier}배` : '') + ` = ${fmtStat(statOf(item))}`;
-  // 등급: 점수가 어디서 나왔는지와 다음 등급까지 남은 점수(기획서 5-8)
-  const unit = { special: '개', option: '칸', optionLegend: '칸', element: '', blessMetal: '개', blessElement: '', blessOption: '칸' };
-  const from = rank.parts.map((x) => `${x.name} ${unit[x.id] ? x.count + unit[x.id] + ' ' : ''}${x.points}점`).join(' + ');
-  const P = app.R.points;
-  $('infoRank').replaceChildren(rankChip(item), ` 등급 ${rank.id} · ${rank.points}점${from ? ` (${from})` : ''} · 능력치 ${rank.bonusPpm ? '+' + formatPpm(rank.bonusPpm) : '추가 없음'}`
-    + (rank.next ? ` · 다음 ${rank.next.id} 등급까지 ${rank.next.need}점` : ' · 가장 높은 등급입니다')
-    + ` — 점수: 특수 효과 ${P.special}점, 옵션 ${P.option}점(전설 ${P.optionLegend}점), 속성 ${P.element}점, ${app.B.prefix} 재료로 붙인 것은 ${P.blessMetal}점씩 더`);
-  const element = elementOf(item, app.EL);
-  $('infoElement').textContent = element
-    ? `속성: ${element.name}${blessOf(item).element ? ` (${app.B.prefix} 룬)` : ''} — 이펙트 색과 이름표를 바꾸고, 장비 등급 점수 ${app.R.points.element + (blessOf(item).element ? app.R.points.blessElement : 0)}점을 줍니다. 확률은 그대로입니다.`
-    : '속성: 없음 — 모루 칸의 "속성" 버튼에서 룬을 바르면 붙습니다.';
+  $('infoHistory').textContent = `강화 ${historyBody(item)}`;
+  $('infoStat').textContent = statFormulaText(item);
+  $('infoRank').replaceChildren(rankChip(item), ` 등급 ${rankBody(item)} — ${rankRuleText()}`);
+  $('infoElement').textContent = `속성: ${elementBody(item)}`;
   $('infoOptions').textContent = optionInfoText(item);
-  const list = $('infoAwaken');
-  if (!aw.length) {
+  const list = $('infoAwaken'), awk = awakenInfo(item);
+  if (awk.none) {
     const li = document.createElement('li');
-    li.textContent = `아직 각성이 없습니다. 강화에 성공할 때마다 ${formatPpm(metal.awakenPpm)} 확률로 일어납니다.`;
+    li.textContent = awk.none;
     list.replaceChildren(li);
   } else {
-    list.replaceChildren(...aw.map((rec) => {
+    list.replaceChildren(...awk.rows.map((r) => {
       const li = document.createElement('li');
-      const type = M.awakenTypes.find((t) => t.id === rec.type);
       const name = document.createElement('span');
-      name.textContent = `+${num(rec.atLevel)}이 될 때`;
+      name.textContent = r.when;
       const what = document.createElement('b');
-      what.textContent = type.name + (rec.detail ? ` → ${rec.detail}` : '');
+      what.textContent = r.what;
       li.append(name, what);
       return li;
     }));
   }
-  $('infoSpecial').textContent = (item.specials || []).length
-    ? `특수 효과: ${item.specials.join(', ')} — 하나마다 장비 등급 점수 ${app.R.points.special}점. 효과 자체는 전투가 생기면 작동합니다.` : '';
+  $('infoSpecial').textContent = specialText(item);
 }
 
 export function initForge() {
