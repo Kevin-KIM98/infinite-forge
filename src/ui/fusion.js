@@ -315,7 +315,6 @@ export function initFusion() {
   $('fusBase').addEventListener('click', () => { if (!busy && !forgeBusy()) { picking = 'base'; renderFusion(); $('fusPickClose').focus({ preventScroll: true }); } });
   $('fusMat').addEventListener('click', () => { if (!busy && !forgeBusy()) { picking = 'mat'; renderFusion(); $('fusPickClose').focus({ preventScroll: true }); } });
   $('fusSlots').addEventListener('click', () => { if (busy && seq) seq.skip(); }); // 연출 중에 제단을 누르면 건너뛴다
-  $('fusBase').addEventListener('animationend', (e) => { if (e.animationName === 'fusNew') $('fusBase').classList.remove('fus-new'); });
   $('fusPickClose').addEventListener('click', () => { picking = null; renderFusion(); });
   $('fusPickSheet').addEventListener('click', (e) => { if (e.target === $('fusPickSheet')) { picking = null; renderFusion(); } });
   $('fusBtn').addEventListener('click', () => {

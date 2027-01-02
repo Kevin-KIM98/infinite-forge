@@ -35,7 +35,27 @@ function refresh() {
   renderStart();
 }
 
+// 한 번 보여 주고 끝나는 연출(결과 도장·섬광 등): 애니메이션 이름 → 그 연출을 켜는 표시(class).
+// 표시를 남겨 두면, 화면을 숨겼다가 다시 보일 때 브라우저가 애니메이션을 처음부터 다시 튼다(지난 강화의 도장이 또 뜸).
+// 그래서 끝나면 표시를 지우고, 화면을 떠날 때도 지운다(기획서 4절 대장간, v0.37).
+const ONCE = { stamp: 'show', formStamp: 'show', flash: 'flash', hit: 'hit', dim: 'fx-dim', optFresh: 'fresh', fusNew: 'fus-new' };
+const ONCE_SELECTOR = '.stamp.show, .form-stamp.show, .stage.flash, .stage.hit, .stage.fx-dim, .fresh, .fus-new';
+const ONCE_CLASSES = [...new Set(Object.values(ONCE))];
+function settle(root) {
+  for (const el of root.querySelectorAll(ONCE_SELECTOR)) el.classList.remove(...ONCE_CLASSES);
+  for (const el of root.querySelectorAll('.result-awaken')) el.classList.add('shown');
+}
+function initOnce() {
+  document.addEventListener('animationend', (e) => {
+    if (!(e.target instanceof Element)) return;
+    if (e.animationName === 'awakenIn') { e.target.classList.add('shown'); return; }
+    const cls = ONCE[e.animationName];
+    if (cls) e.target.closest('.' + cls)?.classList.remove(cls);
+  });
+}
+
 function go(tab) {
+  for (const [key, id] of Object.entries(SCREENS)) if (key !== tab && !$(id).hidden) settle($(id)); // 떠나는 화면의 끝난(또는 끊긴) 연출을 정리
   current = tab;
   for (const [key, id] of Object.entries(SCREENS)) $(id).hidden = key !== tab;
   for (const b of document.querySelectorAll('.tabs button')) {
@@ -62,6 +82,7 @@ async function start() {
   await ensureToday();
   await assignLooks();
 
+  initOnce();
   initForge();
   initCards();
   initBag();

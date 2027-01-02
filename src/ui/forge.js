@@ -253,6 +253,8 @@ function applyProbsOpen() {
 
 /** 결과 칸을 처음 상태로 돌린다(지난 결과는 기록 화면에 그대로 있다) */
 function clearResult() {
+  $('stamp').classList.remove('show'); // 떠 있던 도장도 함께 지운다(이전 장비의 것이다)
+  $('formStamp').classList.remove('show');
   delete $('result').dataset.outcome;
   $('resultText').textContent = resultIdleText;
   $('resultBar').hidden = true;
@@ -278,6 +280,7 @@ function showResult(r, played, morph) {
   $('resultMark').style.left = ((r.roll + 0.5) / PPM) * 100 + '%';
 
   const aw = $('resultAwaken');
+  aw.classList.remove('shown'); // 새 각성이면 내려오는 움직임을 다시 보여 준다
   aw.hidden = !r.awaken;
   awakenShownFor = r.awaken && !r.destroyed ? app.state.anvilId : null;
   if (r.awaken) {
