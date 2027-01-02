@@ -93,6 +93,19 @@ export function craft(state, metalId, partId, metalCfg, equipCfg, dayIdx = null,
 }
 
 /**
+ * 장비 폐기(기획서 5-2-1): 가진 장비 목록에서 없앤다. 없앤 장비를 돌려주고, 그런 장비가 없으면 null.
+ * 재료는 돌려주지 않고 묘지에도 남기지 않는다. 모루 위의 장비였으면 모루를 비운다. 난수를 쓰지 않는다.
+ * 확인 창은 화면 쪽의 일이다 — 이 함수는 부르면 바로 없앤다.
+ */
+export function discardItem(state, itemId) {
+  const item = state.items.find((it) => it.id === itemId);
+  if (!item) return null;
+  state.items = state.items.filter((it) => it.id !== itemId);
+  if (state.anvilId === itemId) state.anvilId = null;
+  return item;
+}
+
+/**
  * 파괴된 장비를 목록에서 빼고 묘지에 기록한다.
  * stat = 파괴 당시 능력치(부르는 쪽이 itemStat으로 계산해 넘긴다). 너무 커서 숫자로 못 남기면 statBig만 남긴다.
  */

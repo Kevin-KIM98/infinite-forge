@@ -327,3 +327,21 @@
 }
 .card-tools { display: grid; gap: 6px; }
 .card-tools[hidden] { display: none; }
+
+/* ───────────── 재료 그림 아이콘 (11칸: 가로 4 × 세로 3) ───────────── */
+.item-ico.mat { background-size: 400% 300%; background-repeat: no-repeat; background-color: #1d1610; }
+.chips .item-ico.sw-ico { display: inline-block; width: 24px; height: 24px; border-radius: 6px; margin: -6px 6px -6px -2px; vertical-align: middle; }
+.g-table .item-ico.g-ico, .item-ico.g-ico { display: inline-block; width: 22px; height: 22px; border-radius: 6px; margin: -5px 6px -5px 0; vertical-align: middle; }
+
+/* ───────────── 장비 폐기 (기획서 5-2-1) ───────────── */
+.item-acts { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.item-list button.discard { min-height: 44px; font-size: 13px; color: #e8968a; border-color: #5e332d; background: transparent; }
+.item-list button.discard:disabled { opacity: 0.4; cursor: default; }
+.discard-item { display: flex; align-items: center; gap: 12px; margin: 12px 0 10px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: #1d1610; }
+.discard-warn { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: #f0b3a8; }
+.discard-acts { display: flex; gap: 14px; padding-bottom: 6px; }
+.discard-acts button { width: auto; min-height: 50px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.discard-acts .ghost { flex: 1.5; }
+.discard-acts .danger { flex: 1; border: 1px solid #b5493c; background: #8f2f25; color: #fff; }
+.discard-acts .danger:disabled { opacity: 0.45; cursor: default; }
+.discard-acts button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

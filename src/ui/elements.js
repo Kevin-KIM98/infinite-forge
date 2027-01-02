@@ -5,6 +5,7 @@ import { countOf, materialGrades } from '../logic/bag.js';
 import { blessedId, isBlessedId, baseId, blessedName, blessOf } from '../logic/bless.js';
 import { app, save } from './store.js';
 
+import { materialIcon } from './art.js';
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
 
@@ -80,7 +81,7 @@ function renderSheet(item) {
     li.classList.toggle('blessed', blessed);
     const ico = document.createElement('span');
     ico.className = 'elem-ico';
-    ico.appendChild(elemDot(e));
+    ico.appendChild(materialIcon(e.rune, e.name) || elemDot(e)); // 룬 그림. 없으면 속성 색 점
     const text = document.createElement('span');
     text.className = 'sheet-text';
     const name = document.createElement('b');

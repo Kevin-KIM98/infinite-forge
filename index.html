@@ -331,6 +331,16 @@
 </div>
 
 <!-- 3D로 보기(기획서 5-6-1): 보기 전용. 이 화면을 열 때만 3D 파일을 내려받는다 -->
+<!-- 장비 폐기 확인 (기획서 5-2-1) -->
+<div class="sheet-back" id="discardSheet" hidden>
+  <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="discardTitle" aria-describedby="discardWarn">
+    <div class="sheet-head"><h2 id="discardTitle">이 장비를 폐기할까요?</h2><button type="button" id="discardClose">닫기</button></div>
+    <div class="discard-item" id="discardItem"></div>
+    <p class="discard-warn" id="discardWarn"></p>
+    <div class="discard-acts"><button type="button" class="ghost" id="discardNo">취소</button><button type="button" class="danger" id="discardYes">폐기</button></div>
+  </section>
+</div>
+
 <div class="sheet-back" id="v3Sheet" hidden>
   <section class="sheet v3-sheet" role="dialog" aria-modal="true" aria-labelledby="v3Title">
     <div class="sheet-head"><h2 id="v3Title">3D로 보기</h2><button type="button" id="v3Close">닫기</button></div>

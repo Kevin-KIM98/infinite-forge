@@ -1,11 +1,11 @@
 // 가방 화면: 가진 장비, 묘지(파괴된 장비 기록), 장비 만들기, 재료 목록. 제작 비용·능력치는 data와 src/logic에서 가져온다.
-import { countOf, canCraft, craft, craftPlan, materialGrades, graveView, openParts, shownItems } from '../logic/bag.js';
+import { countOf, canCraft, craft, craftPlan, materialGrades, graveView, openParts, shownItems, discardItem } from '../logic/bag.js';
 import { blessedId, isBlessedId, baseId, blessedName, blessOf, fullyBlessed } from '../logic/bless.js';
 import { dayLabel } from '../logic/daily.js';
 import { lookOf } from '../logic/look.js';
 import { app, save, today, rollLook } from './store.js';
-import { METAL_COLOR, GRADE_COLOR, partArt, hasItemIcon, itemIcon } from './art.js';
-import { itemTitle, statText, fmtStat, rankChip, itemRank, blessTag } from './forge.js';
+import { METAL_COLOR, GRADE_COLOR, partArt, materialIcon } from './art.js';
+import { itemTitle, statText, fmtStat, rankChip, itemRank, blessTag, forgeBusy } from './forge.js';
 import { elemTag } from './elements.js';
 import { optTag } from './options.js';
 import { optionTexts, optionSlots } from '../logic/option.js';
@@ -19,6 +19,7 @@ const GRAVE_PAGE = 20; // 묘지를 한 번에 보여 주는 줄 수
 let graveOrder = 'new', graveShown = GRAVE_PAGE;
 const graveOpen = new Set(); // 자세히 펼쳐 둔 줄(화면을 다시 그려도 유지)
 const matOpen = new Set();   // 용도 설명을 펼쳐 둔 재료
+let discardId = null;        // 폐기 확인 창에 올라 있는 장비(없으면 null)
 
 /** 작은 장비 그림. look(장비의 모습)을 주면 그 형태의 그림에 테두리 빛·오라 색만 간단히 보여 준다. */
 function thumb(partId, metalId, partName, look = null) {
@@ -36,29 +37,78 @@ function renderItems() {
   $('itemEmpty').hidden = items.length > 0;
   $('itemList').replaceChildren(...items.map((it) => {
     const li = document.createElement('li');
-    const part = app.Q.parts.find((p) => p.id === it.part);
-    const text = document.createElement('span');
-    text.className = 'item-text';
-    const name = document.createElement('b');
-    name.append(rankChip(it), ` ${itemTitle(it)} +${num(it.level)}`);
-    const sub = document.createElement('small');
-    sub.textContent = statText(it);
-    const tag = elemTag(it);
-    if (tag) sub.append(' · ', tag);
-    const opt = optTag(it);
-    if (opt) sub.append(' · ', opt);
-    const bl = blessTag(it);
-    if (bl) sub.append(' · ', bl);
-    text.append(name, sub);
+    const text = itemText(it);
     const btn = document.createElement('button');
     btn.type = 'button';
     const onAnvil = state.anvilId === it.id;
     btn.textContent = onAnvil ? '모루 위 · 보기' : '모루에 올리기';
     btn.classList.toggle('on', onAnvil);
     btn.addEventListener('click', () => { state.anvilId = it.id; save(); app.go('forge'); });
-    li.append(thumb(it.part, it.metal, part.name, lookOf(it, app.O, { part, elemCfg: app.EL, optCfg: app.OP })), text, btn);
+    // 폐기: 바로 없애지 않고 확인 창을 연다(기획서 5-2-1)
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'discard';
+    del.textContent = '폐기';
+    del.setAttribute('aria-label', `${itemTitle(it)} +${num(it.level)} 폐기`);
+    del.disabled = forgeBusy();
+    del.addEventListener('click', () => openDiscard(it.id));
+    li.dataset.item = it.id;
+    const acts = document.createElement('span'); // 단추 둘을 세로로: 이름 글 자리를 줄이지 않는다
+    acts.className = 'item-acts';
+    acts.append(btn, del);
+    li.append(itemThumb(it), text, acts);
     return li;
   }));
+  renderDiscard();
+}
+
+/** 장비 한 줄의 글: 등급·이름·강화 단계와 능력치·속성·옵션·축복. 목록과 폐기 확인 창이 같이 쓴다. */
+function itemText(it) {
+  const text = document.createElement('span');
+  text.className = 'item-text';
+  const name = document.createElement('b');
+  name.append(rankChip(it), ` ${itemTitle(it)} +${num(it.level)}`);
+  const sub = document.createElement('small');
+  sub.textContent = statText(it);
+  for (const tag of [elemTag(it), optTag(it), blessTag(it)]) if (tag) sub.append(' · ', tag);
+  text.append(name, sub);
+  return text;
+}
+
+function itemThumb(it) {
+  const part = app.Q.parts.find((p) => p.id === it.part);
+  return thumb(it.part, it.metal, part.name, lookOf(it, app.O, { part, elemCfg: app.EL, optCfg: app.OP }));
+}
+
+// ───────────── 장비 폐기 확인 창 (기획서 5-2-1) ─────────────
+function openDiscard(id) {
+  if (forgeBusy()) return;
+  discardId = id;
+  renderDiscard();
+  $('discardNo').focus({ preventScroll: true }); // 처음 눌리는 것이 "취소"가 되도록
+}
+
+function closeDiscard() { discardId = null; $('discardSheet').hidden = true; }
+
+function renderDiscard() {
+  const sheet = $('discardSheet');
+  const it = discardId == null ? null : shownItems(app.state, app.Q).find((x) => x.id === discardId);
+  if (!it) { discardId = null; sheet.hidden = true; return; } // 그 사이 장비가 없어졌으면(파괴 등) 창을 닫는다
+  sheet.hidden = false;
+  $('discardItem').replaceChildren(itemThumb(it), itemText(it));
+  $('discardWarn').textContent = (app.state.anvilId === it.id ? '지금 모루 위에 있는 장비입니다. ' : '')
+    + '폐기하면 되돌릴 수 없습니다. 만들 때와 강화할 때 쓴 재료는 돌아오지 않고, 묘지에도 남지 않습니다.';
+  $('discardYes').disabled = forgeBusy();
+}
+
+function onDiscard() {
+  if (discardId == null || forgeBusy()) return;
+  const gone = discardItem(app.state, discardId);
+  closeDiscard();
+  if (!gone) return;
+  save();
+  notice = '';
+  app.refresh();
 }
 
 /** 묘지 한 줄을 펼쳤을 때 보이는 글. 묘지 화면이 생기기 전에 파괴된 장비에는 일부 기록이 없다. */
@@ -142,9 +192,9 @@ function renderCraft() {
   $('craftMetals').replaceChildren(...M.metals.map((m) => {
     const b = document.createElement('button');
     b.type = 'button';
-    const sw = document.createElement('span');
-    sw.className = 'sw';
-    sw.style.background = METAL_COLOR[m.id];
+    let sw = materialIcon(m.id, m.name); // 금속 그림 아이콘. 없으면 색 점
+    if (sw) sw.classList.add('sw-ico');
+    else { sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = METAL_COLOR[m.id]; }
     const have = document.createElement('small');
     have.textContent = ` ${num(countOf(state.bag, m.id))}개`;
     b.append(sw, m.name, have);
@@ -230,7 +280,7 @@ function renderMaterials() {
     box.open = matOpen.has(fullId);
     box.addEventListener('toggle', () => { if (box.open) matOpen.add(fullId); else matOpen.delete(fullId); });
     const row = document.createElement('summary');
-    row.append(hasItemIcon(id) ? itemIcon(id, label) : dot, name, grade, qty);
+    row.append(materialIcon(id, label) || dot, name, grade, qty);
     const more = document.createElement('ul');
     more.className = 'grave-more';
     more.append(...usageLines(fullId).map((t) => { const x = document.createElement('li'); x.textContent = t; return x; }));
@@ -272,4 +322,10 @@ export function initBag() {
   $('craftBtn').addEventListener('click', onCraft);
   for (const b of $('graveSort').children) b.addEventListener('click', () => { graveOrder = b.dataset.order; graveShown = GRAVE_PAGE; renderGraves(); });
   $('graveMore').addEventListener('click', () => { graveShown += GRAVE_PAGE; renderGraves(); });
+  // 폐기 확인 창: "폐기"를 눌러야만 없어진다. 취소·닫기·창 바깥·Esc는 아무것도 바꾸지 않는다
+  $('discardYes').addEventListener('click', onDiscard);
+  $('discardNo').addEventListener('click', closeDiscard);
+  $('discardClose').addEventListener('click', closeDiscard);
+  $('discardSheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeDiscard(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDiscard(); });
 }

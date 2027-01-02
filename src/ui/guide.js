@@ -7,7 +7,7 @@ import { materialGrades, openParts, shownItems } from '../logic/bag.js';
 import { blessedId } from '../logic/bless.js';
 import { SIGMA_LIMIT } from '../logic/stats.js';
 import { app, save } from './store.js';
-import { IMG, loaded, GRADE_COLOR, METAL_COLOR, itemIcon } from './art.js';
+import { IMG, loaded, GRADE_COLOR, METAL_COLOR, itemIcon, materialIcon } from './art.js';
 import { OUTCOME } from './forge.js';
 import { effectText } from './items.js';
 import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable, fillRankTable, blessNoteText, slotWords, refillWords } from './tables.js';
@@ -105,8 +105,9 @@ const PAGES = [
       for (const m of M.metals) {
         const tr = el('tr');
         const name = el('td');
-        const sw = el('span', 'g-sw');
-        sw.style.background = METAL_COLOR[m.id];
+        let sw = materialIcon(m.id, m.name);
+        if (sw) sw.classList.add('g-ico');
+        else { sw = el('span', 'g-sw'); sw.style.background = METAL_COLOR[m.id]; }
         name.append(sw, m.name);
         const grade = el('td');
         const g = C.grades.find((x) => x.id === grades[m.id]);

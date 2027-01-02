@@ -2,9 +2,9 @@
 // 여기 있는 색은 그림용이다. 확률이나 능력치가 아니다.
 const url = (name) => new URL(`../../assets/img/${name}.webp`, import.meta.url).href;
 
-export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), hammer: url('fx_hammer'), cardBack: url('card_back'), items: url('icons_items') };
+export const IMG = { bg: url('bg_forge'), hit: url('scene_hammer'), hammer: url('fx_hammer'), cardBack: url('card_back'), items: url('icons_items'), materials: url('icons_materials') };
 export const cardFrontUrl = (grade) => url('card_front_' + grade); // 카드 앞면: 등급별 1장(card_front_common …)
-export const loaded = { bg: false, hit: false, cardBack: false, items: false, parts: {}, cardFront: {} }; // parts의 이름은 그림 파일 이름(item_sword, item_sword_f1 …)
+export const loaded = { bg: false, hit: false, cardBack: false, items: false, materials: false, parts: {}, cardFront: {} }; // parts의 이름은 그림 파일 이름(item_sword, item_sword_f1 …)
 
 const PART_IDS = ['sword', 'spear', 'bow', 'staff', 'helmet', 'armor', 'gloves', 'boots'];
 const PART_SHAPE = { sword: 'long', spear: 'long top', staff: 'long top', bow: 'tilt' }; // 나머지는 똑바로. top = 머리 쪽이 넓어지는 무기(넓은 형태는 덜 기울여 그린다)
@@ -45,6 +45,7 @@ export function preloadImages(onChange) {
   load(IMG.hit, () => { loaded.hit = true; });
   load(IMG.cardBack, () => { loaded.cardBack = true; });
   load(IMG.items, () => { loaded.items = true; });
+  load(IMG.materials, () => { loaded.materials = true; });
   for (const g of Object.keys(GRADE_COLOR)) load(cardFrontUrl(g), () => { loaded.cardFront[g] = true; });
   for (const id of PART_IDS) loadPart(partImage(id, 0));
 }
@@ -135,5 +136,23 @@ export function itemIcon(id, name) {
     el.style.setProperty('--c', ITEM_COLOR[id] || '#9a9185');
     el.textContent = name.split(' ').pop().slice(0, 2);
   }
+  return el;
+}
+
+// ───────────── 재료 아이콘 (11칸짜리 이미지 1장: 가로 4 × 세로 3) ─────────────
+const MAT_ORDER = ['iron', 'steel', 'mithril', 'orichalcum', 'adamantium', 'stone', 'rune_fire', 'rune_ice', 'rune_lightning', 'rune_poison', 'option_gem'];
+
+/**
+ * 재료 그림 아이콘. 강화 아이템 6종과 재료 11종(금속·강화석·룬·옵션 보석)에 그림이 있다.
+ * 그림이 아직 없거나 안 불러와졌으면 null — 부르는 쪽이 전과 같은 색 도형을 쓴다.
+ */
+export function materialIcon(id, name = '') {
+  if (hasItemIcon(id)) return loaded.items ? itemIcon(id, name) : null;
+  const idx = MAT_ORDER.indexOf(id);
+  if (idx < 0 || !loaded.materials) return null;
+  const el = document.createElement('span');
+  el.className = 'item-ico mat';
+  el.style.backgroundImage = `url("${IMG.materials}")`;
+  el.style.backgroundPosition = `${((idx % 4) / 3) * 100}% ${(Math.floor(idx / 4) / 2) * 100}%`;
   return el;
 }

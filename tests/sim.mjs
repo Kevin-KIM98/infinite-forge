@@ -8,7 +8,7 @@ import { rollAwaken, applyAwaken, itemStat, awakenTypeOf } from '../src/logic/aw
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
 import { previewAttempt, attemptEnhance, canAddItem, canUseBlessedStone, awakenPpmFor } from '../src/logic/attempt.js';
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards, refillMinutes, refillIndex, msUntilNextRefill } from '../src/logic/daily.js';
-import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems } from '../src/logic/bag.js';
+import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems, discardItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
 import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, deckLayers } from '../src/logic/look.js';
@@ -1223,6 +1223,30 @@ console.log('\n[카드 연출] 오로라가 붙는 카드와 카드 더미는 �
   // 연출 데이터는 판정에 쓰이지 않는다: 같은 숫자면 카드 결과가 같다
   const r1 = drawCard(C, 123456, 654321), r2 = drawCard(C, 123456, 654321);
   check('카드 판정은 연출 데이터를 쓰지 않는다(같은 숫자 → 같은 카드, 판정 함수가 받는 것은 카드 데이터뿐)', JSON.stringify(r1) === JSON.stringify(r2) && drawCard.length <= 5);
+}
+
+console.log('\n[장비 폐기] 그 장비만 없어지고, 재료·묘지·기록은 그대로 (기획서 5-2-1, v0.27)');
+{
+  const st = newState();
+  st.bag.materials.iron = M.craftCost * 3; st.bag.materials.stone = 50;
+  const a = craft(st, 'iron', 'sword', M, Q, 200, 11), b = craft(st, 'iron', 'spear', M, Q, 200, 12), c = craft(st, 'iron', 'bow', M, Q, 200, 13);
+  b.level = 15; st.anvilId = b.id;
+  st.graveyard = [{ id: 900, part: 'sword', metal: 'iron', level: 7, day: 199 }];
+  const bagBefore = JSON.stringify(st.bag), gravesBefore = JSON.stringify(st.graveyard), statsBefore = JSON.stringify(st.stats), nextBefore = st.nextId;
+  const gone = discardItem(st, b.id);
+  check('폐기하면 그 장비만 없어진다(돌려받는 값은 없앤 장비)', gone === b && st.items.length === 2 && st.items[0] === a && st.items[1] === c);
+  check('재료는 돌아오지 않는다(가방이 그대로)', JSON.stringify(st.bag) === bagBefore);
+  check('묘지에 남지 않고, 통계·다음 장비 번호도 그대로', JSON.stringify(st.graveyard) === gravesBefore && JSON.stringify(st.stats) === statsBefore && st.nextId === nextBefore && Number.isInteger(nextBefore) && st.graveyard.length === 1);
+  check('모루 위의 장비를 폐기하면 모루가 비워진다', st.anvilId === null);
+  st.anvilId = a.id;
+  discardItem(st, c.id);
+  check('다른 장비를 폐기하면 모루는 그대로', st.anvilId === a.id && st.items.length === 1);
+  const snap = JSON.stringify(st);
+  check('없는 장비 번호는 아무것도 바꾸지 않는다(null)', discardItem(st, 99999) === null && discardItem(st, b.id) === null && JSON.stringify(st) === snap);
+  const back = parse(serialize(st));
+  check('저장했다 불러와도 폐기한 장비는 없다', back.items.length === 1 && back.items[0].id === a.id && back.anvilId === a.id);
+  discardItem(st, a.id);
+  check('마지막 장비까지 폐기할 수 있다', st.items.length === 0 && st.anvilId === null);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

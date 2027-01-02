@@ -8,7 +8,7 @@ import { cardContexts, cardLabels } from '../logic/record.js';
 import { blessedName } from '../logic/bless.js';
 import { cardAurora, deckLayers } from '../logic/look.js';
 import { app, save, ensureToday, rollFor, logRolls, settings } from './store.js';
-import { IMG, loaded, METAL_COLOR, GRADE_COLOR, cardFrontUrl, hasItemIcon, itemIcon } from './art.js';
+import { IMG, loaded, METAL_COLOR, GRADE_COLOR, cardFrontUrl, materialIcon } from './art.js';
 import { fillGradeTable, fillItemChanceTable, blessNoteText, refillWords } from './tables.js';
 import { motionOff } from './fx.js';
 
@@ -50,9 +50,8 @@ function showFront(card) {
   front.style.setProperty('--front-img', hasImg ? `url("${cardFrontUrl(g.id)}")` : 'none');
   $('cfGrade').textContent = g.name;
   const old = $('cfIcon');
-  let icon;
-  if (hasItemIcon(card.item) && loaded.items) { // 강화 아이템 6종은 그림 아이콘
-    icon = itemIcon(card.item, app.C.itemNames[card.item]);
+  let icon = materialIcon(card.item, app.C.itemNames[card.item]); // 재료 그림 아이콘. 없으면 색 도형
+  if (icon) {
     icon.classList.add('cf-icon', 'photo');
   } else {
     icon = document.createElement('span');

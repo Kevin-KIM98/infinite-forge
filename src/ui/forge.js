@@ -33,6 +33,8 @@ const ORDER = ['success', 'stay', 'down', 'destroy'];
 const TEST_LEVELS = [0, 7, 12, 20, 30, 56, 100, 1000]; // 시험 도구용(임시)
 
 let busy = false;
+/** 강화 연출이 진행 중인가(가방의 폐기 단추가 묻는다) */
+export const forgeBusy = () => busy;
 let playing = false; // 강화 연출을 보여 주는 중(결과는 이미 정해져 저장됨). 이때 강화 버튼은 "건너뛰기"가 된다
 let awakenShownFor = null; // 각성 알림 띠를 띄운 장비(다른 장비를 올리면 내린다)
 let lockUntil = 0;

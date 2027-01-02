@@ -4,7 +4,7 @@ import { previewAttempt, canAddItem, canUseBlessedStone } from '../logic/attempt
 import { STONE, countOf } from '../logic/bag.js';
 import { blessedId, isBlessedId, baseId, blessedName } from '../logic/bless.js';
 import { app } from './store.js';
-import { itemIcon } from './art.js';
+import { itemIcon, materialIcon } from './art.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -148,8 +148,9 @@ function stoneRow(item, cur) {
   if (can.have === 0) return null; // 축복받은 강화석이 하나도 없으면 줄을 만들지 않는다
   const li = document.createElement('li');
   li.className = 'blessed stone-row';
-  const ico = document.createElement('span');
-  ico.className = 'item-ico stone-ico';
+  let ico = materialIcon('stone'); // 강화석 그림에 금빛 테. 없으면 금빛 도형
+  if (ico) ico.classList.add('blessed-ico');
+  else { ico = document.createElement('span'); ico.className = 'item-ico stone-ico'; }
   ico.setAttribute('aria-hidden', 'true');
   const text = document.createElement('span');
   text.className = 'sheet-text';
