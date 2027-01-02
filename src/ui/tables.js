@@ -1,7 +1,7 @@
 // 확률표 그리기. 대장간·카드·기록·설명서 화면이 모두 이 함수들을 쓴다(표마다 숫자를 따로 만들지 않는다).
 // 숫자는 전부 data/*.json과 src/logic 함수에서 가져온다.
 import { PPM, baseProbs, formatPpm } from '../logic/enhance.js';
-import { itemChances } from '../logic/cards.js';
+import { itemChances, blessedChances } from '../logic/cards.js';
 import { materialGrades } from '../logic/bag.js';
 import { optionSum, valueChances } from '../logic/option.js';
 import { app } from './store.js';
@@ -66,17 +66,25 @@ export function fillGradeTable(table) {
   table.querySelector('tbody').replaceChildren(...app.C.grades.map((g) => row([gradeName(g.id), formatPpm(g.ppm)])));
 }
 
-/** 재료별 획득 확률표: 재료 | 등급 | 카드 1장당. only = 보여 줄 재료 id 목록(없으면 전부) */
+/** 재료별 획득 확률표: 재료 | 등급 | 카드 1장당 | 그중 축복받은 것(기획서 5-9). only = 보여 줄 재료 id 목록(없으면 전부) */
 export function fillItemChanceTable(table, only = null) {
   const { C } = app;
   const grades = materialGrades(C);
   const rows = [];
+  const blessed = blessedChances(C, app.B);
   for (const [key, ppm] of Object.entries(itemChances(C))) {
     const [id, qty] = key.split(' x');
     if (only && !only.includes(id)) continue;
-    rows.push(row([C.itemNames[id] + (qty ? ` ${qty}개` : ''), gradeName(grades[id]), formatPpm(Math.round(ppm))]));
+    rows.push(row([C.itemNames[id] + (qty ? ` ${qty}개` : ''), gradeName(grades[id]), formatPpm(Math.round(ppm)), blessed[key] ? formatPpm(Math.round(blessed[key])) : '-']));
   }
   table.querySelector('tbody').replaceChildren(...rows);
+}
+
+/** 축복받은 재료 안내 한 줄(카드 확률표 아래). 숫자는 data/bless.json */
+export function blessNoteText() {
+  const { B, C, M, EL, OP } = app;
+  const kinds = [M.metals.some((m) => B.items.includes(m.id)) && '금속', EL.elements.some((e) => B.items.includes(e.rune)) && '속성 룬', B.items.includes(OP.gem) && C.itemNames[OP.gem]].filter(Boolean);
+  return `${B.prefix} 재료: 카드에서 ${kinds.join(' · ')} 중 하나가 나올 때마다 ${formatPpm(B.chancePpm)} 확률로 "${B.prefix}" 것이 됩니다. 카드마다 숫자를 하나 더 뽑아 따로 판정하며, 위의 등급·재료 확률은 바뀌지 않습니다. "그중 축복" 칸은 카드 1장에서 그 재료가 ${B.prefix} 것으로 나올 확률입니다. 숨은 보정이나 천장은 없습니다.`;
 }
 
 /** 장비 등급의 점수표: 붙은 것 | 점수 (기획서 5-8) */
@@ -84,7 +92,9 @@ export function fillRankPointTable(table) {
   const P = app.R.points;
   table.querySelector('tbody').replaceChildren(
     row(['특수 효과 1개 (각성)', `${P.special}점`]), row(['옵션 1칸 (옵션 보석)', `${P.option}점`]),
-    row(['전설 옵션 1칸', `${P.optionLegend}점`]), row(['속성 (속성 룬)', `${P.element}점`]));
+    row(['전설 옵션 1칸', `${P.optionLegend}점`]), row(['속성 (속성 룬)', `${P.element}점`]),
+    row([`${app.B.prefix} 금속 1개 (만들 때 넣은 것)`, `+${P.blessMetal}점`]), row([`${app.B.prefix} 룬으로 붙인 속성`, `+${P.blessElement}점`]),
+    row([`${app.B.prefix} 보석으로 뽑은 옵션 1칸`, `+${P.blessOption}점`]));
 }
 
 /** 장비 등급표: 등급 | 필요 점수 | 능력치 추가 */

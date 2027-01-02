@@ -405,3 +405,16 @@ th { color: var(--accent); font-weight: 600; }
 @keyframes rank-shine { 0%, 55% { translate: -70% 0; } 100% { translate: 70% 0; } }
 @media (prefers-reduced-motion: reduce) { .rank-chip.shine::after { animation: none; opacity: 0; } }
 #infoRank .rank-chip { font-size: 12px; }
+
+/* 축복받은 재료(기획서 5-9): 금빛으로 구별한다 */
+.bless-tag { color: #ffd76a; white-space: nowrap; font-weight: 700; }
+.bless-tag::before, .sheet-list li.blessed b::before, .elem-tag.blessed::after { content: "✦"; font-size: 0.8em; margin-right: 0.2em; color: #ffe9a8; }
+.elem-tag.blessed::after { margin: 0 0 0 0.25em; }
+.sheet-list li.blessed { background: linear-gradient(90deg, #ffd76a1a, transparent 70%); box-shadow: inset 3px 0 0 #ffd76a; }
+.sheet-list li.blessed b { color: #ffe08a; }
+.chips.bless-pick { margin: 6px 0 2px; }
+.chips.bless-pick button { min-width: 52px; }
+.chips button.bless { border-color: #8a6f2c; }
+.chips button.bless.on { border-color: #ffd76a; background: #4a3a14; color: #ffe9a8; box-shadow: 0 0 10px #ffd76a55; }
+.chips button .bless-tag { margin-left: 6px; }
+.blessed-name { color: #ffe08a; text-shadow: 0 0 10px #ffc94a99, 0 1px 2px #000c; }

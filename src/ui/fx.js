@@ -2,6 +2,7 @@
 // 무엇이 붙는지는 logic/look.js의 effectsOf가 정하고, 숫자(단계·입자 수·시간)는 data/effects.json에 있다.
 // 이 파일의 Math.random은 입자 위치·속도에만 쓴다. 강화 결과와 확률 판정에는 쓰이지 않는다.
 import { app } from './store.js';
+import { blessRate } from '../logic/look.js';
 import { IMG } from './art.js';
 import { sfxHeat, sfxHit, sfxHush, sfxCrack, sfxRumble, sfxStopSequence } from './sfx.js';
 
@@ -149,6 +150,10 @@ function build() {
     const E = F.embers, es = E.hues.map((h) => sprite('dot', h));
     emitters.push({ rate: E.perSec, spawn: () => put({ x: rnd(0, W), y: H + 6, vx: rnd(-14, 14), vy: -rnd(24, 58), ay: -6, life: rnd(E.lifeSec[0], E.lifeSec[1]), size: rnd(E.size[0], E.size[1]), sp: es[Math.floor(Math.random() * es.length)], a: 0.9, tw: 7, kind: 'embers' }) });
     pulses.push({ range: F.sheen.everyMs, fire: () => { if (!seq) { sheen = { age: 0, life: F.sheen.ms / 1000 }; canvas.dataset.sheen = Number(canvas.dataset.sheen || 0) + 1; } } });
+    if (fx.bless) { // 축복받은 재료가 붙은 장비: 장비 위에서 금빛 가루가 천천히 떠오른다(기획서 5-9)
+      const B = F.blessFx, bs = B.hues.map((h) => sprite('star', h)).concat(sprite('dot', B.hues[0]));
+      emitters.push({ rate: blessRate(fx.bless, F), spawn: () => { const [x, y] = onItem(); put({ x, y, vx: rnd(-10, 10), vy: -rnd(10, 26), ay: -4, life: rnd(B.lifeSec[0], B.lifeSec[1]), size: rnd(B.size[0], B.size[1]), sp: bs[Math.floor(Math.random() * bs.length)], a: 1, tw: 6, kind: 'bless' }); } });
+    }
     if (fx.glint) {
       const gs = [sprite('glint', 50), sprite('glint', fx.orbs ? fx.orbs.hue : fx.hue)];
       emitters.push({ rate: F.rankFx.glintPerSec, spawn: () => { const [x, y] = onItem(); put({ x, y, vx: 0, vy: 0, life: rnd(0.5, 0.9), size: rnd(12, 22), sp: gs[Math.random() < 0.6 ? 0 : 1], a: 1, rot: rnd(-0.3, 0.3), vr: rnd(-1.2, 1.2), kind: 'glint' }); } });
@@ -159,7 +164,7 @@ function build() {
   const names = fx ? [fx.stream && `stream:${fx.stream.kind.id}:${fx.stream.shape.id}`, fx.bolt && 'bolt', fx.haze && 'haze', fx.wave && 'wave', ...fx.specials.map((s) => s.fx)].filter(Boolean) : [];
   stage.dataset.fx = names.join(' ');
   // 오로라와 빛 효과는 따로 적는다(기획서 5-6): 늘 있는 것과 단계·등급에 따라 붙는 것
-  stage.dataset.fxLight = fx ? [fx.aurora && (fx.aurora.rainbow ? 'rainbow' : 'aurora') + fx.aurora.bands, fx.rays && 'rays', fx.orbs && 'orbs' + fx.orbs.count, fx.glint && 'glint'].filter(Boolean).join(' ') : '';
+  stage.dataset.fxLight = fx ? [fx.aurora && (fx.aurora.rainbow ? 'rainbow' : 'aurora') + fx.aurora.bands, fx.rays && 'rays', fx.orbs && 'orbs' + fx.orbs.count, fx.glint && 'glint', fx.bless && 'bless' + fx.bless].filter(Boolean).join(' ') : '';
   stage.dataset.fxBase = fx && !motionOff() ? F.base.map((b) => b.kind).join(' ') : '';
   stage.classList.toggle('fx-wave', !!fx?.wave);
   if (fx) stage.style.setProperty('--fx-h', fx.hue);
@@ -794,7 +799,7 @@ function frame(now) {
       slowRuns = fps < app.F.slowFps && parts.length > 20 ? slowRuns + 1 : 0;
       if (slowRuns >= 2) { quality = Math.max(app.F.minQuality, quality * 0.75); slowRuns = 0; }
       canvas.dataset.fps = Math.round(fps); canvas.dataset.n = parts.length; canvas.dataset.q = quality.toFixed(2);
-      canvas.dataset.embers = parts.filter((p) => p.kind === 'embers').length; canvas.dataset.glint = parts.filter((p) => p.kind === 'glint').length;
+      canvas.dataset.embers = parts.filter((p) => p.kind === 'embers').length; canvas.dataset.glint = parts.filter((p) => p.kind === 'glint').length; canvas.dataset.bless = parts.filter((p) => p.kind === 'bless').length;
       statT = now; statN = 0;
     }
   } else { statT = now; statN = 0; }

@@ -2,10 +2,11 @@
 import { msUntilNextDay } from '../logic/daily.js';
 import { drawOne } from '../logic/bag.js';
 import { recordCard } from '../logic/stats.js';
-import { cardContexts } from '../logic/record.js';
+import { cardContexts, cardLabels } from '../logic/record.js';
+import { blessedName } from '../logic/bless.js';
 import { app, save, ensureToday, rollFor, logRolls } from './store.js';
 import { IMG, loaded, METAL_COLOR, GRADE_COLOR } from './art.js';
-import { fillGradeTable, fillItemChanceTable } from './tables.js';
+import { fillGradeTable, fillItemChanceTable, blessNoteText } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,7 +16,8 @@ let busy = false;
 const recent = []; // 이번 접속에서 뽑은 카드(화면 표시용)
 
 const gradeOf = (id) => app.C.grades.find((g) => g.id === id);
-const qtyText = (card) => `${app.C.itemNames[card.item]} ×${card.qty}`;
+const nameOf = (card) => (card.blessed ? blessedName(app.C.itemNames[card.item], app.B) : app.C.itemNames[card.item]);
+const qtyText = (card) => `${nameOf(card)} ×${card.qty}`;
 
 function timeLeftText() {
   const min = Math.ceil(msUntilNextDay(Date.now()) / 60000);
@@ -27,20 +29,21 @@ function showFront(card) {
   const g = gradeOf(card.grade);
   const front = $('cardFront');
   front.style.setProperty('--grade', GRADE_COLOR[g.id]);
+  front.classList.toggle('blessed', !!card.blessed); // 축복받은 재료는 금빛으로(기획서 5-9)
   $('cfGrade').textContent = g.name;
   const icon = $('cfIcon');
   icon.className = 'cf-icon ' + (METAL_COLOR[card.item] ? 'ingot' : card.item === 'stone' ? 'gemstone' : 'orb');
   icon.style.setProperty('--tone', METAL_COLOR[card.item] || (card.item === 'stone' ? '#7fd6e8' : GRADE_COLOR[g.id]));
-  $('cfName').textContent = app.C.itemNames[card.item];
+  $('cfName').textContent = nameOf(card);
   $('cfQty').textContent = '×' + card.qty;
 }
 
-/** 카드 한 장: 난수 2개(등급용·재료용)를 뽑아 판정 함수에 넘긴다. */
+/** 카드 한 장: 난수 3개(등급용·재료용·축복용)를 뽑아 판정 함수에 넘긴다. 축복용 숫자는 축복 대상 재료가 나왔을 때만 쓰이고 기록된다. */
 async function drawCardNow() {
-  const { nonce, rolls } = await rollFor(['cardGrade', 'cardItem']);
-  const card = drawOne(app.state, app.C, rolls.cardGrade, rolls.cardItem);
-  logRolls(nonce, rolls, ['cardGrade', 'cardItem'], cardContexts(card));
-  recordCard(app.state.stats, app.C, card);
+  const { nonce, rolls } = await rollFor(['cardGrade', 'cardItem', 'cardBless']);
+  const card = drawOne(app.state, app.C, rolls.cardGrade, rolls.cardItem, app.B, rolls.cardBless);
+  logRolls(nonce, rolls, cardLabels(card, app.B), cardContexts(card, app.B));
+  recordCard(app.state.stats, app.C, card, app.B);
   recent.unshift(card);
   recent.length = Math.min(recent.length, LOG_MAX);
   return card;
@@ -106,6 +109,7 @@ export function renderCards() {
   const log = $('drawLog');
   log.replaceChildren(...recent.map((c) => {
     const li = document.createElement('li');
+    if (c.blessed) li.className = 'blessed';
     const dot = document.createElement('span');
     dot.className = 'dot';
     dot.style.background = GRADE_COLOR[c.grade];
@@ -122,6 +126,7 @@ export function renderCards() {
 export function initCards() {
   fillGradeTable($('gradeTable'));
   fillItemChanceTable($('itemTable'));
+  $('blessNote').textContent = blessNoteText();
   $('card').addEventListener('click', onCardTap);
   $('drawAll').addEventListener('click', onDrawAll);
 }

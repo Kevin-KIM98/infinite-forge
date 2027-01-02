@@ -9,7 +9,7 @@ import { app, save } from './store.js';
 import { IMG, loaded, GRADE_COLOR, METAL_COLOR, itemIcon } from './art.js';
 import { OUTCOME } from './forge.js';
 import { effectText } from './items.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable, fillRankTable } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable, fillRankTable, blessNoteText } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -88,6 +88,9 @@ const PAGES = [
         h3('등급마다 나오는 것'),
         pools,
         el('p', 'g-note', '재료 하나하나의 확률은 카드 화면의 "카드 확률표"에 있습니다. 숨은 보정이나 천장은 없습니다.'),
+        h3(`${app.B.prefix} 재료`),
+        p(blessNoteText()),
+        el('p', 'g-note', `${app.B.prefix} 재료는 가방에 따로 쌓이고 금빛으로 보입니다. 보통 재료와 똑같이 쓰되, 장비에 쓰면 장비 등급 점수를 더 줍니다("재료와 장비" 장).`),
       ];
     },
   },
@@ -139,6 +142,13 @@ const PAGES = [
         p(`장비에 붙은 것을 점수로 세어 등급을 매깁니다: 특수 효과(각성) ${num(app.R.points.special)}점, 옵션 ${num(app.R.points.option)}점(전설 옵션 ${num(app.R.points.optionLegend)}점), 속성 ${num(app.R.points.element)}점. 등급이 높을수록 능력치가 더 붙습니다.`),
         rankT,
         el('p', 'g-note', '등급은 확률을 쓰지 않는 계산입니다. 같은 것이 붙은 장비는 언제나 같은 등급이고, 강화·각성·카드 확률은 등급과 상관없이 그대로입니다.'),
+        h3(`${app.B.prefix} 재료로 만들면`),
+        ul([
+          `${app.B.prefix} 금속: 장비를 만들 때 넣은 1개마다 등급 점수 +${num(app.R.points.blessMetal)}점(장비 하나에 최대 ${num(app.R.points.blessMetal * M.craftCost)}점). 보통 금속과 섞어 쓸 수 있고, ${num(M.craftCost)}개 모두 ${app.B.prefix} 것이면 이름 앞에 "${app.B.prefix}"이 붙습니다.`,
+          `${app.B.prefix} 룬: 속성 점수에 +${num(app.R.points.blessElement)}점. 같은 속성이 이미 붙은 장비에도 바를 수 있습니다.`,
+          `${app.B.prefix} 보석: 그 보석으로 뽑은 칸에 +${num(app.R.points.blessOption)}점. 옵션의 종류와 수치는 보통 보석과 같은 확률표입니다.`,
+        ]),
+        el('p', 'g-note', `${app.B.prefix} 재료는 등급 점수만 더합니다. 강화·각성·옵션 확률은 바꾸지 않습니다.`),
       ];
     },
   },

@@ -238,3 +238,18 @@
 .dots { flex: 1; display: flex; justify-content: center; gap: 6px; }
 .dots i { width: 7px; height: 7px; border-radius: 50%; background: #4a3d30; }
 .dots i.on { background: var(--accent); }
+
+/* 축복받은 재료(기획서 5-9) */
+.card-front.blessed { border-color: #ffd76a; box-shadow: 0 0 0 2px #fff3c4aa inset, 0 0 26px #ffd76aaa, 0 0 60px #ffb84d66;
+  background: radial-gradient(90% 70% at 50% 40%, #6b5216 0%, #2a2010 62%, #1b1511 100%); overflow: hidden; }
+.card-front.blessed::after { content: ""; position: absolute; inset: -30% -80%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 44%, #fff6cf99 50%, transparent 56%); translate: -60% 0; animation: bless-sweep 2.4s ease-in-out infinite; }
+.card-front.blessed .cf-name { color: #ffe9a8; text-shadow: 0 0 12px #ffd76a; }
+.card-front.blessed .cf-icon { box-shadow: inset 0 -10px 16px rgba(0, 0, 0, 0.35), inset 0 6px 10px rgba(255, 255, 255, 0.45), 0 0 28px #ffd76a, 0 0 6px #fff; }
+@keyframes bless-sweep { 0%, 30% { translate: -60% 0; } 75%, 100% { translate: 60% 0; } }
+.draw-log li.blessed { background: #4a3a14; color: #ffe9a8; box-shadow: 0 0 0 1px #ffd76a inset; }
+.mat-list > li.blessed { background: linear-gradient(90deg, #ffd76a1f, transparent 75%); box-shadow: inset 3px 0 0 #ffd76a; }
+.mat-list > li.blessed summary { padding-left: 8px; }
+.mat-list > li.blessed .mat-name { color: #ffe08a; font-weight: 700; }
+.mat-list > li.blessed .mat-name::before { content: "✦"; font-size: 0.8em; margin-right: 0.25em; color: #ffe9a8; }
+@media (prefers-reduced-motion: reduce) { .card-front.blessed::after { animation: none; } }

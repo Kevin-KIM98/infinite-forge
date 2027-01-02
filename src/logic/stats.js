@@ -2,6 +2,7 @@
 // 시도할 때마다 "그때 화면에 보였던 확률"을 더해 두고(기대 횟수), 실제로 나온 횟수와 나란히 센다.
 // 단위: 기대 횟수 e = 확률(ppm)의 합, 분산 v = p×(1-p)의 합(ppm 단위로 반올림한 정수).
 import { PPM } from './enhance.js';
+import { blessChance } from './bless.js';
 
 export const OUTCOMES = ['success', 'stay', 'down', 'destroy'];
 export const BAND_LEVELS = 10; // 강화 통계를 묶는 단계 수(+0~9, +10~19, …)
@@ -36,10 +37,15 @@ export function recordEnhance(stats, r) {
   if (r.outcome === 'success') addTo((stats.awaken[r.metalBefore] ||= newCell()), r.awakenPpm, !!r.awaken);
 }
 
-/** 카드 한 장의 결과를 통계에 더한다. 기대 횟수는 그때의 등급 확률표 그대로. */
-export function recordCard(stats, cardCfg, card) {
+/**
+ * 카드 한 장의 결과를 통계에 더한다. 기대 횟수는 그때의 등급 확률표 그대로.
+ * 축복 대상 재료가 나온 카드는 축복 칸(cards.bless)에도 센다(기획서 5-9).
+ */
+export function recordCard(stats, cardCfg, card, blessCfg = null) {
   stats.cards.n += 1;
   for (const g of cardCfg.grades) addTo((stats.cards.grades[g.id] ||= newCell()), g.ppm, card.grade === g.id);
+  const ppm = blessChance(card.item, blessCfg);
+  if (ppm) addTo((stats.cards.bless ||= newCell()), ppm, !!card.blessed);
 }
 
 /**
@@ -81,5 +87,6 @@ export function validStats(s) {
     && Object.entries(s.enhance).every(([b, row]) => isCount(Number(b)) && row && OUTCOMES.every((k) => validCell(row[k])))
     && s.awaken && typeof s.awaken === 'object' && Object.values(s.awaken).every(validCell)
     && s.cards && isCount(s.cards.n) && s.cards.grades && typeof s.cards.grades === 'object'
-    && Object.values(s.cards.grades).every(validCell);
+    && Object.values(s.cards.grades).every(validCell)
+    && (s.cards.bless === undefined || validCell(s.cards.bless)); // 축복 칸은 축복 기능이 생긴 뒤의 저장에만 있다
 }

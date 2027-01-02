@@ -2,19 +2,20 @@
 // 표에 적힌 확률과 실제 판정 결과가 통계 오차 범위(표준편차의 4배) 안에서 같은지 확인한다.
 import { readFileSync, existsSync } from 'node:fs';
 import { PPM, baseProbs, finalProbs, resolve } from '../src/logic/enhance.js';
-import { drawCard, itemChances, gradeSum } from '../src/logic/cards.js';
+import { drawCard, itemChances, blessedChances, gradeSum } from '../src/logic/cards.js';
+import { blessedId, isBlessedId, baseId, blessChance, isBlessedRoll, blessedName, blessOf, blessCount, fullyBlessed } from '../src/logic/bless.js';
 import { rollAwaken, applyAwaken, itemStat, awakenTypeOf } from '../src/logic/awaken.js';
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
 import { previewAttempt, attemptEnhance, canAddItem } from '../src/logic/attempt.js';
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
-import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem, graveView } from '../src/logic/bag.js';
+import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
-import { dataTag, optionTag, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
+import { dataTag, optionTag, blessTag, cardLabels, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
 import { rankPoints, rankIndexOf, rankOf, rankedStat } from '../src/logic/rank.js';
-import { OPTION_ROLLS, optionSum, optionRange, optionOf, valueCount, valueOf, valueRange, valueChances, optionText, optionSlots, optionTexts, canSocket, socketOption } from '../src/logic/option.js';
+import { OPTION_ROLLS, optionSum, optionRange, optionOf, valueCount, valueOf, valueRange, valueChances, optionText, optionSlots, optionTexts, canSocket, socketOption, gemId } from '../src/logic/option.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json'), OP = load('options.json'), R = load('ranks.json');
@@ -645,7 +646,7 @@ console.log('\n[14] 강화 이펙트: 단계마다 쌓이고, 겉모습만 바�
   const most = Math.max(M.specials.weapon.length, M.specials.armor.length);
   const hitSum = F.bursts.hit * F.sequence.hitPower.reduce((a, b) => a + b, 0); // 타격마다 세기가 다르다
   const worst = F.stream.maxCount + most * F.specialCount + F.bursts.heat + hitSum + F.bursts.success + F.bursts.awaken + F.bursts.destroy + Math.max(F.bursts.steam, F.bursts.wisp)
-    + Math.ceil(F.embers.perSec * F.embers.lifeSec[1]) + Math.ceil(F.rankFx.glintPerSec); // 대장간 불티와 별빛 반짝임도 같은 상한 안에서 센다
+    + Math.ceil(F.embers.perSec * F.embers.lifeSec[1]) + Math.ceil(F.rankFx.glintPerSec) + Math.ceil(F.blessFx.maxPerSec * F.blessFx.lifeSec[1]); // 대장간 불티·별빛 반짝임·축복의 금빛 가루도 같은 상한 안에서 센다
   const Sq = F.sequence;
   check('강화 연출 데이터: 타격 수만큼 세기·멈춤·흔들림 값이 있고, 시간은 모두 0보다 크다', [Sq.hitPower, Sq.stopMs, Sq.shakePx].every((l) => l.length === Sq.hits && l.every((v) => v > 0))
     && [Sq.heatMs, Sq.hitMs, Sq.strikeMs, Sq.hushMs, Sq.crackMs, Sq.tenseMs, Sq.darkMs, Sq.morphMs, Sq.raysMs, Sq.destroySlowMs].every((v) => v > 0) && Sq.strikeMs < Sq.hitMs && Sq.hushSlow > 0 && Sq.hushSlow <= 1 && Sq.destroySlow > 0 && Sq.destroySlow <= 1);
@@ -875,6 +876,139 @@ console.log('\n[장비 등급] F~SSS: 붙은 것을 점수로 세어 등급을 �
   check('예전 묘지 기록(옵션·특수 효과 기록 없음)은 F 등급으로 오류 없이 나온다', rankOf({ id: 3, part: 'sword', metal: 'iron', level: 14, awakenings: 2 }, R, OP).id === 'F');
   const st2 = parse(serialize(st));
   check('저장했다 불러와도 등급이 같다(등급은 저장하지 않고 매번 계산)', !('rank' in st2.graveyard[0]) && rankOf(st2.graveyard[0], R, OP).id === live.id);
+}
+
+console.log('\n[축복받은 재료] 공개된 확률대로 나오고, 등급 점수만 더한다(기획서 5-9)');
+{
+  const B = load('bless.json');
+  const names = Object.keys(C.itemNames);
+  check('축복 데이터: 확률이 0~100% 사이의 정수이고, 대상이 모두 카드에서 나오는 재료다', Number.isInteger(B.chancePpm) && B.chancePpm > 0 && B.chancePpm < PPM && B.items.length > 0 && B.items.every((id) => names.includes(id) && C.grades.some((g) => g.pool.some((e) => e.item === id))) && new Set(B.items).size === B.items.length);
+  check('이번 묶음의 대상은 금속 5종·속성 룬 4종·옵션 보석(10가지)이고, 강화할 때 쓰는 재료는 대상이 아니다', B.items.length === 10 && M.metals.every((m) => B.items.includes(m.id)) && EL.elements.every((e) => B.items.includes(e.rune)) && B.items.includes(OP.gem) && !B.items.includes('stone') && Object.keys(E.items).every((id) => !B.items.includes(id)));
+  check('기획서의 숫자: 축복 확률 10%, 점수는 금속·룬·보석 모두 1점', B.chancePpm === 100000 && R.points.blessMetal === 1 && R.points.blessElement === 1 && R.points.blessOption === 1);
+  check('가방 id: 축복받은 재료는 원래 id와 서로 바뀐다', isBlessedId(blessedId('iron')) && !isBlessedId('iron') && baseId(blessedId('rune_fire')) === 'rune_fire' && baseId('stone') === 'stone' && names.every((id) => !isBlessedId(id)) && blessedName('철', B) === '축복받은 철');
+  check('판정 경계: 숫자가 확률보다 작으면 축복, 같거나 크면 아님. 대상이 아닌 재료는 언제나 아님', isBlessedRoll('iron', B, 0) && isBlessedRoll('iron', B, B.chancePpm - 1) && !isBlessedRoll('iron', B, B.chancePpm) && !isBlessedRoll('iron', B, PPM - 1) && !isBlessedRoll('stone', B, 0) && blessChance('stone', B) === 0 && blessChance('iron', B) === B.chancePpm && blessChance('iron', null) === 0);
+  let threw = 0; for (const bad of [-1, PPM, 1.5, null]) { try { isBlessedRoll('iron', B, bad); } catch { threw++; } }
+  check('범위를 벗어난 축복 숫자는 오류', threw === 4);
+
+  // 카드 등급·재료는 축복 숫자와 상관없이 그대로다
+  let same = true;
+  for (let i = 0; i < 200000; i++) { const g = roll(), it = roll(), b = roll(); const a = drawCard(C, g, it), c = drawCard(C, g, it, B, b); if (a.grade !== c.grade || a.item !== c.item || a.qty !== c.qty || c.blessed !== isBlessedRoll(c.item, B, b) || 'blessed' in a) { same = false; break; } }
+  check('카드 20만 장: 축복 숫자가 무엇이든 등급·재료·수량은 그대로이고, 축복 여부만 축복 숫자로 정해진다', same);
+
+  // 100만 장: 재료마다 축복받은 것이 나온 비율 = 공개된 표(blessedChances)
+  const NB = 1_000_000, got = {}, all = {};
+  for (let i = 0; i < NB; i++) { const c = drawCard(C, roll(), roll(), B, roll()); all[c.item] = (all[c.item] || 0) + 1; if (c.blessed) got[c.item] = (got[c.item] || 0) + 1; }
+  const table = blessedChances(C, B), base = itemChances(C);
+  let tableOk = true, worst = '';
+  for (const [key, ppm] of Object.entries(table)) {
+    const id = key.split(' x')[0];
+    if (!B.items.includes(id)) { if (ppm !== 0 || got[id]) tableOk = false; continue; }
+    if (Math.abs(ppm - base[key] * B.chancePpm / PPM) > 1e-6 || !within(got[id] || 0, ppm / PPM, NB)) { tableOk = false; worst = `${id} ${got[id] || 0}장 / 기대 ${(ppm / PPM * NB).toFixed(0)}장`; }
+  }
+  const blessable = B.items.reduce((a, id) => a + (all[id] || 0), 0), blessedAll = B.items.reduce((a, id) => a + (got[id] || 0), 0);
+  check(`카드 100만 장: 재료마다 축복받은 것의 비율이 확률표와 같다(철 ${got.iron}장 · 기대 ${(table.iron / PPM * NB).toFixed(0)}장)`, tableOk, worst);
+  check(`카드 100만 장: 대상 재료 ${blessable}장 중 축복 ${blessedAll}장 = ${pct(blessedAll / blessable)} (공개 ${pct(B.chancePpm / PPM)})`, within(blessedAll, B.chancePpm / PPM, blessable) && Object.keys(got).every((id) => B.items.includes(id)));
+  // 연속으로 안 나와도 확률이 오르지 않는다: 바로 앞 카드가 축복이 아니었을 때와 축복이었을 때의 비율이 같다
+  { let pa = 0, pn = 0, aa = 0, an = 0, prev = null; for (let i = 0; i < NB; i++) { const c = drawCard(C, roll(), roll(), B, roll()); if (!B.items.includes(c.item)) continue; if (prev === false) { pn++; if (c.blessed) pa++; } else if (prev === true) { an++; if (c.blessed) aa++; } prev = c.blessed; }
+    check('숨은 보정 없음: 앞 카드가 축복이 아니었어도, 축복이었어도 다음 확률은 같다', within(pa, B.chancePpm / PPM, pn) && within(aa, B.chancePpm / PPM, an), `${pct(pa / pn)} / ${pct(aa / an)}`); }
+
+  // 가방: 축복받은 재료는 따로 쌓인다
+  const st = newState(); st.cards.left = 3;
+  const ironRoll = 0, steelGrade = 600000; // 일반 등급 첫 재료 = 철, 고급 등급 첫 재료 = 강철
+  const c1 = drawOne(st, C, ironRoll, 0, B, 0), c2 = drawOne(st, C, ironRoll, 0, B, PPM - 1), c3 = drawOne(st, C, ironRoll, PPM - 1, B, 0);
+  check('카드 받기: 축복받은 철은 보통 철과 따로 쌓이고, 강화석은 축복 숫자가 0이어도 보통 것이다', c1.item === 'iron' && c1.blessed && c2.item === 'iron' && !c2.blessed && c3.item === 'stone' && !c3.blessed && countOf(st.bag, blessedId('iron')) === 1 && countOf(st.bag, 'iron') === 1 && countOf(st.bag, 'stone') === 1 && countOf(st.bag, blessedId('stone')) === 0 && st.cards.left === 0);
+  check('축복 데이터 없이 받으면 전과 같다(보통 재료)', (() => { const s2 = newState(); s2.cards.left = 1; const c = drawOne(s2, C, ironRoll, 0); return !('blessed' in c) && countOf(s2.bag, 'iron') === 1; })());
+  const kit = newState(); grantStarter(kit, C);
+  check('시작 선물은 보통 재료다', Object.keys(kit.bag.materials).every((id) => !isBlessedId(id)));
+  check('저장했다 불러와도 축복받은 재료가 남는다', countOf(parse(serialize(st)).bag, blessedId('iron')) === 1);
+
+  // 제작: 보통 것과 축복받은 것을 합쳐 5개
+  const bag = (n, b) => ({ materials: { ...(n ? { steel: n } : {}), ...(b ? { [blessedId('steel')]: b } : {}) } });
+  const pl = (n, b, want = null) => craftPlan(bag(n, b), 'steel', M, want);
+  check('제작 계획: 합쳐서 5개가 안 되면 못 만들고 모자란 수를 알려 준다', !pl(2, 2).ok && pl(2, 2).short === 1 && !canCraft(bag(2, 2), 'steel', M) && canCraft(bag(2, 3), 'steel', M) && canCraft(bag(0, 5), 'steel', M) && canCraft(bag(5, 0), 'steel', M));
+  check('제작 계획: 처음 값은 가진 만큼, 고르면 가능한 범위 안에서 그대로', pl(5, 3).blessed === 3 && pl(5, 3).normal === 2 && pl(5, 3).min === 0 && pl(5, 3).max === 3 && pl(5, 3, 1).blessed === 1 && pl(5, 3, 1).normal === 4 && pl(5, 3, 0).blessed === 0 && pl(9, 9).blessed === 5 && pl(9, 9).max === 5);
+  check('제작 계획: 보통 것이 모자라면 축복받은 것을 그만큼은 넣어야 한다', pl(2, 4).min === 3 && pl(2, 4, 0).blessed === 3 && pl(2, 4, 9).blessed === 4 && pl(0, 5).min === 5 && pl(5, 0).max === 0 && pl(5, 0, 3).blessed === 0);
+  const sc = newState(); addMaterial(sc.bag, 'steel', 4); addMaterial(sc.bag, blessedId('steel'), 3);
+  const mixed = craft(sc, 'steel', 'sword', M, Q, 100, 7, 2);
+  check('제작: 고른 만큼 축복받은 금속이 빠지고 장비에 남는다(보통 3 + 축복 2)', mixed.bless.metal === 2 && countOf(sc.bag, 'steel') === 1 && countOf(sc.bag, blessedId('steel')) === 1 && blessOf(mixed).metal === 2 && !fullyBlessed(mixed, M) && blessCount(mixed) === 2);
+  const sf = newState(); addMaterial(sf.bag, blessedId('iron'), 5); addMaterial(sf.bag, 'iron', 5);
+  const fullB = craft(sf, 'iron', 'sword', M, Q, 100, 7), plain = craft(sf, 'iron', 'sword', M, Q, 100, 7);
+  check('제작: 5개 모두 축복받은 금속이면 "축복받은" 장비, 보통 금속만 쓰면 축복 칸이 없다', fullyBlessed(fullB, M) && fullB.bless.metal === 5 && !('bless' in plain) && !fullyBlessed(plain, M) && blessCount(plain) === 0 && countOf(sf.bag, 'iron') === 0);
+  check('축복받은 금속은 등급 점수만 준다: 강화 확률·각성 확률·등급 전 능력치는 같다', JSON.stringify(previewAttempt(fullB, E, M)) === JSON.stringify(previewAttempt(plain, E, M)) && itemStat(fullB, M, E) === itemStat(plain, M, E));
+  check('등급 점수: 축복받은 금속 1개마다 1점(5개 = 5점 → C 등급 +10%)', rankPoints(mixed, R, OP).total === 2 && rankOf(mixed, R, OP).id === 'D' && rankPoints(fullB, R, OP).total === 5 && rankOf(fullB, R, OP).id === 'C' && Math.abs(rankedStat(fullB, M, E, R, OP) / rankedStat(plain, M, E, R, OP) - 1.1) < 1e-9 && rankPoints(fullB, R, OP).parts[0].id === 'blessMetal');
+  { const up = { ...fullB, metal: 'steel' }; check('재질이 승급해도 축복은 남는다', fullyBlessed(up, M) && rankPoints(up, R, OP).total === 5); }
+
+  // 룬
+  const sr = newState(); sr.items.push(plain);
+  const fire = 'rune_fire', bFire = blessedId(fire), ice = 'rune_ice';
+  addMaterial(sr.bag, fire, 2); addMaterial(sr.bag, bFire, 2); addMaterial(sr.bag, ice, 1);
+  const r1 = applyRune(sr, plain, EL, fire);
+  check('보통 룬: 속성 1점, 축복 없음', !r1.blessed && plain.element === 'fire' && !('bless' in plain) && rankPoints(plain, R, OP).total === 1 && !canApplyRune(plain, sr.bag, EL, fire).ok);
+  const can2 = canApplyRune(plain, sr.bag, EL, bFire);
+  const r2 = applyRune(sr, plain, EL, bFire);
+  check('축복받은 룬은 같은 속성이 붙은 장비에도 바를 수 있고(지워지는 것 없음), 점수가 2점이 된다', can2.ok && can2.blessed && can2.replaces === null && !can2.losesBless && r2.blessed && plain.element === 'fire' && blessOf(plain).element === 1 && rankPoints(plain, R, OP).total === 2 && countOf(sr.bag, bFire) === 1 && countOf(sr.bag, fire) === 1);
+  check('이미 축복받은 속성에는 같은 룬을 다시 바를 수 없다(보통 것도, 축복받은 것도)', !canApplyRune(plain, sr.bag, EL, bFire).ok && !canApplyRune(plain, sr.bag, EL, fire).ok && canApplyRune(plain, sr.bag, EL, bFire).reason.includes('축복받은'));
+  const can3 = canApplyRune(plain, sr.bag, EL, ice);
+  const r3 = applyRune(sr, plain, EL, ice);
+  check('보통 룬으로 다른 속성으로 바꾸면 룬의 축복이 사라지고, 미리 알려 준다', can3.ok && can3.losesBless && can3.replaces.id === 'fire' && r3.lostBless && plain.element === 'ice' && !('bless' in plain) && rankPoints(plain, R, OP).total === 1);
+  check('룬이 아닌 것·없는 룬은 바를 수 없다', !canApplyRune(plain, sr.bag, EL, blessedId('iron')).ok && !canApplyRune(plain, sr.bag, EL, blessedId('rune_poison')).ok);
+  { const keep = { ...fullB }; const s5 = newState(); s5.items.push(keep); addMaterial(s5.bag, bFire, 1); addMaterial(s5.bag, ice, 1); applyRune(s5, keep, EL, bFire); applyRune(s5, keep, EL, ice);
+    check('룬의 축복이 사라져도 금속의 축복은 남는다', keep.bless.metal === 5 && !keep.bless.element && rankPoints(keep, R, OP).total === 6); }
+
+  // 보석
+  const so = newState(); const gemItem = craft((addMaterial(so.bag, 'iron', 5), so), 'iron', 'sword', M, Q, 100, 7);
+  addMaterial(so.bag, OP.gem, 2); addMaterial(so.bag, gemId(OP, true), 2);
+  const rollsA = { optionType: 123456, optionValue: 654321 }, legendRoll = { optionType: PPM - 1, optionValue: 0 };
+  const n1 = socketOption(so, gemItem, OP, 0, rollsA), b1 = socketOption(so, gemItem, OP, 1, rollsA, true);
+  check('축복받은 보석: 같은 숫자면 보통 보석과 같은 옵션·수치가 나오고, 축복받은 보석이 빠진다', b1.def.id === n1.def.id && b1.value === n1.value && b1.blessed && !n1.blessed && countOf(so.bag, OP.gem) === 1 && countOf(so.bag, gemId(OP, true)) === 1 && gemItem.options[1].b === 1 && !('b' in gemItem.options[0]));
+  check('등급 점수: 보통 보석 칸 1점, 축복받은 보석 칸 2점', rankPoints(gemItem, R, OP).total === 3 && optionSlots(gemItem, OP)[1].blessed && !optionSlots(gemItem, OP)[0].blessed && blessCount(gemItem) === 1);
+  socketOption(so, gemItem, OP, 2, legendRoll, true);
+  check('축복받은 보석으로 전설 옵션이 나오면 그 칸은 3점', optionSlots(gemItem, OP)[2].def.legend && rankPoints(gemItem, R, OP).total === 6 && rankOf(gemItem, R, OP).id === 'B');
+  socketOption(so, gemItem, OP, 1, rollsA);
+  check('축복받은 칸을 보통 보석으로 다시 뽑으면 그 칸의 축복은 사라진다', !optionSlots(gemItem, OP)[1].blessed && rankPoints(gemItem, R, OP).total === 5 && countOf(so.bag, OP.gem) === 0);
+  check('가진 것이 없는 보석은 쓸 수 없다', !canSocket(gemItem, so.bag, OP, 0).ok && !canSocket(gemItem, so.bag, OP, 0, true).ok && canSocket(gemItem, so.bag, OP, 0, true).reason.includes('축복받은'));
+
+  // 가장 많이 붙었을 때와 묘지
+  const maxItem = { id: 9, slot: 'weapon', part: 'sword', metal: 'iron', level: 20, look: 5, element: 'fire', bless: { metal: 5, element: 1 }, options: [{ id: 'crit', v: 3, b: 1 }, { id: 'speed', v: 3, b: 1 }, { id: 'crit_legend', v: 15, b: 1 }] };
+  check('특수 효과 없이 축복만으로: 금속 5 + 속성 2 + 옵션 2·2·3 = 14점 → SS 등급', rankPoints(maxItem, R, OP).total === 14 && rankOf(maxItem, R, OP).id === 'SS' && blessCount(maxItem) === 9);
+  const sg = newState(); sg.items.push(maxItem);
+  const grave = buryItem(sg, maxItem, 120, rankedStat(maxItem, M, E, R, OP));
+  check('묘지에 축복 내역이 남고, 묘지 기록만으로 같은 등급이 나온다', grave.bless.metal === 5 && grave.bless.element === 1 && grave.options.every((o) => o.b === 1) && rankOf(grave, R, OP).id === 'SS' && rankOf(parse(serialize(sg)).graveyard[0], R, OP).points === 14);
+  check('축복이 없던 예전 장비·묘지 기록은 그대로다(점수 변화 없음)', rankPoints({ id: 1, part: 'sword', metal: 'iron', level: 3, element: 'ice', options: [{ id: 'crit', v: 2 }], specials: ['빙결'] }, R, OP).total === 4 && blessCount({ level: 1 }) === 0 && blessOf(null).metal === 0 && blessOf({ bless: 'x', element: 'fire' }).element === 0 && blessOf({ bless: { metal: -2 } }).metal === 0);
+  check('축복 점수가 데이터에 없으면 0점으로 센다(예전 등급표)', rankPoints(maxItem, { ...R, points: { special: 2, option: 1, optionLegend: 2, element: 1 } }, OP).total === 5);
+
+  // 겉모습: 금빛 가루
+  const fxB = effectsOf(maxItem, F, O, EL), fxP = effectsOf({ ...maxItem, bless: undefined, options: [] }, F, O, EL);
+  check('겉모습: 축복이 붙은 장비에만 금빛 가루가 붙고 이름이 목록에 나온다', fxB.bless === 9 && fxP.bless === 0 && effectNames(maxItem, F, O, EL).includes(F.blessFx.name) && !effectNames({ ...maxItem, bless: undefined, options: [] }, F, O, EL).includes(F.blessFx.name));
+  check('금빛 가루는 축복이 많을수록 조금 늘고 상한을 넘지 않는다', blessRate(0, F) === 0 && blessRate(1, F) === F.blessFx.perSec && blessRate(2, F) > blessRate(1, F) && blessRate(99, F) === F.blessFx.maxPerSec && F.blessFx.maxPerSec <= 12);
+
+  // 기록과 검증
+  const log = [];
+  const cb = drawCard(C, ironRoll, 0, B, 5), cn = drawCard(C, ironRoll, 0, B, 500000), cs = drawCard(C, ironRoll, PPM - 1, B, 5);
+  check('기록할 숫자: 축복 대상 재료가 나온 카드만 축복 숫자를 남긴다', cardLabels(cb, B).join() === 'cardGrade,cardItem,cardBless' && cardLabels(cs, B).join() === 'cardGrade,cardItem' && cardLabels(cb).join() === 'cardGrade,cardItem' && cardContexts(cb, B).cardBless.o === 1 && cardContexts(cn, B).cardBless.o === 0 && cardContexts(cb, B).cardBless.t === blessTag(B) && !('cardBless' in cardContexts(cs, B)) && !('cardBless' in cardContexts(cb)));
+  appendLog(log, 0, { cardGrade: ironRoll, cardItem: 0, cardBless: 5 }, cardLabels(cb, B), cardContexts(cb, B));
+  appendLog(log, 1, { cardGrade: ironRoll, cardItem: 0, cardBless: 500000 }, cardLabels(cn, B), cardContexts(cn, B));
+  appendLog(log, 2, { cardGrade: ironRoll, cardItem: PPM - 1, cardBless: 5 }, cardLabels(cs, B), cardContexts(cs, B));
+  appendLog(log, 3, { cardGrade: ironRoll, cardItem: 0 }, ['cardGrade', 'cardItem'], cardContexts(drawCard(C, ironRoll, 0))); // 축복 기능 전의 기록
+  const rp = replayLog(log, { E, M, C, OP, B });
+  check('다시 계산: 축복 여부가 기록과 같고 구간(0~10%)이 나온다', rp[0].bless.happened === true && rp[0].bless.ppm === B.chancePpm && rp[0].checks.join() === 'ok,ok' && rp[1].bless.happened === false && rp[1].checks.join() === 'ok,ok' && !rp[2].bless && rp[2].checks.join() === 'ok');
+  check('축복 기능 전의 카드 기록은 전처럼 검증된다(축복 칸 없음)', !rp[3].bless && rp[3].checks.join() === 'ok' && dataTag({ E, M, C }) === dataTag({ E, M, C, B }));
+  const forged = JSON.parse(JSON.stringify(log)); forged[5][3].o = 1; // 축복이 아니었던 카드를 축복으로 고친 기록
+  check('기록을 고치면(축복 아님 → 축복) 다시 계산에서 다르다고 나온다', replayLog(forged, { E, M, C, OP, B })[1].checks.includes('diff'));
+  const B2 = { ...B, chancePpm: 200000 };
+  const rp2 = replayLog(log, { E, M, C, OP, B: B2 });
+  check('축복 확률이 바뀐 뒤에는 축복만 "비교할 수 없음"이고 등급·재료는 그대로 검증된다', rp2[0].bless.tableChanged && rp2[0].checks.join() === 'ok,none' && blessTag(B2) !== blessTag(B) && replayLog(log, { E, M, C, OP })[0].checks.join() === 'ok,none');
+  { const oc = optionContexts(b1, OP), on = optionContexts(n1, OP); check('옵션 기록: 축복받은 보석을 썼는지 남는다(확률과 무관)', oc.optionType.b === 1 && !('b' in on.optionType) && oc.optionType.t === on.optionType.t); }
+
+  // 통계
+  const stt = newStats();
+  for (let i = 0; i < 2000; i++) recordCard(stt, C, drawCard(C, roll(), roll(), B, roll()), B);
+  const jb = judge(stt.cards.bless);
+  check(`통계: 축복 칸은 대상 재료가 나온 카드만 세고 정상 범위 안이다(대상 ${jb.n}장 중 ${jb.actual}장, 기대 ${jb.expected.toFixed(1)})`, jb.ok && jb.n < 2000 && jb.n > 500 && stt.cards.n === 2000 && Math.abs(jb.expected - jb.n * B.chancePpm / PPM) < 1e-9 && validStats(stt) && validStats(JSON.parse(JSON.stringify(stt))));
+  const old = newStats(); recordCard(old, C, drawCard(C, 0, 0));
+  check('축복 칸이 없는 예전 통계도 쓸 수 있고, 깨진 축복 칸은 거른다', !('bless' in old.cards) && validStats(old) && !validStats({ ...stt, cards: { ...stt.cards, bless: { n: 1, a: 2, e: 0, v: 0 } } }));
+  const rig = newStats(); for (let i = 0; i < 300; i++) recordCard(rig, C, { grade: 'common', item: 'iron', qty: 1, blessed: true }, B);
+  check('축복이 확률보다 훨씬 자주 나오면 통계가 "범위 밖"으로 알려 준다', !judge(rig.cards.bless).ok);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

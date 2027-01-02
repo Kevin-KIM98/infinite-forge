@@ -1,7 +1,8 @@
 // 옵션 보석 쓰기: 모루 칸의 "옵션" 버튼과 칸을 골라 뽑는 목록.
 // 무엇이 나오는지·쓸 수 있는지는 전부 src/logic/option.js에 묻는다(화면의 확률표도 같은 함수).
 // 결과는 검증 가능한 난수 2개(종류·수치)로 정하고 기록에 남긴다.
-import { OPTION_ROLLS, optionSlots, optionTexts, canSocket, socketOption } from '../logic/option.js';
+import { OPTION_ROLLS, optionSlots, canSocket, socketOption, gemId } from '../logic/option.js';
+import { blessedName } from '../logic/bless.js';
 import { optionContexts } from '../logic/record.js';
 import { formatRoll } from '../logic/enhance.js';
 import { countOf, materialGrades } from '../logic/bag.js';
@@ -17,6 +18,7 @@ let titleOf = () => '';
 let rangeText = () => '';
 let confirmSlot = null; // 이미 옵션이 있는 칸을 다시 뽑을 때 한 번 더 눌러야 하는 칸
 let rolling = false;    // 숫자를 뽑는 중(그동안 다른 칸을 누르지 못한다)
+let useBlessed = false; // 축복받은 보석을 쓸 것인가(가진 것이 있을 때만 고를 수 있다 — 기획서 5-9)
 let last = null;        // 방금 뽑은 결과 { itemId, r, rolls } — 목록을 다시 열거나 다른 장비를 올리면 지운다
 
 /** 목록에 붙이는 작은 이름표("옵션 2/3"). 옵션이 없으면 null */
@@ -30,11 +32,15 @@ export function optTag(item) {
   return tag;
 }
 
+/** 칸의 글자. 축복받은 보석으로 뽑은 칸은 뒤에 표시가 붙는다 */
+const slotText = (o) => o.text + (o.blessed ? ` (${app.B.prefix} 보석)` : '');
+const gemName = (blessed) => (blessed ? blessedName(app.C.itemNames[app.OP.gem], app.B) : app.C.itemNames[app.OP.gem]);
+
 /** 장비 정보에 적는 옵션 한 줄 */
 export function optionInfoText(item) {
-  const texts = optionTexts(item, app.OP);
+  const texts = optionSlots(item, app.OP).filter(Boolean).map(slotText);
   return texts.length
-    ? `옵션 ${texts.length}/${app.OP.slots}: ${texts.join(', ')} — 칸마다 장비 등급 점수를 줍니다(일반 ${app.R.points.option}점, 전설 ${app.R.points.optionLegend}점). 수치는 전투가 생기면 작동합니다.`
+    ? `옵션 ${texts.length}/${app.OP.slots}: ${texts.join(', ')} — 칸마다 장비 등급 점수를 줍니다(일반 ${app.R.points.option}점, 전설 ${app.R.points.optionLegend}점, ${app.B.prefix} 보석으로 뽑은 칸은 ${app.R.points.blessOption}점 더). 수치는 전투가 생기면 작동합니다.`
     : '옵션: 없음 — 모루 칸의 "옵션" 버튼에서 옵션 보석으로 붙입니다.';
 }
 
@@ -46,7 +52,8 @@ function resultLine(r, rolls) {
 async function onSocket(slot) {
   const item = getItem();
   if (!item || isBusy() || rolling || !app.canRoll) return;
-  const can = canSocket(item, app.state.bag, app.OP, slot);
+  const blessed = useBlessed;
+  const can = canSocket(item, app.state.bag, app.OP, slot, blessed);
   if (!can.ok) return;
   if (can.replaces && confirmSlot !== slot) { confirmSlot = slot; app.refresh(); return; } // 다시 뽑을 때는 한 번 더
   rolling = true;
@@ -55,15 +62,16 @@ async function onSocket(slot) {
   try {
     await ensureToday();
     const { nonce, rolls } = await rollFor(OPTION_ROLLS);
-    const r = socketOption(app.state, item, app.OP, slot, rolls);
+    const r = socketOption(app.state, item, app.OP, slot, rolls, blessed);
     logRolls(nonce, rolls, OPTION_ROLLS, optionContexts(r, app.OP));
     save();
     last = { itemId: item.id, r, rolls };
     // 대장간의 결과 칸에도 남긴다(목록을 닫은 뒤에도 보이게)
     delete $('result').dataset.outcome;
     $('resultBar').hidden = true;
-    $('resultText').textContent = `${app.C.itemNames[app.OP.gem]} ${num(app.OP.gemCost)}개 사용 · ${titleOf(item)} ${slot + 1}번 칸: ${r.text}`
-      + (r.replaced ? ` (전의 옵션 "${r.replaced.text}"은 사라졌습니다)` : '') + ` · ${resultLine(r, rolls)}`;
+    $('resultText').textContent = `${gemName(blessed)} ${num(app.OP.gemCost)}개 사용 · ${titleOf(item)} ${slot + 1}번 칸: ${r.text}`
+      + (blessed ? ` · 장비 등급 점수 +${app.R.points.blessOption}점` : '')
+      + (r.replaced ? ` (전의 옵션 "${slotText(r.replaced)}"은 사라졌습니다)` : '') + ` · ${resultLine(r, rolls)}`;
     const stage = $('stage');
     stage.style.setProperty('--flash', r.def.legend ? '#ffd76a' : '#b9a7ff');
     stage.classList.remove('flash', 'hit');
@@ -84,18 +92,37 @@ function renderSheet(item) {
   if (!item) { sheet.hidden = true; return; }
   const { OP, C, state } = app;
   if (last && last.itemId !== item.id) last = null;
-  const have = countOf(state.bag, OP.gem);
+  const haveN = countOf(state.bag, OP.gem), haveB = countOf(state.bag, gemId(OP, true));
+  if (haveB < OP.gemCost) useBlessed = false; // 축복받은 보석이 없으면 보통 보석으로
+  else if (haveN < OP.gemCost) useBlessed = true; // 축복받은 보석만 있으면 그것으로
+  const have = useBlessed ? haveB : haveN;
   const slots = optionSlots(item, OP);
-  const gemName = C.itemNames[OP.gem];
   const grade = C.grades.find((g) => g.id === materialGrades(C)[OP.gem]);
-  $('optNow').textContent = `${titleOf(item)} +${num(item.level)} · 가진 ${gemName} ${num(have)}개 · 한 번에 ${num(OP.gemCost)}개 사용`
+  $('optNow').textContent = `${titleOf(item)} +${num(item.level)} · 가진 ${gemName(useBlessed)} ${num(have)}개 · 한 번에 ${num(OP.gemCost)}개 사용`
     + (have < OP.gemCost ? ` · ${grade ? grade.name + ' ' : ''}카드에서 나옵니다` : '');
+  // 쓸 보석 고르기: 축복받은 보석을 가지고 있을 때만 보인다
+  const pickBox = $('optGemPick');
+  pickBox.hidden = haveB < OP.gemCost;
+  if (!pickBox.hidden) {
+    pickBox.replaceChildren(...[false, true].map((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      if (b) btn.className = 'bless';
+      btn.dataset.gem = b ? 'blessed' : 'normal';
+      btn.textContent = `${gemName(b)} ${num(b ? haveB : haveN)}개` + (b ? ` · 점수 +${app.R.points.blessOption}` : '');
+      btn.classList.toggle('on', useBlessed === b);
+      btn.setAttribute('aria-pressed', useBlessed === b);
+      btn.disabled = rolling || (b ? haveB : haveN) < OP.gemCost;
+      btn.addEventListener('click', () => { useBlessed = b; confirmSlot = null; app.refresh(); });
+      return btn;
+    }));
+  }
   $('optList').replaceChildren(...slots.map((o, i) => {
-    const can = canSocket(item, state.bag, OP, i);
+    const can = canSocket(item, state.bag, OP, i, useBlessed);
     const asking = can.ok && confirmSlot === i;
     const fresh = !!last && last.r.slot === i;
     const li = document.createElement('li');
-    li.className = (o ? '' : 'none') + (fresh ? ' fresh' : '') + (o && o.def && o.def.legend ? ' legend' : '');
+    li.className = (o ? '' : 'none') + (fresh ? ' fresh' : '') + (o && o.def && o.def.legend ? ' legend' : '') + (o && o.blessed ? ' blessed' : '');
     li.dataset.slot = i;
     const ico = document.createElement('span');
     ico.className = 'elem-ico opt-no';
@@ -103,7 +130,7 @@ function renderSheet(item) {
     const text = document.createElement('span');
     text.className = 'sheet-text';
     const name = document.createElement('b');
-    name.textContent = o ? o.text : '비어 있음';
+    name.textContent = o ? slotText(o) : '비어 있음';
     const sub = document.createElement('small');
     sub.className = 'own';
     sub.textContent = `${i + 1}번 칸` + (asking ? ' · 지금의 옵션이 사라집니다(더 나쁜 것이 나올 수도 있음). 한 번 더 누르면 뽑습니다'
@@ -122,10 +149,10 @@ function renderSheet(item) {
   res.hidden = !last;
   if (last) {
     const head = document.createElement('strong');
-    head.textContent = `${last.r.slot + 1}번 칸: ${last.r.text}`;
+    head.textContent = `${last.r.slot + 1}번 칸: ${slotText(last.r)}`;
     res.className = 'opt-result' + (last.r.def.legend ? ' legend' : '');
     res.replaceChildren(head, document.createElement('br'), resultLine(last.r, last.rolls),
-      ...(last.r.replaced ? [document.createElement('br'), `전의 옵션 "${last.r.replaced.text}"은 사라졌습니다.`] : []));
+      ...(last.r.replaced ? [document.createElement('br'), `전의 옵션 "${slotText(last.r.replaced)}"은 사라졌습니다.`] : []));
   }
 }
 
@@ -160,7 +187,7 @@ export function renderOption(item) {
   label.textContent = '옵션';
   btn.replaceChildren(dot, label);
   btn.disabled = isBusy();
-  const gems = countOf(app.state.bag, OP.gem);
+  const gems = countOf(app.state.bag, OP.gem) + countOf(app.state.bag, gemId(OP, true));
   btn.setAttribute('aria-label', `옵션 ${n}/${OP.slots} · 가진 옵션 보석 ${num(gems)}개 · 눌러서 옵션 뽑기`);
   btn.classList.toggle('has-rune', n < OP.slots && gems >= OP.gemCost); // 빈 칸이 있고 보석이 있으면 살짝 강조
   renderSheet(item);

@@ -4,6 +4,7 @@
 import { PPM } from './enhance.js';
 import { itemStat } from './awaken.js';
 import { optionSlots } from './option.js';
+import { blessOf } from './bless.js';
 
 /**
  * 이 장비(또는 묘지 기록)의 등급 점수와 그 내역.
@@ -13,13 +14,18 @@ export function rankPoints(item, cfg, optCfg) {
   const P = cfg.points;
   const slots = optCfg ? optionSlots(item, optCfg).filter(Boolean) : [];
   const legend = slots.filter((o) => o.def && o.def.legend).length;
+  const bless = blessOf(item);
   const rows = [
     { id: 'special', name: '특수 효과', count: (item.specials || []).length, each: P.special },
     { id: 'optionLegend', name: '전설 옵션', count: legend, each: P.optionLegend },
     { id: 'option', name: '옵션', count: slots.length - legend, each: P.option },
     { id: 'element', name: '속성', count: item.element ? 1 : 0, each: P.element },
+    // 축복받은 재료로 붙인 것은 점수를 더 준다(기획서 5-9)
+    { id: 'blessMetal', name: '축복받은 금속', count: bless.metal, each: P.blessMetal || 0 },
+    { id: 'blessElement', name: '축복받은 룬', count: bless.element, each: P.blessElement || 0 },
+    { id: 'blessOption', name: '축복받은 보석', count: slots.filter((o) => o.blessed).length, each: P.blessOption || 0 },
   ];
-  const parts = rows.filter((r) => r.count > 0).map((r) => ({ ...r, points: r.count * r.each }));
+  const parts = rows.filter((r) => r.count > 0 && r.each > 0).map((r) => ({ ...r, points: r.count * r.each }));
   return { total: parts.reduce((a, r) => a + r.points, 0), parts };
 }
 

@@ -7,10 +7,12 @@
 //   awakenType { o: 적용된 종류, had: 1이면 신화 각인을 이미 갖고 있었음 }
 //   awakenPick { s: 'weapon' | 'armor', o: 특수 효과 이름 }
 //   cardGrade  { o: 등급 }      cardItem { o: 재료, q: 수량 }
-//   optionType { s: 칸 번호(0부터), o: 옵션 id, t: 그때의 옵션 확률표 지문 }      optionValue { o: 수치 }
+//   cardBless  { o: 1(축복받음) | 0, t: 그때의 축복 확률 지문 } — 축복 대상 재료가 나온 카드에만 남는다
+//   optionType { s: 칸 번호(0부터), o: 옵션 id, t: 그때의 옵션 확률표 지문, b: 1이면 축복받은 보석 }      optionValue { o: 수치 }
 import { finalProbs, resolve } from './enhance.js';
 import { awakenTypeOf, specialOf } from './awaken.js';
 import { drawCard } from './cards.js';
+import { blessChance, isBlessedRoll } from './bless.js';
 import { optionOf, valueOf, optionRange, valueRange } from './option.js';
 import { commitOf, fairRoll } from './fair.js';
 import { OUTCOMES } from './stats.js';
@@ -33,6 +35,12 @@ export const dataTag = ({ E, M, C }) => hashText(JSON.stringify([E, M, C]));
  */
 export const optionTag = (OP) => hashText(JSON.stringify([OP.slots, OP.table]));
 
+/** 축복 확률의 지문. 축복 판정마다 그 기록에 함께 남긴다(dataTag에 넣지 않는 이유는 optionTag와 같다). */
+export const blessTag = (B) => hashText(JSON.stringify([B.chancePpm, B.items]));
+
+/** 카드 한 장에서 기록에 남길 숫자의 용도. 축복용 숫자는 축복 대상 재료가 나왔을 때만 판정에 쓰인다. */
+export const cardLabels = (card, B = null) => (blessChance(card.item, B) ? ['cardGrade', 'cardItem', 'cardBless'] : ['cardGrade', 'cardItem']);
+
 /** 판정에 실제로 쓰인 숫자만 기록에 덧붙인다. contexts = 용도마다 함께 남길 내용 */
 export function appendLog(log, nonce, rolls, usedLabels, contexts = {}) {
   for (const label of usedLabels) {
@@ -43,13 +51,15 @@ export function appendLog(log, nonce, rolls, usedLabels, contexts = {}) {
 }
 
 /** 카드 한 장의 결과를 기록에 남길 내용으로 바꾼다. */
-export function cardContexts(card) {
-  return { cardGrade: { o: card.grade }, cardItem: { o: card.item, q: card.qty } };
+export function cardContexts(card, B = null) {
+  const out = { cardGrade: { o: card.grade }, cardItem: { o: card.item, q: card.qty } };
+  if (blessChance(card.item, B)) out.cardBless = { o: card.blessed ? 1 : 0, t: blessTag(B) };
+  return out;
 }
 
 /** 옵션 뽑기 한 번(socketOption이 돌려준 값)을 기록에 남길 내용으로 바꾼다. */
 export function optionContexts(r, OP) {
-  return { optionType: { s: r.slot, o: r.def.id, t: optionTag(OP) }, optionValue: { o: r.value } };
+  return { optionType: { s: r.slot, o: r.def.id, t: optionTag(OP), ...(r.blessed ? { b: 1 } : {}) }, optionValue: { o: r.value } }; // b = 축복받은 보석(확률과 무관, 표시용)
 }
 
 /** 결과가 떨어진 구간 [시작, 끝) (ppm) */
@@ -69,12 +79,12 @@ const cmp = (recorded, again) => (recorded === undefined || recorded === null ? 
  * 기록(log)을 시도 번호별로 묶어, 각 시도를 지금의 확률표로 다시 계산한다.
  * 돌려주는 값: 시도 배열(번호 순). 시도 하나 = { nonce, kind, checks: ['ok' | 'diff' | 'none', …], … }
  *   kind 'enhance': roll, level, items, probs, outcome, recorded, range, awaken?, awakenType?, awakenPick?
- *   kind 'card':    gradeRoll, itemRoll, card, recorded
+ *   kind 'card':    gradeRoll, itemRoll, card, recorded, bless?({ roll, recorded, 그리고 확률이 그대로면 ppm, happened / 바뀌었으면 tableChanged })
  *   kind 'look':    roll
  *   kind 'awakenOnly'(시험 도구): awakenType?, awakenPick?
  *   kind 'option':  typeRoll, valueRoll, slot, recorded { id, value }, 그리고 표가 그대로면 def, value, ranges / 바뀌었으면 tableChanged
  */
-export function replayLog(log, { E, M, C, OP = null }) {
+export function replayLog(log, { E, M, C, OP = null, B = null }) {
   const byNonce = new Map();
   for (const [nonce, label, roll, ctx] of log) {
     if (!byNonce.has(nonce)) byNonce.set(nonce, {});
@@ -111,12 +121,25 @@ export function replayLog(log, { E, M, C, OP = null }) {
       a.recorded = cg && ci ? { grade: cg.o, item: ci.o, qty: ci.q } : null;
       a.checks.push(!a.recorded ? 'none'
         : a.recorded.grade === a.card.grade && a.recorded.item === a.card.item && a.recorded.qty === a.card.qty ? 'ok' : 'diff');
+      if (g.cardBless) { // 축복 판정(기획서 5-9). 축복 기능이 생기기 전의 카드 기록에는 없다
+        const cb = g.cardBless.ctx;
+        a.bless = { roll: g.cardBless.roll, recorded: cb ? cb.o : null };
+        if (B && cb && cb.t === blessTag(B)) {
+          a.bless.ppm = blessChance(a.card.item, B);
+          a.bless.happened = isBlessedRoll(a.card.item, B, a.bless.roll);
+          a.checks.push(cmp(cb.o, a.bless.happened ? 1 : 0));
+        } else {
+          a.bless.tableChanged = true; // 그 뒤에 축복 확률이 바뀌어(또는 데이터를 넘겨받지 못해) 다시 계산할 수 없다
+          a.checks.push('none');
+        }
+      }
     } else if (g.optionType && g.optionValue) {
       a.kind = 'option';
       a.typeRoll = g.optionType.roll;
       a.valueRoll = g.optionValue.roll;
       const ct = g.optionType.ctx, cv = g.optionValue.ctx;
       a.slot = ct && Number.isInteger(ct.s) ? ct.s : null;
+      a.blessedGem = !!(ct && ct.b);
       a.recorded = ct && cv ? { id: ct.o, value: cv.o } : null;
       if (OP && ct && ct.t === optionTag(OP)) {
         a.def = optionOf(OP, a.typeRoll);

@@ -75,5 +75,6 @@
     "destroy": { "gain": 0.42, "shards": 12 },
     "awaken": { "gain": 0.14, "hz": [220, 277.2, 329.6, 440, 659.3], "sec": 2.2 }
   },
+  "blessFx": { "name": "축복의 금빛 가루", "perSec": 3, "perBless": 0.6, "maxPerSec": 7, "hues": [44, 52], "size": [4.5, 9], "lifeSec": [1.4, 2.4] },
   "bursts": { "heat": 22, "hit": 18, "success": 70, "stay": 14, "steam": 10, "down": 12, "wisp": 12, "destroy": 64, "awaken": 50 }
 }

@@ -3,6 +3,7 @@
 // 같은 번호·같은 단계면 언제나 같은 결과가 나온다(무작위 없음).
 import { elementOf } from './element.js';
 import { optionSlots } from './option.js';
+import { blessCount } from './bless.js';
 
 /** 번호와 항목 이름으로 0 이상 1 미만 숫자를 만든다(항목마다 서로 무관한 값). */
 function frac(look, salt) {
@@ -118,6 +119,7 @@ export function effectsOf(item, cfg, ornCfg, elemCfg = null, rk = null) {
     rays: !!layer('rays'),
     orbs: rankAt(RF.orbsFrom) >= 0 ? { count: Math.min(RF.orbsMax, rankAt(RF.orbsFrom) + 1), hue: rk.rank.hue } : null,
     glint: rankAt(RF.glintFrom) >= 0,
+    bless: cfg.blessFx ? blessCount(item) : 0, // 축복이 붙은 수(0이면 금빛 가루 없음 — 기획서 5-9)
     element: element ? element.id : null,
     stream: streamAt ? {
       kind: element ? element.stream : pick(look, 'fxStream', cfg.streamKinds),
@@ -144,9 +146,13 @@ export function effectNames(item, cfg, ornCfg, elemCfg = null, rk = null) {
   if (fx.aurora) out.push(`${fx.aurora.rainbow ? cfg.rankFx.rainbowName : cfg.layers.find((l) => l.kind === 'aurora').name}(띠 ${fx.aurora.bands}개)`);
   if (fx.orbs) out.push(`${cfg.rankFx.orbName} ${fx.orbs.count}개(등급 ${rk.rank.id})`);
   if (fx.glint) out.push(cfg.rankFx.glintName);
+  if (fx.bless) out.push(cfg.blessFx.name);
   for (const s of fx.specials) out.push(`${s.special}의 ${s.name}`);
   return out;
 }
+
+/** 금빛 가루가 1초에 몇 개 나오는가(축복이 많을수록 조금 늘고 상한이 있다) */
+export const blessRate = (count, cfg) => (count > 0 ? Math.min(cfg.blessFx.maxPerSec, cfg.blessFx.perSec + cfg.blessFx.perBless * (count - 1)) : 0);
 
 /** 모든 장비에 늘 붙는 효과의 이름(대장간 불티·금속 반사광) */
 export const baseEffectNames = (cfg) => cfg.base.map((b) => b.name);

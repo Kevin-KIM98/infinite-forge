@@ -4,11 +4,12 @@ import { formatPpm, formatRoll } from '../logic/enhance.js';
 import { dayLabel } from '../logic/daily.js';
 import { replayLog, verifyDay } from '../logic/record.js';
 import { optionText } from '../logic/option.js';
+import { blessedName } from '../logic/bless.js';
 import { OUTCOMES, SIGMA_LIMIT, enhanceRows, judge } from '../logic/stats.js';
 import { app, cfgs, passDayForTest } from './store.js';
 import { OUTCOME, rangeText } from './forge.js';
 import { GRADE_COLOR, METAL_COLOR } from './art.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable, fillRankPointTable, fillRankTable } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable, fillRankPointTable, fillRankTable, blessNoteText } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -62,8 +63,12 @@ function attemptLine(a, tableChanged) {
     const g = C.grades.find((x) => x.id === a.card.grade);
     const grade = el('b', null, g.name);
     grade.style.color = GRADE_COLOR[g.id];
-    head.append('카드 · ', grade, ` · ${C.itemNames[a.card.item]} ×${a.card.qty}`);
+    const got = a.bless && (a.bless.tableChanged ? a.bless.recorded === 1 : a.bless.happened); // 축복받은 재료였는가(기획서 5-9)
+    head.append('카드 · ', grade, ` · ${got ? blessedName(C.itemNames[a.card.item], app.B) : C.itemNames[a.card.item]} ×${a.card.qty}`);
     subs.push(`등급 숫자 ${formatRoll(a.gradeRoll)} · 재료 숫자 ${formatRoll(a.itemRoll)}`);
+    if (a.bless) subs.push(a.bless.tableChanged
+      ? `축복 숫자 ${formatRoll(a.bless.roll)} · 그 뒤에 축복 확률이 바뀌어 다시 계산할 수 없습니다`
+      : `축복 숫자 ${formatRoll(a.bless.roll)} · 축복 구간 ${rangeText([0, a.bless.ppm])} · ${a.bless.happened ? '축복받음' : '축복 아님'}`);
   } else if (a.kind === 'option') {
     const where = a.slot != null ? ` · ${a.slot + 1}번 칸` : '';
     if (a.def) {
@@ -233,6 +238,10 @@ function renderStats() {
     const j = judge(st.cards.grades[g.id]);
     return lineOf(g.name, GRADE_COLOR[g.id], j, `${num(j.actual)}장`);
   });
+  if (st.cards.bless && st.cards.bless.n) { // 축복(기획서 5-9): 축복 대상 재료가 나온 카드 중 축복받은 것
+    const j = judge(st.cards.bless);
+    cd.push(lineOf(app.B.prefix, '#ffd76a', j, `대상 ${num(j.n)}장 중 ${num(j.actual)}장`));
+  }
   $('statCards').replaceChildren(...(cd.length ? cd : [el('li', 'empty', '아직 센 카드가 없습니다.')]));
   $('statNote').textContent = '이 화면이 생긴 뒤의 시도부터 셉니다. 시험 도구로 단계를 바꾸거나 각성을 일으킨 것은 넣지 않습니다.';
 }
@@ -268,6 +277,7 @@ export function initVerify() {
   fillAwakenTypeList($('awakenTypeList'));
   fillGradeTable($('gradeTable2'));
   fillItemChanceTable($('itemTable2'));
+  $('blessNote2').textContent = blessNoteText();
   fillOptionTable($('optTable2'));
   fillRankPointTable($('rankPointTable'));
   fillRankTable($('rankTable'));

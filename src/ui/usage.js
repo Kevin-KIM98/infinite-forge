@@ -1,6 +1,7 @@
 // 재료 용도 설명(가방 화면에서 재료를 눌렀을 때). 숫자는 전부 data/*.json과 src/logic 함수에서 가져온다.
 import { formatPpm, stoneCost } from '../logic/enhance.js';
-import { itemChances } from '../logic/cards.js';
+import { itemChances, blessedChances } from '../logic/cards.js';
+import { isBlessedId, baseId, blessChance } from '../logic/bless.js';
 import { STONE, materialGrades } from '../logic/bag.js';
 import { elementOfRune } from '../logic/element.js';
 import { app } from './store.js';
@@ -8,9 +9,15 @@ import { app } from './store.js';
 const num = (n) => n.toLocaleString('ko-KR');
 
 /** 이 재료가 무엇에 쓰이는지, 어디서 쓰는지, 어디서 나오는지 */
-export function usageLines(id) {
-  const { E, M, C, EL, OP } = app;
+export function usageLines(fullId) {
+  const { E, M, C, EL, OP, B } = app;
+  const blessed = isBlessedId(fullId), id = baseId(fullId), P = app.R.points;
   const out = [];
+  if (blessed) { // 축복받은 재료(기획서 5-9): 보통 것과 똑같이 쓰고, 등급 점수를 더 준다
+    if (M.metals.some((m) => m.id === id)) out.push(`${B.prefix} 재료: 장비를 만들 때 넣은 1개마다 장비 등급 점수를 ${num(P.blessMetal)}점 더 줍니다(장비 하나에 최대 ${num(P.blessMetal * M.craftCost)}점). ${num(M.craftCost)}개 모두 ${B.prefix} 것이면 장비 이름 앞에 "${B.prefix}"이 붙습니다. 보통 ${C.itemNames[id]}과 섞어 쓸 수 있고, 몇 개를 넣을지는 만들 때 고릅니다.`);
+    else if (elementOfRune(id, EL)) out.push(`${B.prefix} 재료: 이 룬으로 붙인 속성은 장비 등급 점수를 ${num(P.blessElement)}점 더 줍니다(합 ${num(P.element + P.blessElement)}점). 같은 속성이 이미 붙은 장비에도 바를 수 있습니다.`);
+    else if (id === OP.gem) out.push(`${B.prefix} 재료: 이 보석으로 뽑은 칸은 장비 등급 점수를 ${num(P.blessOption)}점 더 줍니다. 옵션의 종류와 수치는 보통 보석과 같은 확률표로 정합니다.`);
+  }
   const metal = M.metals.find((m) => m.id === id);
   const def = E.items[id];
   const element = elementOfRune(id, EL);
@@ -42,7 +49,10 @@ export function usageLines(id) {
   }
   // 나오는 곳: 카드 확률은 확률 화면·설명서와 같은 함수(itemChances)
   const grade = C.grades.find((g) => g.id === materialGrades(C)[id]);
-  const chance = Object.entries(itemChances(C)).filter(([key]) => key === id || key.startsWith(id + ' x')).reduce((a, [, v]) => a + v, 0);
-  if (grade) out.push(`나오는 곳: ${grade.name} 등급 카드 · 카드 1장에서 나올 확률 ${formatPpm(chance)}` + (C.starterKit[id] ? ` · 처음 시작할 때 ${num(C.starterKit[id])}개를 받습니다` : ''));
+  const sumOf = (table) => Object.entries(table).filter(([key]) => key === id || key.startsWith(id + ' x')).reduce((a, [, v]) => a + v, 0);
+  const chance = sumOf(itemChances(C)), bChance = blessChance(id, B);
+  if (grade && blessed) out.push(`나오는 곳: ${grade.name} 등급 카드 · ${C.itemNames[id]}이(가) 나올 때마다 ${formatPpm(bChance)} 확률로 ${B.prefix} 것이 나옵니다(카드 1장에서 ${formatPpm(Math.round(sumOf(blessedChances(C, B))))})`);
+  else if (grade) out.push(`나오는 곳: ${grade.name} 등급 카드 · 카드 1장에서 나올 확률 ${formatPpm(chance)}` + (C.starterKit[id] ? ` · 처음 시작할 때 ${num(C.starterKit[id])}개를 받습니다` : '')
+    + (bChance ? ` · 나올 때마다 ${formatPpm(bChance)} 확률로 "${B.prefix}" 것이 나옵니다` : ''));
   return out;
 }

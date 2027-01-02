@@ -1,18 +1,19 @@
 // 가방 화면: 가진 장비, 묘지(파괴된 장비 기록), 장비 만들기, 재료 목록. 제작 비용·능력치는 data와 src/logic에서 가져온다.
-import { countOf, canCraft, craft, materialGrades, graveView } from '../logic/bag.js';
+import { countOf, canCraft, craft, craftPlan, materialGrades, graveView } from '../logic/bag.js';
+import { blessedId, isBlessedId, baseId, blessedName, blessOf, fullyBlessed } from '../logic/bless.js';
 import { dayLabel } from '../logic/daily.js';
 import { lookOf } from '../logic/look.js';
 import { app, save, today, rollLook } from './store.js';
 import { METAL_COLOR, GRADE_COLOR, partArt, hasItemIcon, itemIcon } from './art.js';
-import { itemTitle, statText, fmtStat, rankChip, itemRank } from './forge.js';
+import { itemTitle, statText, fmtStat, rankChip, itemRank, blessTag } from './forge.js';
 import { elemTag } from './elements.js';
 import { optTag } from './options.js';
-import { optionTexts } from '../logic/option.js';
+import { optionTexts, optionSlots } from '../logic/option.js';
 import { usageLines } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
-const pick = { metal: null, part: null }; // 만들기 칸에서 고른 것
+const pick = { metal: null, part: null, blessed: null }; // 만들기 칸에서 고른 것. blessed = 넣을 축복받은 금속 수(null이면 가진 만큼)
 let notice = '';
 const GRAVE_PAGE = 20; // 묘지를 한 번에 보여 주는 줄 수
 let graveOrder = 'new', graveShown = GRAVE_PAGE;
@@ -45,6 +46,8 @@ function renderItems() {
     if (tag) sub.append(' · ', tag);
     const opt = optTag(it);
     if (opt) sub.append(' · ', opt);
+    const bl = blessTag(it);
+    if (bl) sub.append(' · ', bl);
     text.append(name, sub);
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -69,6 +72,8 @@ function graveLines(g, part) {
     const opts = optionTexts(g, app.OP);
     out.push(`옵션: ${opts.length ? opts.join(', ') : '없음'}`);
   }
+  const bl = blessOf(g), blOpt = g.options ? optionSlots(g, app.OP).filter((o) => o && o.blessed).length : 0;
+  if (bl.metal || bl.element || blOpt) out.push(`축복: ${[bl.metal && `${app.B.prefix} 금속 ${bl.metal}개`, bl.element && `${app.B.prefix} 룬`, blOpt && `${app.B.prefix} 보석 ${blOpt}칸`].filter(Boolean).join(', ')}`);
   if (g.specials) {
     const got = [...g.specials];
     if (g.ancient) got.push('고대의 힘 ×' + g.ancient);
@@ -109,7 +114,7 @@ function renderGraves() {
     const text = document.createElement('span');
     text.className = 'item-text';
     const name = document.createElement('b');
-    name.append(rankChip(g), ` ${metal ? metal.name : g.metal} ${partName} +${num(g.level)}`);
+    name.append(rankChip(g), ` ${fullyBlessed(g, M) ? app.B.prefix + ' ' : ''}${metal ? metal.name : g.metal} ${partName} +${num(g.level)}`);
     const sub = document.createElement('small');
     sub.textContent = `${g.day != null ? dayLabel(g.day) : '날짜 기록 없음'} · 시도 ${num(g.attempts)}회 · 각성 ${num(g.awakenings)}회`;
     text.append(name, sub);
@@ -141,12 +146,36 @@ function renderCraft() {
     const have = document.createElement('small');
     have.textContent = ` ${num(countOf(state.bag, m.id))}개`;
     b.append(sw, m.name, have);
+    const hb = countOf(state.bag, blessedId(m.id));
+    if (hb) { const x = document.createElement('small'); x.className = 'bless-tag'; x.textContent = `축복 ${num(hb)}`; b.appendChild(x); }
     b.classList.toggle('on', pick.metal === m.id);
     b.classList.toggle('short', !canCraft(state.bag, m.id, M));
     b.setAttribute('aria-pressed', pick.metal === m.id);
-    b.addEventListener('click', () => { pick.metal = m.id; notice = ''; renderBag(); });
+    b.addEventListener('click', () => { pick.metal = m.id; pick.blessed = null; notice = ''; renderBag(); });
     return b;
   }));
+
+  // 축복받은 금속을 몇 개 넣을지(기획서 5-9). 가진 것이 없으면 이 줄은 숨긴다
+  const plan = craftPlan(state.bag, pick.metal, M, pick.blessed);
+  const metalName = M.metals.find((m) => m.id === pick.metal).name;
+  const showBless = plan.ok && plan.max > 0;
+  $('craftBlessLabel').hidden = !showBless;
+  $('craftBless').hidden = !showBless;
+  if (showBless) {
+    $('craftBlessLabel').textContent = `${blessedName(metalName, app.B)} 넣기 (1개마다 등급 점수 +${app.R.points.blessMetal}점)`;
+    $('craftBless').replaceChildren(...Array.from({ length: plan.max - plan.min + 1 }, (_, k) => {
+      const n = plan.min + k;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bless';
+      b.textContent = `${n}개`;
+      b.dataset.n = n;
+      b.classList.toggle('on', plan.blessed === n);
+      b.setAttribute('aria-pressed', plan.blessed === n);
+      b.addEventListener('click', () => { pick.blessed = n; notice = ''; renderBag(); });
+      return b;
+    }));
+  }
 
   $('craftParts').replaceChildren(...Q.parts.map((p) => {
     const b = document.createElement('button');
@@ -162,11 +191,12 @@ function renderCraft() {
 
   const metal = M.metals.find((m) => m.id === pick.metal);
   const part = Q.parts.find((p) => p.id === pick.part);
-  const ok = canCraft(state.bag, metal.id, M);
-  const sample = { slot: part.slot, part: part.id, metal: metal.id, level: 0 };
+  const ok = plan.ok;
+  const sample = { slot: part.slot, part: part.id, metal: metal.id, level: 0, ...(plan.blessed ? { bless: { metal: plan.blessed } } : {}) };
+  const used = [plan.normal && `${metal.name} ${plan.normal}개`, plan.blessed && `${blessedName(metal.name, app.B)} ${plan.blessed}개`].filter(Boolean).join(' + ');
   $('craftPreview').textContent = notice || (ok
-    ? `${metal.name} ${M.craftCost}개 사용 → ${itemTitle(sample)} +0 · ${statText(sample)}`
-    : `${metal.name}이(가) ${M.craftCost - countOf(state.bag, metal.id)}개 모자랍니다. 카드에서 모아 보세요.`);
+    ? `${used} 사용 → ${itemTitle(sample)} +0 · ${statText(sample)} · 등급 ${itemRank(sample).id}`
+    : `${metal.name}이(가) ${plan.short}개 모자랍니다. 카드에서 모아 보세요.`);
   $('craftBtn').disabled = !ok;
   $('craftBtn').textContent = ok ? `${itemTitle(sample)} 만들기` : '만들기';
 }
@@ -174,33 +204,36 @@ function renderCraft() {
 function renderMaterials() {
   const { C, state } = app;
   const grades = materialGrades(C);
-  const owned = Object.keys(C.itemNames).filter((id) => countOf(state.bag, id) > 0);
+  const owned = Object.keys(C.itemNames).flatMap((id) => [id, blessedId(id)]).filter((id) => countOf(state.bag, id) > 0); // 축복받은 재료는 바로 아랫줄에 따로
   $('matEmpty').hidden = owned.length > 0;
-  $('matList').replaceChildren(...owned.map((id) => {
+  $('matList').replaceChildren(...owned.map((fullId) => {
     const li = document.createElement('li');
+    const blessed = isBlessedId(fullId), id = baseId(fullId);
+    const label = blessed ? blessedName(C.itemNames[id], app.B) : C.itemNames[id];
+    if (blessed) li.className = 'blessed';
     const g = C.grades.find((x) => x.id === grades[id]);
     const dot = document.createElement('span');
     dot.className = 'dot';
     dot.style.background = METAL_COLOR[id] || GRADE_COLOR[g.id];
     const name = document.createElement('span');
     name.className = 'mat-name';
-    name.textContent = C.itemNames[id];
+    name.textContent = label;
     const grade = document.createElement('small');
     grade.textContent = g.name;
     grade.style.color = GRADE_COLOR[g.id];
     const qty = document.createElement('b');
-    qty.textContent = num(countOf(state.bag, id));
+    qty.textContent = num(countOf(state.bag, fullId));
     // 줄을 누르면 용도 설명(무엇에 쓰는지·쓰는 곳·나오는 곳)이 펼쳐진다
     const box = document.createElement('details');
-    box.open = matOpen.has(id);
-    box.addEventListener('toggle', () => { if (box.open) matOpen.add(id); else matOpen.delete(id); });
+    box.open = matOpen.has(fullId);
+    box.addEventListener('toggle', () => { if (box.open) matOpen.add(fullId); else matOpen.delete(fullId); });
     const row = document.createElement('summary');
-    row.append(hasItemIcon(id) ? itemIcon(id, C.itemNames[id]) : dot, name, grade, qty);
+    row.append(hasItemIcon(id) ? itemIcon(id, label) : dot, name, grade, qty);
     const more = document.createElement('ul');
     more.className = 'grave-more';
-    more.append(...usageLines(id).map((t) => { const x = document.createElement('li'); x.textContent = t; return x; }));
+    more.append(...usageLines(fullId).map((t) => { const x = document.createElement('li'); x.textContent = t; return x; }));
     box.append(row, more);
-    li.dataset.mat = id;
+    li.dataset.mat = fullId;
     li.appendChild(box);
     return li;
   }));
@@ -220,7 +253,8 @@ async function onCraft() {
   crafting = true;
   try {
     // 모양 번호: 빛 색과 광륜 모양을 정한다(겉모습만). 검증 가능한 난수로 뽑아 기록에 남긴다.
-    const item = craft(state, pick.metal, pick.part, app.M, app.Q, today(), await rollLook());
+    const item = craft(state, pick.metal, pick.part, app.M, app.Q, today(), await rollLook(), pick.blessed);
+    pick.blessed = null;
     if (state.anvilId == null) state.anvilId = item.id;
     save();
     notice = `${itemTitle(item)}을(를) 만들었습니다.` + (state.anvilId === item.id ? ' 모루에 올려 두었습니다.' : '');

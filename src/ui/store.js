@@ -9,7 +9,7 @@ const KEY = 'infinite-forge-save-v1';
 
 /** 화면들이 함께 쓰는 것: 데이터 5개, 상태, 화면 갱신·이동 함수 */
 export const app = {
-  E: null, M: null, C: null, Q: null, O: null, F: null, EL: null, OP: null, R: null, // data/enhance·metals·cards·equipment·ornaments·effects·elements·options·ranks.json
+  E: null, M: null, C: null, Q: null, O: null, F: null, EL: null, OP: null, R: null, B: null, // B = bless.json(축복받은 재료) · data/enhance·metals·cards·equipment·ornaments·effects·elements·options·ranks.json
   state: null,
   testMode: new URLSearchParams(location.search).get('test') === '1',
   canRoll: !!globalThis.crypto?.subtle, // https(또는 localhost)에서만 난수를 만들 수 있다
@@ -54,7 +54,7 @@ export function resetSave() {
 export const today = () => dayIndex(Date.now());
 
 /** 확률 판정에 쓰는 데이터 묶음(기록을 다시 계산할 때 넘긴다) */
-export const cfgs = () => ({ E: app.E, M: app.M, C: app.C, OP: app.OP });
+export const cfgs = () => ({ E: app.E, M: app.M, C: app.C, OP: app.OP, B: app.B });
 
 /** 새 시드로 하루를 시작한다. 지금까지의 시드와 기록은 "지난 기록"이 되어 검증 화면에서 공개된다. */
 async function startDay() {

@@ -1,0 +1,6 @@
+{
+  "_comment": "축복받은 재료(기획서 5-9). 카드에서 items의 재료가 나올 때 chancePpm 확률로 축복받은 것이 된다(1% = 10000). 카드 등급·재료 확률은 바꾸지 않고, 축복용 숫자를 따로 하나 더 뽑아 판정한다. 숨은 보정·천장 없음. 축복이 주는 등급 점수는 data/ranks.json의 points(blessMetal·blessElement·blessOption). prefix = 이름 앞에 붙는 말.",
+  "chancePpm": 100000,
+  "prefix": "축복받은",
+  "items": ["iron", "steel", "mithril", "orichalcum", "adamantium", "rune_fire", "rune_ice", "rune_lightning", "rune_poison", "option_gem"]
+}

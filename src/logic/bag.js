@@ -1,6 +1,7 @@
 // 가방(재료)·카드 받기·장비 제작. 화면 코드 없이 상태만 바꾼다(나중에 서버로 옮긴다).
 // 재료는 bag.materials = { 재료id: 수량 }. 강화석 id는 'stone'.
 import { drawCard } from './cards.js';
+import { blessedId } from './bless.js';
 
 export const STONE = 'stone';
 
@@ -31,31 +32,48 @@ export function grantStarter(state, cardCfg) {
   return { ...cardCfg.starterKit };
 }
 
-/** 카드 한 장을 뽑아 가방에 넣는다. 남은 카드가 없으면 오류. */
-export function drawOne(state, cardCfg, gradeRoll, itemRoll) {
+/** 카드 한 장을 뽑아 가방에 넣는다. 남은 카드가 없으면 오류. 축복받은 재료는 가방에 따로 쌓인다(기획서 5-9). */
+export function drawOne(state, cardCfg, gradeRoll, itemRoll, blessCfg = null, blessRoll = null) {
   if (state.cards.left <= 0) throw new Error('오늘 뽑을 카드가 없습니다');
+  const card = drawCard(cardCfg, gradeRoll, itemRoll, blessCfg, blessRoll);
   state.cards.left -= 1;
-  const card = drawCard(cardCfg, gradeRoll, itemRoll);
-  addMaterial(state.bag, card.item, card.qty);
+  addMaterial(state.bag, card.blessed ? blessedId(card.item) : card.item, card.qty);
   return card;
 }
 
+/**
+ * 이 금속으로 장비 하나를 만들 때 보통 것과 축복받은 것을 몇 개씩 쓰는가.
+ * want = 넣고 싶은 축복받은 금속 수(null이면 가진 만큼). 가능한 범위(min~max) 안으로 맞춘다.
+ * 돌려주는 값: { ok, normal, blessed, min, max, short(모자란 수) }
+ */
+export function craftPlan(bag, metalId, metalCfg, want = null) {
+  const cost = metalCfg.craftCost, haveN = countOf(bag, metalId), haveB = countOf(bag, blessedId(metalId));
+  if (haveN + haveB < cost) return { ok: false, normal: 0, blessed: 0, min: 0, max: 0, short: cost - haveN - haveB };
+  const min = Math.max(0, cost - haveN), max = Math.min(cost, haveB);
+  const blessed = Math.min(max, Math.max(min, Number.isInteger(want) ? want : max));
+  return { ok: true, normal: cost - blessed, blessed, min, max, short: 0 };
+}
+
 export function canCraft(bag, metalId, metalCfg) {
-  return countOf(bag, metalId) >= metalCfg.craftCost;
+  return craftPlan(bag, metalId, metalCfg).ok;
 }
 
 /**
  * 금속 craftCost개로 장비 하나를 만든다. 만든 장비를 돌려준다.
  * lookRoll(0~999,999) = 이 장비의 모양 번호. 강화 장식 조합을 정하며 능력치·확률과는 무관하다.
+ * blessedWant = 넣을 축복받은 금속 수(null이면 가진 만큼). 넣은 수는 item.bless.metal에 남는다(등급 점수 — 기획서 5-9).
  */
-export function craft(state, metalId, partId, metalCfg, equipCfg, dayIdx = null, lookRoll = null) {
+export function craft(state, metalId, partId, metalCfg, equipCfg, dayIdx = null, lookRoll = null, blessedWant = null) {
   const metal = metalCfg.metals.find((m) => m.id === metalId);
   const part = equipCfg.parts.find((p) => p.id === partId);
   if (!metal) throw new Error('알 수 없는 금속: ' + metalId);
   if (!part) throw new Error('알 수 없는 부위: ' + partId);
-  if (!canCraft(state.bag, metalId, metalCfg)) throw new Error(`${metal.name}이(가) 부족합니다`);
-  addMaterial(state.bag, metalId, -metalCfg.craftCost);
+  const plan = craftPlan(state.bag, metalId, metalCfg, blessedWant);
+  if (!plan.ok) throw new Error(`${metal.name}이(가) 부족합니다`);
+  if (plan.normal) addMaterial(state.bag, metalId, -plan.normal);
+  if (plan.blessed) addMaterial(state.bag, blessedId(metalId), -plan.blessed);
   const item = { id: state.nextId++, slot: part.slot, part: part.id, metal: metal.id, level: 0, madeDay: dayIdx };
+  if (plan.blessed) item.bless = { metal: plan.blessed };
   if (lookRoll != null) item.look = lookRoll;
   state.items.push(item);
   return item;
@@ -74,10 +92,11 @@ export function buryItem(state, item, dayIdx = null, stat = null) {
     look: item.look ?? null, awakenings: (item.awakenings || []).length, attempts: h.attempts,
     // 여기부터는 묘지 화면이 생기면서 더 남기는 것(그 전에 파괴된 장비에는 없다)
     madeDay: item.madeDay ?? null, element: item.element ?? null,
-    options: Array.isArray(item.options) ? item.options.map((o) => (o ? { id: o.id, v: o.v } : null)) : [], // 옵션 보석으로 붙인 옵션(옵션 기능 전에 파괴된 장비에는 없다)
+    options: Array.isArray(item.options) ? item.options.map((o) => (o ? { id: o.id, v: o.v, ...(o.b ? { b: 1 } : {}) } : null)) : [], // 옵션 보석으로 붙인 옵션(옵션 기능 전에 파괴된 장비에는 없다). b = 축복받은 보석
     history: { success: h.success, stay: h.stay, down: h.down },
     specials: [...(item.specials || [])], ancient: item.ancient || 0, transcend: item.transcend || 0, mythicMark: !!item.mythicMark,
   };
+  if (item.bless && typeof item.bless === 'object') grave.bless = { ...item.bless }; // 축복 내역(기획서 5-9)
   if (stat != null) { if (Number.isFinite(stat)) grave.stat = stat; else grave.statBig = true; }
   state.graveyard.push(grave);
   return grave;

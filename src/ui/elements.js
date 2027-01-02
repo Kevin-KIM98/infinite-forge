@@ -2,6 +2,7 @@
 // 바를 수 있는지·무엇이 붙는지는 전부 src/logic/element.js에 묻는다. 확정이라 난수를 쓰지 않는다.
 import { elementOf, canApplyRune, applyRune } from '../logic/element.js';
 import { countOf, materialGrades } from '../logic/bag.js';
+import { blessedId, isBlessedId, baseId, blessedName, blessOf } from '../logic/bless.js';
 import { app, save } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,8 +29,12 @@ export function elemTag(item) {
   tag.className = 'elem-tag';
   tag.style.setProperty('--eh', element.hue);
   tag.textContent = `${element.name} 속성`;
+  if (blessOf(item).element) tag.classList.add('blessed');
   return tag;
 }
+
+/** 룬 이름. 축복받은 룬(가방 id)이면 "축복받은 화염 룬" */
+const runeName = (runeId) => (isBlessedId(runeId) ? blessedName(app.C.itemNames[baseId(runeId)], app.B) : app.C.itemNames[runeId]);
 
 function onApply(runeId) {
   const item = getItem();
@@ -43,10 +48,11 @@ function onApply(runeId) {
   // 결과 칸에 알리고, 모루 칸을 속성 색으로 한 번 비춘다
   delete $('result').dataset.outcome;
   $('resultBar').hidden = true;
-  $('resultText').textContent = `${app.C.itemNames[runeId]} ${num(app.EL.runeCost)}개 사용 · ${titleOf(item)}에 ${r.element.name} 속성이 붙었습니다(확정).`
-    + (r.replaced ? ` 전의 ${r.replaced.name} 속성은 사라졌습니다.` : '');
+  $('resultText').textContent = `${runeName(runeId)} ${num(app.EL.runeCost)}개 사용 · ${titleOf(item)}에 ${r.blessed ? app.B.prefix + ' ' : ''}${r.element.name} 속성이 붙었습니다(확정).`
+    + (r.blessed ? ` 장비 등급 점수 +${app.R.points.blessElement}점.` : '')
+    + (r.replaced ? ` 전의 ${r.replaced.name} 속성은 사라졌습니다.` : '') + (r.lostBless ? ` 전의 룬 축복도 사라졌습니다.` : '');
   const stage = $('stage');
-  stage.style.setProperty('--flash', `hsl(${r.element.hue} 90% 62%)`);
+  stage.style.setProperty('--flash', r.blessed ? '#ffe08a' : `hsl(${r.element.hue} 90% 62%)`);
   stage.classList.remove('flash', 'hit');
   void stage.offsetWidth; // 애니메이션 다시 시작
   stage.classList.add('flash');
@@ -60,27 +66,33 @@ function renderSheet(item) {
   const { EL, C, state } = app;
   const now = elementOf(item, EL);
   const grades = materialGrades(C);
-  $('elemNow').replaceChildren(elemDot(now), document.createTextNode(`${titleOf(item)} +${num(item.level)} · 지금 속성: ${now ? now.name : '없음'}`));
-  $('elemList').replaceChildren(...EL.elements.map((e) => {
-    const have = countOf(state.bag, e.rune);
-    const can = canApplyRune(item, state.bag, EL, e.rune);
-    const asking = can.ok && confirmRune === e.rune;
+  const nowBlessed = blessOf(item).element === 1;
+  $('elemNow').replaceChildren(elemDot(now), document.createTextNode(`${titleOf(item)} +${num(item.level)} · 지금 속성: ${now ? (nowBlessed ? app.B.prefix + ' ' : '') + now.name : '없음'}`));
+  // 룬마다 한 줄. 축복받은 룬을 가지고 있으면 그 아랫줄에 따로 보인다(기획서 5-9)
+  const rows = EL.elements.flatMap((e) => [[e, e.rune], ...(countOf(state.bag, blessedId(e.rune)) > 0 ? [[e, blessedId(e.rune)]] : [])]);
+  $('elemList').replaceChildren(...rows.map(([e, runeId]) => {
+    const blessed = isBlessedId(runeId);
+    const have = countOf(state.bag, runeId);
+    const can = canApplyRune(item, state.bag, EL, runeId);
+    const asking = can.ok && confirmRune === runeId;
     const li = document.createElement('li');
     li.classList.toggle('none', have === 0);
+    li.classList.toggle('blessed', blessed);
     const ico = document.createElement('span');
     ico.className = 'elem-ico';
     ico.appendChild(elemDot(e));
     const text = document.createElement('span');
     text.className = 'sheet-text';
     const name = document.createElement('b');
-    name.textContent = C.itemNames[e.rune];
+    name.textContent = runeName(runeId);
     const eff = document.createElement('small');
-    eff.textContent = `${e.name} 속성 · 100% 확정 · 룬 ${num(EL.runeCost)}개 사용`;
+    eff.textContent = `${e.name} 속성 · 100% 확정 · 룬 ${num(EL.runeCost)}개 사용` + (blessed ? ` · 등급 점수 ${num(app.R.points.element + app.R.points.blessElement)}점(보통 룬은 ${num(app.R.points.element)}점)` : '');
     const own = document.createElement('small');
     own.className = 'own';
     const grade = C.grades.find((g) => g.id === grades[e.rune]);
-    own.textContent = `가진 것 ${num(have)}개` + (asking ? ` · 지금의 ${can.replaces.name} 속성이 사라집니다. 한 번 더 누르면 바뀝니다`
-      : can.ok ? (can.replaces ? ` · ${can.replaces.name} 속성을 지우고 바꿉니다` : '')
+    const lose = can.losesBless ? '(룬의 축복도 사라짐)' : '';
+    own.textContent = `가진 것 ${num(have)}개` + (asking ? ` · 지금의 ${can.replaces.name} 속성이 사라집니다${lose}. 한 번 더 누르면 바뀝니다`
+      : can.ok ? (can.replaces ? ` · ${can.replaces.name} 속성을 지우고 바꿉니다${lose}` : blessed && item.element === e.id ? ' · 지금 속성에 축복을 더합니다' : '')
         : item.element === e.id ? ' · 지금 이 속성입니다' : ` · ${grade ? grade.name + ' ' : ''}카드에서 나옵니다`);
     text.append(name, eff, own);
     const btn = document.createElement('button');
@@ -88,8 +100,8 @@ function renderSheet(item) {
     btn.className = 'sheet-add' + (asking ? ' ask' : '');
     btn.textContent = asking ? '정말 바꾸기' : can.ok && can.replaces ? '바꾸기' : '바르기';
     btn.disabled = !can.ok || isBusy();
-    btn.dataset.rune = e.rune;
-    btn.addEventListener('click', () => onApply(e.rune));
+    btn.dataset.rune = runeId;
+    btn.addEventListener('click', () => onApply(runeId));
     li.append(ico, text, btn);
     return li;
   }));
@@ -115,7 +127,7 @@ export function renderElement(item) {
   label.textContent = now ? now.name : '속성';
   btn.replaceChildren(elemDot(now), label);
   btn.disabled = isBusy();
-  const runes = app.EL.elements.reduce((a, e) => a + countOf(app.state.bag, e.rune), 0);
+  const runes = app.EL.elements.reduce((a, e) => a + countOf(app.state.bag, e.rune) + countOf(app.state.bag, blessedId(e.rune)), 0);
   btn.setAttribute('aria-label', `속성: ${now ? now.name : '없음'} · 가진 룬 ${num(runes)}개 · 눌러서 룬 바르기`);
   btn.classList.toggle('has-rune', !now && runes > 0); // 바를 수 있는 룬이 있으면 살짝 강조
   renderSheet(item);

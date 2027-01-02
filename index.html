@@ -158,7 +158,8 @@
       <summary>카드 확률표</summary>
       <p class="note">숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다.</p>
       <div class="table-wrap"><table id="gradeTable"><thead><tr><th>카드 등급</th><th>확률</th></tr></thead><tbody></tbody></table></div>
-      <div class="table-wrap"><table id="itemTable"><thead><tr><th>재료</th><th>등급</th><th>카드 1장당</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-wrap"><table id="itemTable"><thead><tr><th>재료</th><th>등급</th><th>카드 1장당</th><th>그중 축복</th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="blessNote"></p>
     </details>
     <p class="foot" id="starterNote"></p>
   </section>
@@ -185,6 +186,8 @@
       <h2>장비 만들기</h2>
       <p class="sub">금속 <small id="craftCostNote"></small></p>
       <div class="chips" id="craftMetals"></div>
+      <p class="sub" id="craftBlessLabel" hidden></p>
+      <div class="chips bless-pick" id="craftBless" hidden></div>
       <p class="sub">부위</p>
       <div class="part-grid" id="craftParts"></div>
       <p class="craft-preview" id="craftPreview" aria-live="polite"></p>
@@ -257,7 +260,8 @@
       <summary>카드 확률표</summary>
       <p class="note">숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다.</p>
       <div class="table-wrap"><table id="gradeTable2"><thead><tr><th>카드 등급</th><th>확률</th></tr></thead><tbody></tbody></table></div>
-      <div class="table-wrap"><table id="itemTable2"><thead><tr><th>재료</th><th>등급</th><th>카드 1장당</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-wrap"><table id="itemTable2"><thead><tr><th>재료</th><th>등급</th><th>카드 1장당</th><th>그중 축복</th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="blessNote2"></p>
     </details>
     <details class="fold" id="rankFold">
       <summary>장비 등급표 (F ~ SSS)</summary>
@@ -305,6 +309,7 @@
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="optTitle">
     <div class="sheet-head"><h2 id="optTitle">옵션 보석 쓰기</h2><button type="button" id="optClose">닫기</button></div>
     <p class="elem-now" id="optNow"></p>
+    <div class="chips bless-pick" id="optGemPick" hidden></div>
     <ul class="sheet-list" id="optList"></ul>
     <p class="opt-result" id="optResult" hidden></p>
     <p class="note">칸을 골라 "뽑기"를 누르면 아래 표의 확률로 옵션 하나가 정해집니다. 몇 번을 뽑아도 확률은 표 그대로입니다(숨은 보정·천장 없음). 나온 숫자는 "기록" 탭에 남아 검증할 수 있습니다.</p>

@@ -8,6 +8,7 @@ import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
 import { rangeOf } from '../logic/record.js';
+import { fullyBlessed, blessCount, blessOf } from '../logic/bless.js';
 import { formOf, lookOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel } from '../logic/look.js';
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, settings, saveSettings } from './store.js';
 import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
@@ -48,7 +49,17 @@ export function fmtStat(x) {
 
 /** "철 검" 같은 장비 이름(강화 단계 제외) */
 export function itemTitle(item) {
-  return `${metalOf(item, app.M).name} ${partOf(item).name}`;
+  return `${fullyBlessed(item, app.M) ? app.B.prefix + ' ' : ''}${metalOf(item, app.M).name} ${partOf(item).name}`; // 금속이 전부 축복받은 것이면 "축복받은 철 검"(기획서 5-9)
+}
+
+/** 목록에 붙이는 작은 이름표("축복 3"). 축복이 없으면 null */
+export function blessTag(item) {
+  const n = blessCount(item);
+  if (!n) return null;
+  const tag = document.createElement('span');
+  tag.className = 'bless-tag';
+  tag.textContent = `축복 ${n}`;
+  return tag;
 }
 
 /** 장비의 능력치(장비 등급의 추가분 포함 — 기획서 5-8). 화면과 묘지 기록이 모두 이 값을 쓴다. */
@@ -171,12 +182,17 @@ export function renderForge() {
   $('fxList').replaceChildren(...[...fxNames, `늘 있는 효과: ${baseEffectNames(app.F).join(', ')}`].map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
 
   const name = $('itemName');
-  name.replaceChildren(rankChip(item), ' ' + itemTitle(item) + ' ');
+  const title = document.createElement('span');
+  title.textContent = itemTitle(item);
+  if (fullyBlessed(item, app.M)) title.className = 'blessed-name'; // 금속이 전부 축복받은 장비는 이름이 금빛(기획서 5-9)
+  name.replaceChildren(rankChip(item), ' ', title, ' ');
   const lv = document.createElement('span');
   lv.className = 'lv';
   lv.textContent = '+' + num(item.level);
   name.appendChild(lv);
   $('itemSub').textContent = `${statText(item)} · ${awakenSummary(item)}`;
+  const bt = blessTag(item);
+  if (bt) $('itemSub').append(' · ', bt);
 
   // 화면에 보이는 확률 = 판정 함수가 쓰는 확률(같은 previewAttempt)
   // 올려 둔 강화 아이템까지 반영한 최종 확률
@@ -388,15 +404,15 @@ function renderInfo(item) {
     + ` × 강화 ${perLevel}배 ${num(item.level)}번${item.mythicMark ? '(신화 각인)' : ''}`
     + (rank.bonusPpm ? ` × 등급 ${rank.id} ${rank.multiplier}배` : '') + ` = ${fmtStat(statOf(item))}`;
   // 등급: 점수가 어디서 나왔는지와 다음 등급까지 남은 점수(기획서 5-8)
-  const unit = { special: '개', option: '칸', optionLegend: '칸', element: '' };
-  const from = rank.parts.map((x) => `${x.name} ${x.id === 'element' ? '' : x.count + unit[x.id] + ' '}${x.points}점`).join(' + ');
+  const unit = { special: '개', option: '칸', optionLegend: '칸', element: '', blessMetal: '개', blessElement: '', blessOption: '칸' };
+  const from = rank.parts.map((x) => `${x.name} ${unit[x.id] ? x.count + unit[x.id] + ' ' : ''}${x.points}점`).join(' + ');
   const P = app.R.points;
   $('infoRank').replaceChildren(rankChip(item), ` 등급 ${rank.id} · ${rank.points}점${from ? ` (${from})` : ''} · 능력치 ${rank.bonusPpm ? '+' + formatPpm(rank.bonusPpm) : '추가 없음'}`
     + (rank.next ? ` · 다음 ${rank.next.id} 등급까지 ${rank.next.need}점` : ' · 가장 높은 등급입니다')
-    + ` — 점수: 특수 효과 ${P.special}점, 옵션 ${P.option}점(전설 ${P.optionLegend}점), 속성 ${P.element}점`);
+    + ` — 점수: 특수 효과 ${P.special}점, 옵션 ${P.option}점(전설 ${P.optionLegend}점), 속성 ${P.element}점, ${app.B.prefix} 재료로 붙인 것은 ${P.blessMetal}점씩 더`);
   const element = elementOf(item, app.EL);
   $('infoElement').textContent = element
-    ? `속성: ${element.name} — 이펙트 색과 이름표를 바꾸고, 장비 등급 점수 ${app.R.points.element}점을 줍니다. 확률은 그대로입니다.`
+    ? `속성: ${element.name}${blessOf(item).element ? ` (${app.B.prefix} 룬)` : ''} — 이펙트 색과 이름표를 바꾸고, 장비 등급 점수 ${app.R.points.element + (blessOf(item).element ? app.R.points.blessElement : 0)}점을 줍니다. 확률은 그대로입니다.`
     : '속성: 없음 — 모루 칸의 "속성" 버튼에서 룬을 바르면 붙습니다.';
   $('infoOptions').textContent = optionInfoText(item);
   const list = $('infoAwaken');

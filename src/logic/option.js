@@ -4,6 +4,7 @@
 // 옵션은 기록만 된다. 능력치·강화·각성 판정(enhance.js, awaken.js, attempt.js)은 이 파일을 쓰지 않는다.
 import { PPM } from './enhance.js';
 import { countOf, addMaterial } from './bag.js';
+import { blessedId } from './bless.js';
 
 export const OPTION_ROLLS = ['optionType', 'optionValue']; // 뽑기 한 번에 쓰는 숫자의 용도 이름
 
@@ -57,7 +58,7 @@ export function valueChances(def) {
 export const optionText = (def, value) => `${def.legend ? '전설 · ' : ''}${def.name} +${value}${def.unit || ''}`;
 
 /**
- * 장비의 옵션 칸(칸 수만큼). 칸 하나 = null(비어 있음) 또는 { def, value, text }.
+ * 장비의 옵션 칸(칸 수만큼). 칸 하나 = null(비어 있음) 또는 { def, value, text, blessed(축복받은 보석으로 뽑았는가) }.
  * 지금의 표에 없는 옵션(데이터가 바뀜)은 def가 null이고 text가 "알 수 없는 옵션"이다(칸은 찬 것으로 본다).
  */
 export function optionSlots(item, cfg) {
@@ -66,7 +67,7 @@ export function optionSlots(item, cfg) {
     const o = saved[i];
     if (!o || typeof o.id !== 'string') return null;
     const def = cfg.table.find((t) => t.id === o.id) || null;
-    return { def, value: o.v, text: def ? optionText(def, o.v) : '알 수 없는 옵션' };
+    return { def, value: o.v, text: def ? optionText(def, o.v) : '알 수 없는 옵션', blessed: !!o.b };
   });
 }
 
@@ -75,31 +76,36 @@ export const optionTexts = (item, cfg) => optionSlots(item, cfg).filter(Boolean)
 
 /**
  * 이 칸에 보석을 쓸 수 있는가.
+ * blessed = 축복받은 보석을 쓰는가(기획서 5-9).
  * 돌려주는 값: { ok, reason, replaces(지워질 지금 옵션 또는 null) }
  */
-export function canSocket(item, bag, cfg, slot) {
+export function canSocket(item, bag, cfg, slot, blessed = false) {
   if (!Number.isInteger(slot) || slot < 0 || slot >= cfg.slots) return { ok: false, reason: '없는 칸입니다' };
   const replaces = optionSlots(item, cfg)[slot];
-  if (countOf(bag, cfg.gem) < cfg.gemCost) return { ok: false, reason: '옵션 보석이 없습니다', replaces };
+  if (countOf(bag, gemId(cfg, blessed)) < cfg.gemCost) return { ok: false, reason: blessed ? '축복받은 옵션 보석이 없습니다' : '옵션 보석이 없습니다', replaces };
   return { ok: true, replaces };
 }
+
+/** 쓰는 보석의 가방 id */
+export const gemId = (cfg, blessed = false) => (blessed ? blessedId(cfg.gem) : cfg.gem);
 
 /**
  * 보석을 써서 칸 하나의 옵션을 정한다. rolls = { optionType, optionValue } (각 0~999,999)
  * 전에 있던 옵션은 지워지고 보석은 돌아오지 않는다.
- * 돌려주는 값: { slot, def, value, text, replaced, ranges: { type, value } }
+ * blessed = 축복받은 보석을 쓴다. 종류와 수치는 보통 보석과 같은 표·같은 숫자로 정하고, 그 칸에 축복 표시(b)만 남는다.
+ * 돌려주는 값: { slot, def, value, text, blessed, replaced, ranges: { type, value } }
  */
-export function socketOption(state, item, cfg, slot, rolls) {
-  const can = canSocket(item, state.bag, cfg, slot);
+export function socketOption(state, item, cfg, slot, rolls, blessed = false) {
+  const can = canSocket(item, state.bag, cfg, slot, blessed);
   if (!can.ok) throw new Error(can.reason);
   for (const l of OPTION_ROLLS) {
     if (!Number.isInteger(rolls[l]) || rolls[l] < 0 || rolls[l] >= PPM) throw new Error('난수가 범위를 벗어났습니다');
   }
   const def = optionOf(cfg, rolls.optionType);
   const value = valueOf(def, rolls.optionValue);
-  addMaterial(state.bag, cfg.gem, -cfg.gemCost);
+  addMaterial(state.bag, gemId(cfg, blessed), -cfg.gemCost);
   const saved = Array.from({ length: cfg.slots }, (_, i) => (Array.isArray(item.options) && item.options[i]) || null);
-  saved[slot] = { id: def.id, v: value };
+  saved[slot] = blessed ? { id: def.id, v: value, b: 1 } : { id: def.id, v: value };
   item.options = saved;
-  return { slot, def, value, text: optionText(def, value), replaced: can.replaces, ranges: { type: optionRange(cfg, def.id), value: valueRange(def, value) } };
+  return { slot, def, value, text: optionText(def, value), blessed: !!blessed, replaced: can.replaces, ranges: { type: optionRange(cfg, def.id), value: valueRange(def, value) } };
 }
