@@ -1,4 +1,4 @@
-// 시작점: 데이터·저장을 불러오고 네 화면(대장간·카드·가방·기록)을 잇는다.
+// 시작점: 데이터·저장을 불러오고 다섯 화면(대장간·카드·가방·합성·기록)을 잇는다.
 import { STONE, countOf, grantStarter } from '../logic/bag.js';
 import { blessedId } from '../logic/bless.js';
 import { app, loadState, save, ensureToday, assignLooks } from './store.js';
@@ -7,12 +7,13 @@ import { initForge, renderForge, renderSeedLine } from './forge.js';
 import { initCards, renderCards } from './cards.js';
 import { initBag, renderBag } from './bagview.js';
 import { initVerify, renderVerify } from './verify.js';
+import { initFusion, renderFusion } from './fusion.js';
 import { skipStartIfReload, initGuide, renderStart, startFailed } from './guide.js';
 import { initMusic } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const loadJson = async (name) => (await fetch(new URL('../../data/' + name, import.meta.url))).json();
-const SCREENS = { forge: 'screenForge', cards: 'screenCards', bag: 'screenBag', verify: 'screenVerify' };
+const SCREENS = { forge: 'screenForge', cards: 'screenCards', bag: 'screenBag', fusion: 'screenFusion', verify: 'screenVerify' };
 let current = 'forge';
 
 function refresh() {
@@ -28,6 +29,7 @@ function refresh() {
   renderForge();
   renderCards();
   renderBag();
+  renderFusion();
   renderVerify();
   renderSeedLine();
   renderStart();
@@ -47,7 +49,7 @@ function go(tab) {
 async function start() {
   skipStartIfReload();
   try {
-    [app.E, app.M, app.C, app.Q, app.O, app.F, app.EL, app.OP, app.R, app.B] = await Promise.all(['enhance.json', 'metals.json', 'cards.json', 'equipment.json', 'ornaments.json', 'effects.json', 'elements.json', 'options.json', 'ranks.json', 'bless.json'].map(loadJson));
+    [app.E, app.M, app.C, app.Q, app.O, app.F, app.EL, app.OP, app.R, app.B, app.FU] = await Promise.all(['enhance.json', 'metals.json', 'cards.json', 'equipment.json', 'ornaments.json', 'effects.json', 'elements.json', 'options.json', 'ranks.json', 'bless.json', 'fusion.json'].map(loadJson));
   } catch {
     $('itemName').textContent = '데이터를 불러오지 못했습니다';
     startFailed();
@@ -63,6 +65,7 @@ async function start() {
   initForge();
   initCards();
   initBag();
+  initFusion();
   initVerify();
   for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => go(b.dataset.tab));
   preloadImages(refresh);

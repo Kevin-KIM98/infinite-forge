@@ -119,6 +119,7 @@
       <p class="note" id="infoRank"></p>
       <p class="note" id="infoElement"></p>
       <p class="note" id="infoOptions"></p>
+      <p class="note" id="infoFusion"></p>
       <ul class="info-list" id="infoAwaken"></ul>
       <p class="note" id="infoSpecial"></p>
     </details>
@@ -200,6 +201,42 @@
     </section>
   </section>
 
+  <!-- 합성 (기획서 5-10) -->
+  <section class="screen" id="screenFusion" hidden>
+    <section class="panel fus-panel">
+      <h2>무기 합성</h2>
+      <p class="note" id="fusRule"></p>
+      <div class="fus-slots" id="fusSlots">
+        <button type="button" class="fus-slot" id="fusBase" data-role="base"></button>
+        <span class="fus-plus" aria-hidden="true">+</span>
+        <button type="button" class="fus-slot" id="fusMat" data-role="mat"></button>
+        <p class="stamp fus-stamp" id="fusStamp" aria-hidden="true"></p>
+      </div>
+      <p class="note fus-notice" id="fusNotice" hidden></p>
+    </section>
+
+    <section class="result" id="fusResult" aria-live="polite">
+      <p class="result-text" id="fusResultText">합성하면 결과와 나온 숫자가 여기에 나옵니다.</p>
+      <div class="bar small" id="fusResultBar" hidden><i class="mark" id="fusResultMark"></i></div>
+    </section>
+
+    <section class="probs open fus-probs" id="fusProbs" aria-label="합성 확률">
+      <div class="probs-head"><h2>합성 확률</h2><span>언제나 같습니다 · 숨은 보정 없음</span></div>
+      <div class="bar" id="fusBar"></div>
+      <ul class="rows" id="fusRows"></ul>
+      <p class="fus-sum" id="fusSum" hidden></p>
+    </section>
+
+    <button class="primary fus-btn" id="fusBtn" type="button"><span id="fusBtnMain">합성하기</span><small id="fusBtnSub"></small></button>
+
+    <details class="fold" id="fusFold">
+      <summary>합성 옵션 확률표</summary>
+      <p class="note">성공하면 아래 확률로 합성 옵션 하나가 정해집니다. 수치는 범위 안의 정수가 같은 확률입니다. 숨은 보정이나 천장은 없습니다. 게임이 실제 합성에 쓰는 데이터 그대로입니다.</p>
+      <div class="table-wrap"><table id="fusTable"><thead><tr><th>합성 옵션</th><th>나올 확률</th><th>수치</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">합성 옵션은 옵션 보석의 칸과 별도의 칸 하나에 붙고, 장비 등급 점수를 줍니다. 수치는 전투가 생기면 작동합니다. 강화·각성 확률은 그대로입니다. 나온 숫자는 "기록" 화면에서 다시 계산해 볼 수 있습니다.</p>
+    </details>
+  </section>
+
   <!-- 확률·검증 ("기록" 탭) -->
   <section class="screen" id="screenVerify" hidden>
     <section class="panel">
@@ -276,6 +313,12 @@
       <p class="note">옵션 보석 1개로 장비의 칸 하나에 아래 확률로 옵션이 붙습니다. 수치는 범위 안의 정수가 같은 확률입니다. 숨은 보정이나 천장은 없습니다. 게임이 실제 뽑기에 쓰는 데이터 그대로입니다.</p>
       <div class="table-wrap"><table id="optTable2"><thead><tr><th>옵션</th><th>나올 확률</th><th>수치</th></tr></thead><tbody></tbody></table></div>
     </details>
+    <details class="fold" id="fusionFold">
+      <summary>무기 합성 확률표</summary>
+      <p class="note">강화 단계가 같은 무기 2개를 합칠 때의 확률입니다. 강화 단계·무기 종류·합성 횟수와 상관없이 언제나 같습니다(숨은 보정 없음). 게임이 실제 합성에 쓰는 데이터 그대로입니다.</p>
+      <div class="table-wrap"><table id="fusOutcomeTable2"><thead><tr><th>결과</th><th>확률</th><th>일어나는 일</th></tr></thead><tbody></tbody></table></div>
+      <div class="table-wrap"><table id="fusTable2"><thead><tr><th>합성 옵션</th><th>나올 확률</th><th>수치</th></tr></thead><tbody></tbody></table></div>
+    </details>
     <section class="panel">
       <h2>내 시도 기록</h2>
       <div class="chips" id="recDays"><button type="button" data-day="today" class="on">오늘</button><button type="button" data-day="prev">지난 날</button></div>
@@ -351,6 +394,24 @@
   <p class="zoom-note" id="zoomNote">아무 곳이나 누르면 닫힙니다</p>
 </div>
 
+<!-- 합성: 무기 고르기, 확인 창 (기획서 5-10) -->
+<div class="sheet-back" id="fusPickSheet" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="fusPickTitle">
+    <div class="sheet-head"><h2 id="fusPickTitle">무기 고르기</h2><button type="button" id="fusPickClose">닫기</button></div>
+    <p class="note" id="fusPickNote"></p>
+    <ul class="sheet-list fus-pick-list" id="fusPickList"></ul>
+    <p class="note" id="fusPickEmpty" hidden>가진 무기가 없습니다. 가방에서 금속으로 만들어 보세요.</p>
+  </section>
+</div>
+<div class="sheet-back" id="fusConfirmSheet" hidden>
+  <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="fusConfirmTitle" aria-describedby="fusConfirmWarn">
+    <div class="sheet-head"><h2 id="fusConfirmTitle">이 두 무기를 합성할까요?</h2><button type="button" id="fusConfirmClose">닫기</button></div>
+    <div class="fus-confirm-items" id="fusConfirmItems"></div>
+    <p class="discard-warn fus-warn" id="fusConfirmWarn"></p>
+    <div class="discard-acts"><button type="button" class="ghost" id="fusConfirmNo">취소</button><button type="button" class="danger" id="fusConfirmYes">합성</button></div>
+  </section>
+</div>
+
 <!-- 장비 폐기 확인 (기획서 5-2-1) -->
 <div class="sheet-back" id="discardSheet" hidden>
   <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="discardTitle" aria-describedby="discardWarn">
@@ -400,6 +461,7 @@
   <button type="button" data-tab="forge" class="on">대장간</button>
   <button type="button" data-tab="cards">카드<span class="badge" id="tabCards" hidden></span></button>
   <button type="button" data-tab="bag">가방</button>
+  <button type="button" data-tab="fusion">합성</button>
   <button type="button" data-tab="verify">기록</button>
 </nav>
 <script type="module" src="./src/ui/app.js"></script>

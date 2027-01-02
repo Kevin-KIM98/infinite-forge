@@ -211,6 +211,11 @@ export function runeSound(r) {
   return { element: r.element.id, bless: !!r.blessed };
 }
 
+/** 합성한 뒤 낼 소리(기획서 5-10). r = fuse의 결과, soundFusion = effects.json의 sound.fusion(결과 → 강화 결과 소리의 이름). 겉소리만 정한다 */
+export function fusionSound(r, soundFusion) {
+  return { outcome: soundFusion[r.outcome] || null };
+}
+
 /** 옵션 보석을 뽑은 뒤 낼 소리. r = socketOption의 결과. 일반인지 전설인지만 다르다(종류·수치와 무관) */
 export function optionSound(r, blessed = false) {
   return { legend: !!r.def.legend, bless: !!blessed };

@@ -20,7 +20,7 @@ import { initElements, renderElement, closeElemSheet } from './elements.js';
 import { elementOf } from '../logic/element.js';
 import { initOptions, renderOption, closeOptSheet, optionInfoText } from './options.js';
 import { initView3d, renderView3d, closeView3d } from './view3d.js';
-import { historyBody, statFormulaText, rankBody, rankRuleText, elementBody, awakenInfo, specialText } from './iteminfo.js';
+import { historyBody, statFormulaText, rankBody, rankRuleText, elementBody, awakenInfo, specialText, fusionInfoText } from './iteminfo.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -430,6 +430,7 @@ function renderInfo(item) {
   $('infoRank').replaceChildren(rankChip(item), ` 등급 ${rankBody(item)} — ${rankRuleText()}`);
   $('infoElement').textContent = `속성: ${elementBody(item)}`;
   $('infoOptions').textContent = optionInfoText(item);
+  $('infoFusion').textContent = fusionInfoText(item);
   const list = $('infoAwaken'), awk = awakenInfo(item);
   if (awk.none) {
     const li = document.createElement('li');

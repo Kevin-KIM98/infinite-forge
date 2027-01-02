@@ -1,0 +1,12 @@
+{
+  "_comment": "무기 합성(기획서 5-10). 강화 단계가 같은 무기 2개(바탕·재료)를 합친다. 확률 단위는 ppm(1% = 10000). outcomes = 결과 3가지의 확률(합계는 반드시 1000000): success = 재료 무기가 사라지고 바탕 무기에 합성 옵션, fail = 재료 무기만 사라짐, both = 둘 다 파괴. 확률은 강화 단계·횟수와 상관없이 항상 같다(숨은 보정 없음). minLevel = 합성할 수 있는 가장 낮은 강화 단계. table = 합성 옵션 확률표(ppm 합계는 반드시 1000000, 수치는 min~max 사이의 정수가 같은 확률). 합성 옵션이 주는 장비 등급 점수는 data/ranks.json의 points.fusion.",
+  "minLevel": 5,
+  "outcomes": { "success": 500000, "fail": 350000, "both": 150000 },
+  "outcomeNames": { "success": "성공", "fail": "실패", "both": "대실패" },
+  "table": [
+    { "id": "crit_fusion", "name": "치명타 확률", "unit": "%", "ppm": 250000, "min": 21, "max": 30 },
+    { "id": "speed_fusion", "name": "공격 속도", "unit": "%", "ppm": 250000, "min": 21, "max": 30 },
+    { "id": "leech_fusion", "name": "흡혈", "unit": "%", "ppm": 250000, "min": 11, "max": 15 },
+    { "id": "pierce_fusion", "name": "방어 관통", "unit": "%", "ppm": 250000, "min": 21, "max": 30 }
+  ]
+}

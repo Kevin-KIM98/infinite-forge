@@ -4,12 +4,14 @@ import { formatPpm, formatRoll } from '../logic/enhance.js';
 import { dayLabel } from '../logic/daily.js';
 import { replayLog, verifyDay } from '../logic/record.js';
 import { optionText } from '../logic/option.js';
+import { fusionText } from '../logic/fusion.js';
 import { blessedName, isBlessedId, baseId } from '../logic/bless.js';
 import { OUTCOMES, SIGMA_LIMIT, enhanceRows, judge } from '../logic/stats.js';
 import { app, cfgs, passDayForTest } from './store.js';
 import { OUTCOME, rangeText } from './forge.js';
+import { FUSION_KIND, FUSION_WHAT } from './fusion.js';
 import { GRADE_COLOR, METAL_COLOR } from './art.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable, fillRankPointTable, fillRankTable, blessNoteText, fillBlessUseTable, blessUseNoteText } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillItemChanceTable, fillOptionTable, fillRankPointTable, fillRankTable, blessNoteText, fillBlessUseTable, blessUseNoteText, fillFusionTable, fillFusionOutcomeTable } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -85,6 +87,21 @@ function attemptLine(a, tableChanged) {
     } else {
       head.append(`옵션 보석${where}`);
       subs.push(`종류 숫자 ${formatRoll(a.typeRoll)} · 수치 숫자 ${formatRoll(a.valueRoll)} · 이 뽑기 뒤에 옵션 확률표가 바뀌어 결과를 다시 계산할 수 없습니다`);
+    }
+  } else if (a.kind === 'fusion') { // 무기 합성(기획서 5-10)
+    const FU = app.FU, lv = a.level != null ? ` · +${num(a.level)}끼리` : '';
+    if (a.outcome) {
+      const res = el('b', null, FU.outcomeNames[a.outcome]);
+      res.style.color = OUTCOME[FUSION_KIND[a.outcome]].color;
+      head.append('합성 · ', res, lv + (a.def ? ` · 합성 옵션 ${fusionText(a.def, a.value)}` : ''));
+      subs.push(`결과 숫자 ${formatRoll(a.roll)} · ${FU.outcomeNames[a.outcome]} 구간 ${rangeText(a.range)}`);
+      if (a.def) {
+        subs.push(`종류 숫자 ${formatRoll(a.typeRoll)} · ${a.def.name} 구간 ${rangeText(a.ranges.type)}`);
+        subs.push(`수치 숫자 ${formatRoll(a.valueRoll)} · +${a.value}${a.def.unit || ''} 구간 ${rangeText(a.ranges.value)}`);
+      }
+    } else {
+      head.append('합성' + lv);
+      subs.push(`결과 숫자 ${formatRoll(a.roll)}` + (a.typeRoll != null ? ` · 종류 숫자 ${formatRoll(a.typeRoll)} · 수치 숫자 ${formatRoll(a.valueRoll)}` : '') + ' · 이 합성 뒤에 합성 확률이 바뀌어 결과를 다시 계산할 수 없습니다');
     }
   } else if (a.kind === 'look') {
     head.append(`장비 모양 번호 · ${num(a.roll)}`);
@@ -290,6 +307,8 @@ export function initVerify() {
   fillBlessUseTable($('blessUseTable'));
   $('blessUseNote').textContent = blessUseNoteText();
   fillOptionTable($('optTable2'));
+  fillFusionOutcomeTable($('fusOutcomeTable2'), FUSION_WHAT);
+  fillFusionTable($('fusTable2'));
   fillRankPointTable($('rankPointTable'));
   fillRankTable($('rankTable'));
   $('verifyBtn').addEventListener('click', onVerify);

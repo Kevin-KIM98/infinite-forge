@@ -111,8 +111,9 @@ export function discardItem(state, itemId) {
 /**
  * 파괴된 장비를 목록에서 빼고 묘지에 기록한다.
  * stat = 파괴 당시 능력치(부르는 쪽이 itemStat으로 계산해 넘긴다). 너무 커서 숫자로 못 남기면 statBig만 남긴다.
+ * cause = 사라진 까닭. 없으면 강화로 파괴된 것, 'fusion' = 합성의 재료로 사라짐, 'fusionBoth' = 합성 대실패로 파괴(기획서 5-10)
  */
-export function buryItem(state, item, dayIdx = null, stat = null) {
+export function buryItem(state, item, dayIdx = null, stat = null, cause = null) {
   state.items = state.items.filter((it) => it.id !== item.id);
   if (state.anvilId === item.id) state.anvilId = null;
   const h = item.history || { attempts: 0, success: 0, stay: 0, down: 0 };
@@ -126,6 +127,8 @@ export function buryItem(state, item, dayIdx = null, stat = null) {
     specials: [...(item.specials || [])], ancient: item.ancient || 0, transcend: item.transcend || 0, mythicMark: !!item.mythicMark,
   };
   if (item.bless && typeof item.bless === 'object') grave.bless = { ...item.bless }; // 축복 내역(기획서 5-9)
+  if (item.fusion && typeof item.fusion.id === 'string') grave.fusion = { id: item.fusion.id, v: item.fusion.v }; // 합성 옵션(기획서 5-10)
+  if (cause) grave.cause = cause;
   if (stat != null) { if (Number.isFinite(stat)) grave.stat = stat; else grave.statBig = true; }
   state.graveyard.push(grave);
   return grave;

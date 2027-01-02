@@ -9,12 +9,14 @@
 //   cardGrade  { o: 등급 }      cardItem { o: 재료, q: 수량 }
 //   cardBless  { o: 1(축복받음) | 0, t: 그때의 축복 확률 지문 } — 축복 대상 재료가 나온 카드에만 남는다
 //   optionType { s: 칸 번호(0부터), o: 옵션 id, t: 그때의 옵션 확률표 지문, b: 1이면 축복받은 보석 }      optionValue { o: 수치 }
+//   fusion     { lv: 그때의 강화 단계, o: 결과(success | fail | both), t: 그때의 합성 확률 지문 }   fusionType { o: 옵션 id }   fusionValue { o: 수치 } — 뒤의 둘은 성공했을 때만 남는다
 import { finalProbs, resolve } from './enhance.js';
 import { awakenTypeOf, specialOf } from './awaken.js';
 import { drawCard } from './cards.js';
 import { blessChance, isBlessedRoll, isBlessedId, blessUseTag } from './bless.js';
 import { itemEffect } from './enhance.js';
 import { optionOf, valueOf, optionRange, valueRange } from './option.js';
+import { fusionOutcome, fusionRange } from './fusion.js';
 import { commitOf, fairRoll } from './fair.js';
 import { OUTCOMES } from './stats.js';
 
@@ -38,6 +40,9 @@ export const optionTag = (OP) => hashText(JSON.stringify([OP.slots, OP.table]));
 
 /** 축복 확률의 지문. 축복 판정마다 그 기록에 함께 남긴다(dataTag에 넣지 않는 이유는 optionTag와 같다). */
 export const blessTag = (B) => hashText(JSON.stringify([B.chancePpm, B.items]));
+
+/** 합성 확률(결과 3가지와 합성 옵션 표)의 지문. 합성할 때마다 그 기록에 함께 남긴다(dataTag에 넣지 않는 이유는 optionTag와 같다). */
+export const fusionTag = (FU) => hashText(JSON.stringify([FU.outcomes, FU.table]));
 
 /** 카드 한 장에서 기록에 남길 숫자의 용도. 축복용 숫자는 축복 대상 재료가 나왔을 때만 판정에 쓰인다. */
 export const cardLabels = (card, B = null) => (blessChance(card.item, B) ? ['cardGrade', 'cardItem', 'cardBless'] : ['cardGrade', 'cardItem']);
@@ -63,6 +68,13 @@ export function optionContexts(r, OP) {
   return { optionType: { s: r.slot, o: r.def.id, t: optionTag(OP), ...(r.blessed ? { b: 1 } : {}) }, optionValue: { o: r.value } }; // b = 축복받은 보석(확률과 무관, 표시용)
 }
 
+/** 합성 한 번(fuse가 돌려준 값)을 기록에 남길 내용으로 바꾼다. */
+export function fusionContexts(r, FU) {
+  const out = { fusion: { lv: r.level, o: r.outcome, t: fusionTag(FU) } };
+  if (r.option) { out.fusionType = { o: r.option.def.id }; out.fusionValue = { o: r.option.value }; }
+  return out;
+}
+
 /** 결과가 떨어진 구간 [시작, 끝) (ppm) */
 export function rangeOf(probs, outcome) {
   let start = 0;
@@ -85,8 +97,9 @@ const cmp = (recorded, again) => (recorded === undefined || recorded === null ? 
  *   kind 'look':    roll
  *   kind 'awakenOnly'(시험 도구): awakenType?, awakenPick?
  *   kind 'option':  typeRoll, valueRoll, slot, recorded { id, value }, 그리고 표가 그대로면 def, value, ranges / 바뀌었으면 tableChanged
+ *   kind 'fusion':  roll, level, recorded, 그리고 확률이 그대로면 outcome, range, (성공이면) typeRoll, valueRoll, def, value, ranges / 바뀌었으면 tableChanged
  */
-export function replayLog(log, { E, M, C, OP = null, B = null }) {
+export function replayLog(log, { E, M, C, OP = null, B = null, FU = null }) {
   const byNonce = new Map();
   for (const [nonce, label, roll, ctx] of log) {
     if (!byNonce.has(nonce)) byNonce.set(nonce, {});
@@ -157,6 +170,31 @@ export function replayLog(log, { E, M, C, OP = null, B = null }) {
         a.checks.push(!a.recorded ? 'none' : a.recorded.id === a.def.id && a.recorded.value === a.value ? 'ok' : 'diff');
       } else {
         a.tableChanged = true; // 그 뒤에 옵션 확률표가 바뀌어(또는 표를 넘겨받지 못해) 결과를 다시 계산할 수 없다
+        a.checks.push('none');
+      }
+    } else if (g.fusion) { // 무기 합성(기획서 5-10)
+      a.kind = 'fusion';
+      a.roll = g.fusion.roll;
+      const ctx = g.fusion.ctx;
+      a.level = ctx && Number.isInteger(ctx.lv) ? ctx.lv : null;
+      a.recorded = ctx ? ctx.o ?? null : null;
+      const hasOption = !!(g.fusionType && g.fusionValue);
+      if (hasOption) { a.typeRoll = g.fusionType.roll; a.valueRoll = g.fusionValue.roll; }
+      if (FU && ctx && ctx.t === fusionTag(FU)) {
+        a.outcome = fusionOutcome(FU, a.roll);
+        a.range = fusionRange(FU, a.outcome);
+        a.checks.push(cmp(ctx.o, a.outcome));
+        if (a.outcome === 'success' && hasOption) {
+          const ct = g.fusionType.ctx, cv = g.fusionValue.ctx;
+          a.def = optionOf(FU, a.typeRoll);
+          a.value = valueOf(a.def, a.valueRoll);
+          a.ranges = { type: optionRange(FU, a.def.id), value: valueRange(a.def, a.value) };
+          a.checks.push(!(ct && cv) ? 'none' : ct.o === a.def.id && cv.o === a.value ? 'ok' : 'diff');
+        } else if ((a.outcome === 'success') !== hasOption) {
+          a.checks.push('diff'); // 성공인데 옵션 숫자가 없거나, 성공이 아닌데 옵션 숫자가 있다
+        }
+      } else {
+        a.tableChanged = true; // 그 뒤에 합성 확률이 바뀌어(또는 데이터를 넘겨받지 못해) 다시 계산할 수 없다
         a.checks.push('none');
       }
     } else if (g.look) {

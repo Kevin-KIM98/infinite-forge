@@ -20,6 +20,7 @@ export function rankPoints(item, cfg, optCfg) {
     { id: 'optionLegend', name: '전설 옵션', count: legend, each: P.optionLegend },
     { id: 'option', name: '옵션', count: slots.length - legend, each: P.option },
     { id: 'element', name: '속성', count: item.element ? 1 : 0, each: P.element },
+    { id: 'fusion', name: '합성 옵션', count: item.fusion && typeof item.fusion.id === 'string' ? 1 : 0, each: P.fusion || 0 }, // 무기 합성(기획서 5-10)
     // 축복받은 재료로 붙인 것은 점수를 더 준다(기획서 5-9)
     { id: 'blessMetal', name: '축복받은 금속', count: bless.metal, each: P.blessMetal || 0 },
     { id: 'blessElement', name: '축복받은 룬', count: bless.element, each: P.blessElement || 0 },

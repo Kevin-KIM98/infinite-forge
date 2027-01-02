@@ -11,15 +11,16 @@ import { dayIndex, dayLabel, msUntilNextDay, refreshCards, refillMinutes, refill
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems, discardItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint, cardSound, bestCardSound, runeSound, optionSound } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint, cardSound, bestCardSound, runeSound, optionSound, fusionSound } from '../src/logic/look.js';
 import { tableOf, unopenedCount, waitingCount, dealCount, dealTable, openCard, openAll, validTable } from '../src/logic/table.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
-import { dataTag, optionTag, blessTag, cardLabels, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
+import { dataTag, optionTag, blessTag, fusionTag, cardLabels, appendLog, cardContexts, optionContexts, fusionContexts, replayLog, verifyDay } from '../src/logic/record.js';
 import { rankPoints, rankIndexOf, rankOf, rankedStat } from '../src/logic/rank.js';
+import { FUSION_OUTCOMES, FUSION_ROLLS, fusionSum, fusionRange, fusionOutcome, fusionText, fusionOf, isFusable, fuseBlock, canFuse, fuse } from '../src/logic/fusion.js';
 import { OPTION_ROLLS, optionSum, optionRange, optionOf, valueCount, valueOf, valueRange, valueChances, optionText, optionSlots, optionTexts, canSocket, socketOption, gemId } from '../src/logic/option.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
-const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json'), OP = load('options.json'), R = load('ranks.json');
+const E = load('enhance.json'), C = load('cards.json'), M = load('metals.json'), Q = load('equipment.json'), O = load('ornaments.json'), F = load('effects.json'), EL = load('elements.json'), OP = load('options.json'), R = load('ranks.json'), FU = load('fusion.json');
 
 let pass = 0, fail = 0;
 function check(name, ok, info = '') {
@@ -1394,6 +1395,149 @@ console.log('\n[장비 폐기] 그 장비만 없어지고, 재료·묘지·기�
   const one = () => { const { st, it } = mkItem(); st.bag.materials[OP.gem] = 1; const r = socketOption(st, it, OP, 1, { optionType: 777777, optionValue: 333333 }, false); return JSON.stringify([r.def.id, r.value, it.options]); };
   const before = one(); F.sound.option.legend.gain = 0.99; F.sound.rune.elements.fire.sec = 1.4;
   check('소리 숫자를 바꿔도 옵션 결과는 같다', one() === before);
+}
+
+console.log('\n[무기 합성] 표의 확률 = 실제 판정, 재료는 반드시 사라지고 확률로 둘 다 파괴 (기획서 5-10, v0.35)');
+{
+  const B2 = load('bless.json');
+  const mk = (levels, extra = {}) => { const st = newState(); st.items = levels.map((lv, i) => ({ id: i + 1, slot: 'weapon', part: i % 2 ? 'bow' : 'sword', metal: 'iron', level: lv, look: i, ...(extra[i + 1] || {}) })); st.nextId = levels.length + 1; return st; };
+  const R_OK = { fusion: 0, fusionType: 0, fusionValue: 0 }, R_FAIL = { fusion: FU.outcomes.success, fusionType: 0, fusionValue: 0 }, R_BOTH = { fusion: PPM - 1, fusionType: 0, fusionValue: 0 };
+  const statFn = (it) => rankedStat(it, M, E, R, OP);
+
+  // 데이터
+  check('결과 확률의 합계 = 100%', fusionSum(FU) === PPM && FUSION_OUTCOMES.every((k) => Number.isInteger(FU.outcomes[k]) && FU.outcomes[k] > 0), Object.values(FU.outcomes).join(' + '));
+  check('합성 옵션 표의 합계 = 100%', optionSum(FU) === PPM && FU.table.every((t) => Number.isInteger(t.ppm) && Number.isInteger(t.min) && t.max >= t.min));
+  check('결과마다 이름이 있고, 최소 단계는 0 이상의 정수', FUSION_OUTCOMES.every((k) => typeof FU.outcomeNames[k] === 'string') && Number.isInteger(FU.minLevel) && FU.minLevel >= 0, `+${FU.minLevel}`);
+  check('합성 옵션은 같은 이름의 전설 옵션보다 수치가 높다', FU.table.every((t) => { const lg = OP.table.find((o) => o.legend && o.name === t.name); return lg && t.min > lg.max; }), FU.table.map((t) => `${t.name} ${t.min}~${t.max}`).join(', '));
+  check('합성 옵션 id는 옵션 보석의 id와 겹치지 않는다', FU.table.every((t) => !OP.table.some((o) => o.id === t.id)) && new Set(FU.table.map((t) => t.id)).size === FU.table.length);
+  check('등급 점수: 합성 옵션이 전설 옵션보다 높다', Number.isInteger(R.points.fusion) && R.points.fusion > R.points.optionLegend, `${R.points.fusion}점`);
+
+  // 구간
+  let edges = true, start = 0;
+  for (const k of FUSION_OUTCOMES) { const [a, b] = fusionRange(FU, k); edges = edges && a === start && b === start + FU.outcomes[k] && fusionOutcome(FU, a) === k && fusionOutcome(FU, b - 1) === k; start = b; }
+  check('구간의 처음과 끝 숫자가 그 결과로 판정된다(성공 → 실패 → 대실패 순서)', edges && start === PPM);
+
+  // 통계: 실제 판정을 100만 번
+  const N = 1000000, seen = { success: 0, fail: 0, both: 0 }, types = {}, values = {};
+  const st0 = mk([FU.minLevel, FU.minLevel]);
+  for (let i = 0; i < N; i++) {
+    const st = { items: [{ ...st0.items[0] }, { ...st0.items[1] }], anvilId: null, graveyard: [] };
+    const r = fuse(st, 1, 2, FU, Q, { fusion: roll(), fusionType: roll(), fusionValue: roll() });
+    seen[r.outcome]++;
+    if (r.option) { types[r.option.def.id] = (types[r.option.def.id] || 0) + 1; values[r.option.def.id + ':' + r.option.value] = (values[r.option.def.id + ':' + r.option.value] || 0) + 1; }
+  }
+  check('100만 번 합성: 결과 비율이 표와 같다(오차 범위 안)', FUSION_OUTCOMES.every((k) => within(seen[k], FU.outcomes[k] / PPM, N)), FUSION_OUTCOMES.map((k) => `${FU.outcomeNames[k]} ${(seen[k] / N * 100).toFixed(3)}%`).join(' · '));
+  check('성공한 것 가운데 옵션 종류의 비율이 표와 같다', FU.table.every((t) => within(types[t.id] || 0, t.ppm / PPM, seen.success)), FU.table.map((t) => `${t.name} ${((types[t.id] || 0) / seen.success * 100).toFixed(2)}%`).join(' · '));
+  check('수치는 범위 안의 정수가 같은 확률로 나온다(범위 밖은 없음)', FU.table.every((t) => { const n = valueCount(t); let ok = true; for (let v = t.min; v <= t.max; v++) ok = ok && within(values[t.id + ':' + v] || 0, 1 / n, types[t.id]); return ok; })
+    && Object.keys(values).every((key) => { const [id, v] = key.split(':'); const t = FU.table.find((x) => x.id === id); return +v >= t.min && +v <= t.max; }));
+
+  // 조건
+  const L = FU.minLevel;
+  check('강화 단계가 다르면 합칠 수 없다', !canFuse(mk([L, L + 1]), 1, 2, FU, Q).ok && /강화 단계/.test(canFuse(mk([L, L + 1]), 1, 2, FU, Q).reason));
+  check(`+${L} 미만은 합칠 수 없다(같은 단계여도)`, L === 0 || (!canFuse(mk([L - 1, L - 1]), 1, 2, FU, Q).ok && canFuse(mk([L, L]), 1, 2, FU, Q).ok));
+  check('같은 무기를 두 칸에 올릴 수 없다, 없는 무기도 안 된다', !canFuse(mk([L, L]), 1, 1, FU, Q).ok && !canFuse(mk([L, L]), 1, 9, FU, Q).ok && !canFuse(mk([L, L]), null, 2, FU, Q).ok);
+  check('숨긴 부위(갑옷류)는 합칠 수 없다', (() => { const st = mk([L, L]); st.items[1].slot = 'armor'; st.items[1].part = 'helmet'; return !canFuse(st, 1, 2, FU, Q).ok && !isFusable(st.items[1], Q) && isFusable(st.items[0], Q); })());
+  check('무기 종류·금속이 달라도 단계만 같으면 된다', (() => { const st = mk([L, L]); st.items[1].metal = 'steel'; st.items[1].part = 'staff'; return canFuse(st, 1, 2, FU, Q).ok; })());
+  check('조건이 안 맞으면 합성 함수가 아무것도 바꾸지 않고 거절한다', (() => { const st = mk([L, L + 1]); const before = JSON.stringify(st); try { fuse(st, 1, 2, FU, Q, R_OK); return false; } catch { return JSON.stringify(st) === before; } })());
+  check('난수가 범위를 벗어나면 거절하고 아무것도 바꾸지 않는다', [{ fusion: PPM }, { fusion: -1 }, { fusion: 0.5 }, { fusion: 0, fusionType: PPM, fusionValue: 0 }].every((bad) => { const st = mk([L, L]); const before = JSON.stringify(st); try { fuse(st, 1, 2, FU, Q, bad); return false; } catch { return JSON.stringify(st) === before; } }));
+
+  // 성공
+  {
+    const st = mk([L, L]); st.anvilId = 2; st.bag.materials.stone = 7; const statsBefore = JSON.stringify(st.stats), baseBefore = { ...st.items[0] };
+    const r = fuse(st, 1, 2, FU, Q, R_OK, { dayIdx: 100, statOf: statFn });
+    const base = st.items[0];
+    check('성공: 재료 무기가 사라지고 바탕 무기에 합성 옵션이 붙는다', r.outcome === 'success' && st.items.length === 1 && base.id === 1 && base.fusion.id === FU.table[0].id && base.fusion.v === FU.table[0].min && fusionOf(base, FU).text === fusionText(FU.table[0], FU.table[0].min), fusionOf(base, FU).text);
+    check('성공: 바탕 무기의 단계·금속·옵션은 그대로, 재료의 것은 옮겨지지 않는다', base.level === baseBefore.level && base.metal === baseBefore.metal && base.part === baseBefore.part && !base.options && !base.element);
+    check('성공: 재료 무기는 묘지에 "합성의 재료"로 남고, 모루 위에 있었으면 모루가 빈다', st.graveyard.length === 1 && st.graveyard[0].id === 2 && st.graveyard[0].cause === 'fusion' && st.graveyard[0].day === 100 && st.graveyard[0].stat === statFn({ id: 2, slot: 'weapon', part: 'bow', metal: 'iron', level: L, look: 1 }) && st.anvilId === null);
+    check('성공: 강화석·통계는 그대로(추가 비용 없음), 쓴 숫자는 3개', st.bag.materials.stone === 7 && JSON.stringify(st.stats) === statsBefore && r.usedRolls.join() === FUSION_ROLLS.join() && r.destroyed.join() === '2');
+  }
+  // 실패
+  {
+    const st = mk([L, L], { 1: { element: 'fire', options: [{ id: 'crit', v: 3 }], fusion: { id: FU.table[1].id, v: FU.table[1].min } } }); st.anvilId = 1;
+    const before = JSON.stringify(st.items[0]);
+    const r = fuse(st, 1, 2, FU, Q, R_FAIL);
+    check('실패: 재료 무기만 사라지고 바탕 무기는 그대로(있던 합성 옵션도 그대로)', r.outcome === 'fail' && st.items.length === 1 && JSON.stringify(st.items[0]) === before && r.option === null && r.replaced === null && st.graveyard.length === 1 && st.graveyard[0].cause === 'fusion' && st.anvilId === 1);
+    check('실패: 쓴 숫자는 결과 숫자 1개뿐', r.usedRolls.join() === 'fusion');
+  }
+  // 대실패
+  {
+    const st = mk([L, L, L], { 1: { fusion: { id: FU.table[2].id, v: FU.table[2].max } } }); st.anvilId = 1;
+    const r = fuse(st, 1, 2, FU, Q, R_BOTH, { dayIdx: 7, statOf: statFn });
+    check('대실패: 두 무기가 모두 사라지고 묘지에 둘 다 남는다(다른 무기는 그대로)', r.outcome === 'both' && st.items.length === 1 && st.items[0].id === 3 && st.graveyard.length === 2 && st.graveyard.find((g) => g.id === 2).cause === 'fusion' && st.graveyard.find((g) => g.id === 1).cause === 'fusionBoth' && st.anvilId === null && r.destroyed.length === 2);
+    check('대실패: 묘지 기록에 합성 옵션이 남고 등급 점수도 같이 센다', (() => { const g = st.graveyard.find((x) => x.id === 1); return g.fusion.id === FU.table[2].id && fusionOf(g, FU).text === fusionText(FU.table[2], FU.table[2].max) && rankPoints(g, R, OP).total === R.points.fusion; })());
+  }
+  // 다시 합성
+  {
+    const st = mk([L, L], { 1: { fusion: { id: FU.table[0].id, v: FU.table[0].max } } });
+    const can = canFuse(st, 1, 2, FU, Q);
+    const r = fuse(st, 1, 2, FU, Q, { fusion: 0, fusionType: PPM - 1, fusionValue: 0 });
+    const last = FU.table[FU.table.length - 1];
+    check('이미 합성 옵션이 있으면 성공 때 새로 뽑은 것으로 바뀐다(미리 알 수 있다)', can.ok && can.replaces.text === fusionText(FU.table[0], FU.table[0].max) && r.replaced.text === can.replaces.text && st.items[0].fusion.id === last.id && st.items[0].fusion.v === last.min);
+  }
+  // 숨은 보정 없음
+  {
+    let same = true; const want = fusionOutcome(FU, 777777);
+    for (let i = 0; i < 300; i++) { const lv = L + (i % 40); const st = mk([lv, lv], i % 3 === 0 ? { 1: { fusion: { id: FU.table[0].id, v: FU.table[0].min } } } : {}); st.graveyard = Array.from({ length: i }, (_, k) => ({ id: 900 + k, cause: 'fusion', level: lv })); same = same && fuse(st, 1, 2, FU, Q, { fusion: 777777, fusionType: 1, fusionValue: 1 }).outcome === want; }
+    check('숨은 보정 없음: 단계·합성 횟수·지난 실패가 달라도 같은 숫자는 같은 결과', same, FU.outcomeNames[want]);
+  }
+  // 등급
+  {
+    const a = { id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 9 }, b = { ...a, fusion: { id: FU.table[0].id, v: FU.table[0].min } };
+    const pa = rankPoints(a, R, OP), pb = rankPoints(b, R, OP);
+    check('합성 옵션은 등급 점수를 주고, 등급이 오르면 능력치가 오른다', pa.total === 0 && pb.total === R.points.fusion && pb.parts.length === 1 && pb.parts[0].id === 'fusion' && rankedStat(b, M, E, R, OP) > rankedStat(a, M, E, R, OP), `${rankOf(a, R, OP).id} → ${rankOf(b, R, OP).id}`);
+    check('합성 옵션은 강화 확률을 바꾸지 않는다', JSON.stringify(previewAttempt(a, E, M, [], { cfg: B2, stone: false }).probs) === JSON.stringify(previewAttempt(b, E, M, [], { cfg: B2, stone: false }).probs) && previewAttempt(a, E, M, [], { cfg: B2, stone: false }).awakenPpm === previewAttempt(b, E, M, [], { cfg: B2, stone: false }).awakenPpm);
+    check('표에 없는 합성 옵션(데이터가 바뀜)도 붙어 있는 것으로 본다', fusionOf({ fusion: { id: 'gone', v: 5 } }, FU).text === '알 수 없는 옵션' && fusionOf({}, FU) === null && fusionOf({ fusion: { v: 3 } }, FU) === null);
+  }
+  // 저장
+  {
+    const st = mk([L, L]); fuse(st, 1, 2, FU, Q, R_OK, { dayIdx: 3, statOf: statFn });
+    const back = parse(serialize(st));
+    check('저장했다 읽어도 합성 옵션과 묘지 기록이 그대로', !!back && JSON.stringify(back.items) === JSON.stringify(st.items) && JSON.stringify(back.graveyard) === JSON.stringify(st.graveyard));
+    check('합성 기능이 생기기 전의 저장(합성 옵션 없음)도 그대로 열린다', (() => { const old = mk([3, 9]); const b = parse(serialize(old)); return !!b && b.items.length === 2 && fusionOf(b.items[0], FU) === null; })());
+  }
+  // 기록·검증
+  {
+    const cfgs = { E, M, C, OP, B: B2, FU };
+    const log = [], got = [];
+    [R_OK, R_FAIL, R_BOTH, { fusion: 123456, fusionType: 654321, fusionValue: 999999 }].forEach((rolls, i) => { const st = mk([L + i, L + i]); const r = fuse(st, 1, 2, FU, Q, rolls); appendLog(log, i, rolls, r.usedRolls, fusionContexts(r, FU)); got.push(r); });
+    const again = replayLog(log, cfgs);
+    check('기록을 다시 계산하면 실제 결과와 같다(성공·실패·대실패·성공)', again.length === 4 && again.every((a, i) => a.kind === 'fusion' && a.outcome === got[i].outcome && a.level === L + i && a.checks.every((c) => c === 'ok') && JSON.stringify(a.range) === JSON.stringify(got[i].range)
+      && (got[i].option ? a.def.id === got[i].option.def.id && a.value === got[i].option.value : a.def === undefined)), again.map((a) => FU.outcomeNames[a.outcome]).join(' · '));
+    check('기록에 남는 숫자: 성공은 3개, 실패·대실패는 1개', log.filter((e) => e[0] === 0).length === 3 && log.filter((e) => e[0] === 1).length === 1 && log.filter((e) => e[0] === 2).length === 1);
+    const t1 = JSON.parse(JSON.stringify(log)); t1.find((e) => e[0] === 1 && e[1] === 'fusion')[3].o = 'success';
+    check('결과를 "성공"으로 고치면 잡아낸다', replayLog(t1, cfgs)[1].checks.includes('diff'));
+    const t2 = JSON.parse(JSON.stringify(log)); t2.find((e) => e[0] === 0 && e[1] === 'fusionValue')[3].o += 1;
+    check('나온 수치를 고치면 잡아낸다', replayLog(t2, cfgs)[0].checks.includes('diff'));
+    const t3 = JSON.parse(JSON.stringify(log)).filter((e) => !(e[0] === 0 && e[1] !== 'fusion'));
+    check('성공인데 옵션 숫자가 빠져 있으면 잡아낸다', replayLog(t3, cfgs)[0].checks.includes('diff'));
+    const FU2 = JSON.parse(JSON.stringify(FU)); FU2.outcomes.success -= 10000; FU2.outcomes.fail += 10000;
+    check('합성 확률이 바뀐 뒤에는 "다시 계산할 수 없음"으로 본다(틀렸다고 하지 않음)', fusionTag(FU2) !== fusionTag(FU) && replayLog(log, { ...cfgs, FU: FU2 }).every((a) => a.tableChanged && a.checks.join() === 'none') && replayLog(log, { E, M, C }).every((a) => a.tableChanged));
+
+    // 실제 시드로 하루치 검증
+    const serverSeed = newSeed(), clientSeed = newSeed().slice(0, 16);
+    const rec = { serverSeed, clientSeed, commit: await commitOf(serverSeed), nonce: 0, log: [], tags: [dataTag(cfgs)] };
+    const outs = new Set();
+    for (let i = 0; i < 60; i++) {
+      const nonce = rec.nonce++, rolls = {};
+      for (const l of FUSION_ROLLS) rolls[l] = await fairRoll(serverSeed, clientSeed, nonce, l);
+      const r = fuse(mk([L, L]), 1, 2, FU, Q, rolls);
+      appendLog(rec.log, nonce, rolls, r.usedRolls, fusionContexts(r, FU));
+      outs.add(r.outcome);
+    }
+    const v = await verifyDay(rec, cfgs);
+    check('실제 시드로 합성 60번: 하루치 검증 통과', v.ok && v.commitOk && v.badRolls.length === 0 && v.badOutcomes.length === 0 && v.unknown === 0 && v.attempts === 60 && outs.size === 3, `숫자 ${v.rolls}개, 결과 ${v.outcomes}개`);
+    const bad = JSON.parse(JSON.stringify(rec)); const bi = bad.log.findIndex((e) => e[1] === 'fusion' && e[3].o !== 'success'); bad.log[bi][3].o = 'success';
+    const bv = await verifyDay(bad, cfgs);
+    check('하루치 검증이 고친 합성 결과를 잡아낸다', !bv.ok && bv.badOutcomes.length === 1 && bv.badOutcomes[0] === bad.log[bi][0]);
+  }
+  // 소리
+  {
+    const S = F.sound.fusion;
+    check('합성 소리: 결과마다 강화의 결과 소리 이름이 정해져 있다', FUSION_OUTCOMES.every((k) => ['success', 'stay', 'down', 'destroy'].includes(S[k]) && F.sound[S[k]]) && fusionSound({ outcome: 'success' }, S).outcome === S.success && fusionSound({ outcome: 'both' }, S).outcome === S.both && Number.isInteger(S.mergeMs) && S.mergeMs <= 3000);
+    const one = () => JSON.stringify(fuse(mk([L, L]), 1, 2, FU, Q, { fusion: 432100, fusionType: 555555, fusionValue: 222222 }).option);
+    const before = one(); S.mergeMs = 9; S.success = 'stay';
+    check('소리·연출 숫자를 바꿔도 합성 결과는 같다', one() === before);
+  }
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

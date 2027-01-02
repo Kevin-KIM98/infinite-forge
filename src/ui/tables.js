@@ -6,6 +6,7 @@ import { STONE, materialGrades, openParts } from '../logic/bag.js';
 import { refillMinutes } from '../logic/daily.js';
 import { blessedId } from '../logic/bless.js';
 import { optionSum, valueChances } from '../logic/option.js';
+import { FUSION_OUTCOMES, fusionSum } from '../logic/fusion.js';
 import { app } from './store.js';
 import { GRADE_COLOR } from './art.js';
 import { effectText } from './items.js';
@@ -136,6 +137,7 @@ export function fillRankPointTable(table) {
   table.querySelector('tbody').replaceChildren(
     row(['특수 효과 1개 (각성)', `${P.special}점`]), row(['옵션 1칸 (옵션 보석)', `${P.option}점`]),
     row(['전설 옵션 1칸', `${P.optionLegend}점`]), row(['속성 (속성 룬)', `${P.element}점`]),
+    row(['합성 옵션 (무기 합성)', `${P.fusion}점`]),
     row([`${app.B.prefix} 금속 1개 (만들 때 넣은 것)`, `+${P.blessMetal}점`]), row([`${app.B.prefix} 룬으로 붙인 속성`, `+${P.blessElement}점`]),
     row([`${app.B.prefix} 보석으로 뽑은 옵션 1칸`, `+${P.blessOption}점`]));
 }
@@ -168,6 +170,34 @@ export function fillOptionTable(table) {
     return row([name, formatPpm(t.ppm), value]);
   });
   const sum = optionSum(OP);
+  const total = row(['합계', formatPpm(sum), '']);
+  total.className = 'sum-row' + (sum === PPM ? '' : ' bad');
+  table.querySelector('tbody').replaceChildren(...rows, total);
+}
+
+/** 합성 옵션 확률표(기획서 5-10): 옵션 | 나올 확률 | 수치(값마다의 확률). 마지막 줄은 합계 */
+export function fillFusionTable(table) {
+  const { FU } = app;
+  const rows = FU.table.map((t) => {
+    const c = valueChances(t);
+    const value = document.createElement('span');
+    const sub = document.createElement('small');
+    sub.className = 'opt-each';
+    sub.textContent = c.low === c.high ? `값마다 ${formatPpm(c.low)}` : `값마다 ${formatPpm(c.low)}~${formatPpm(c.high)}`;
+    value.append(`+${t.min}~${t.max}${t.unit || ''}`, sub);
+    return row([t.name, formatPpm(t.ppm), value]);
+  });
+  const sum = optionSum(FU);
+  const total = row(['합계', formatPpm(sum), '']);
+  total.className = 'sum-row' + (sum === PPM ? '' : ' bad');
+  table.querySelector('tbody').replaceChildren(...rows, total);
+}
+
+/** 합성 결과 확률표: 결과 | 확률 | 일어나는 일. what = 결과마다의 설명 글. 마지막 줄은 합계 */
+export function fillFusionOutcomeTable(table, what) {
+  const { FU } = app;
+  const rows = FUSION_OUTCOMES.map((k) => row([FU.outcomeNames[k], formatPpm(FU.outcomes[k]), what[k]]));
+  const sum = fusionSum(FU);
   const total = row(['합계', formatPpm(sum), '']);
   total.className = 'sum-row' + (sum === PPM ? '' : ' bad');
   table.querySelector('tbody').replaceChildren(...rows, total);

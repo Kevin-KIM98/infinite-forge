@@ -11,6 +11,8 @@ import { optTag } from './options.js';
 import { optionTexts, optionSlots } from '../logic/option.js';
 import { usageLines } from './usage.js';
 import { bagInfoRows } from './iteminfo.js';
+import { fusionOf } from '../logic/fusion.js';
+import { fusTag, fusionBusy } from './fusion.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -68,7 +70,7 @@ function renderItems() {
     del.className = 'discard';
     del.textContent = '폐기';
     del.setAttribute('aria-label', `${itemTitle(it)} +${num(it.level)} 폐기`);
-    del.disabled = forgeBusy();
+    del.disabled = forgeBusy() || fusionBusy();
     del.addEventListener('click', () => openDiscard(it.id));
     li.dataset.item = it.id;
     const acts = document.createElement('span'); // 단추 둘을 세로로: 이름 글 자리를 줄이지 않는다
@@ -82,19 +84,19 @@ function renderItems() {
 }
 
 /** 장비 한 줄의 글: 등급·이름·강화 단계와 능력치·속성·옵션·축복. 목록과 폐기 확인 창이 같이 쓴다. */
-function itemText(it) {
+export function itemText(it) {
   const text = document.createElement('span');
   text.className = 'item-text';
   const name = document.createElement('b');
   name.append(rankChip(it), ` ${itemTitle(it)} +${num(it.level)}`);
   const sub = document.createElement('small');
   sub.textContent = statText(it);
-  for (const tag of [elemTag(it), optTag(it), blessTag(it)]) if (tag) sub.append(' · ', tag);
+  for (const tag of [elemTag(it), optTag(it), fusTag(it), blessTag(it)]) if (tag) sub.append(' · ', tag);
   text.append(name, sub);
   return text;
 }
 
-function itemThumb(it) {
+export function itemThumb(it) {
   const part = app.Q.parts.find((p) => p.id === it.part);
   return thumb(it.part, it.metal, part.name, lookOf(it, app.O, { part, elemCfg: app.EL, optCfg: app.OP }));
 }
@@ -121,7 +123,7 @@ function renderDiscard() {
 }
 
 function onDiscard() {
-  if (discardId == null || forgeBusy()) return;
+  if (discardId == null || forgeBusy() || fusionBusy()) return;
   const gone = discardItem(app.state, discardId);
   closeDiscard();
   if (!gone) return;
@@ -133,7 +135,10 @@ function onDiscard() {
 /** 묘지 한 줄을 펼쳤을 때 보이는 글. 묘지 화면이 생기기 전에 파괴된 장비에는 일부 기록이 없다. */
 function graveLines(g, part) {
   const statName = part ? app.Q.statNames[part.slot] : '능력치';
-  const out = [`파괴 당시 ${statName}: ` + (g.statBig ? '셀 수 없이 큼' : g.stat != null ? fmtStat(g.stat) : '기록 없음')];
+  const fused = g.cause === 'fusion' || g.cause === 'fusionBoth'; // 합성으로 사라진 것(기획서 5-10)
+  const out = [];
+  if (fused) out.push(g.cause === 'fusion' ? '사라진 까닭: 합성의 재료로 사라짐' : '사라진 까닭: 합성 대실패로 파괴');
+  out.push(`${fused ? '사라질' : '파괴'} 당시 ${statName}: ` + (g.statBig ? '셀 수 없이 큼' : g.stat != null ? fmtStat(g.stat) : '기록 없음'));
   const rank = itemRank(g);
   out.push(`등급 ${rank.id} (${rank.points}점)`);
   const element = app.EL.elements.find((e) => e.id === g.element);
@@ -142,6 +147,8 @@ function graveLines(g, part) {
     const opts = optionTexts(g, app.OP);
     out.push(`옵션: ${opts.length ? opts.join(', ') : '없음'}`);
   }
+  const gf = fusionOf(g, app.FU);
+  if (gf) out.push(`합성 옵션: ${gf.text}`);
   const bl = blessOf(g), blOpt = g.options ? optionSlots(g, app.OP).filter((o) => o && o.blessed).length : 0;
   if (bl.metal || bl.element || blOpt) out.push(`축복: ${[bl.metal && `${app.B.prefix} 금속 ${bl.metal}개`, bl.element && `${app.B.prefix} 룬`, blOpt && `${app.B.prefix} 보석 ${blOpt}칸`].filter(Boolean).join(', ')}`);
   if (g.specials) {
@@ -154,9 +161,9 @@ function graveLines(g, part) {
     out.push(g.awakenings ? `각성 ${g.awakenings}회: ${got.join(', ')}` : '각성 없음');
   } else out.push(g.awakenings ? `각성 ${g.awakenings}회 (내용 기록 없음)` : '각성 없음');
   out.push(g.history
-    ? `강화 ${num(g.attempts)}회: 성공 ${num(g.history.success)} · 유지 ${num(g.history.stay)} · 하락 ${num(g.history.down)} · 파괴 1`
+    ? `강화 ${num(g.attempts)}회: 성공 ${num(g.history.success)} · 유지 ${num(g.history.stay)} · 하락 ${num(g.history.down)}` + (fused ? '' : ' · 파괴 1')
     : `강화 ${num(g.attempts)}회 (성공·유지·하락 기록 없음)`);
-  if (g.madeDay != null) out.push(`만든 날 ${dayLabel(g.madeDay)}` + (g.day != null && g.day >= g.madeDay ? ` · ${num(g.day - g.madeDay + 1)}일째에 파괴` : ''));
+  if (g.madeDay != null) out.push(`만든 날 ${dayLabel(g.madeDay)}` + (g.day != null && g.day >= g.madeDay ? ` · ${num(g.day - g.madeDay + 1)}일째에 ${fused ? '사라짐' : '파괴'}` : ''));
   out.push(`모양 번호 ${g.look ?? '없음'}`);
   return out;
 }
@@ -166,7 +173,7 @@ function renderGraves() {
   const v = graveView(state, graveOrder, Q);
   $('graveSummary').textContent = v.count ? `묘지 · 파괴된 장비 ${num(v.count)}개 · 가장 높았던 것 +${num(v.best)}` : '묘지 · 아직 파괴된 장비가 없습니다';
   $('graveNote').textContent = v.count
-    ? '파괴된 장비의 마지막 모습과 기록입니다. 줄을 누르면 자세히 보입니다.'
+    ? '파괴된 장비(합성으로 사라진 무기 포함)의 마지막 모습과 기록입니다. 줄을 누르면 자세히 보입니다.'
     : `강화 +${E.destroyFromLevel}부터 파괴가 생깁니다. 파괴된 장비는 사라지고 여기에 기록이 남습니다.`;
   $('graveSort').hidden = v.count < 2;
   for (const b of $('graveSort').children) { b.classList.toggle('on', b.dataset.order === graveOrder); b.setAttribute('aria-pressed', b.dataset.order === graveOrder); }
@@ -186,7 +193,7 @@ function renderGraves() {
     const name = document.createElement('b');
     name.append(rankChip(g), ` ${fullyBlessed(g, M) ? app.B.prefix + ' ' : ''}${metal ? metal.name : g.metal} ${partName} +${num(g.level)}`);
     const sub = document.createElement('small');
-    sub.textContent = `${g.day != null ? dayLabel(g.day) : '날짜 기록 없음'} · 시도 ${num(g.attempts)}회 · 각성 ${num(g.awakenings)}회`;
+    sub.textContent = `${g.day != null ? dayLabel(g.day) : '날짜 기록 없음'} · 시도 ${num(g.attempts)}회 · 각성 ${num(g.awakenings)}회` + (g.cause === 'fusion' ? ' · 합성 재료' : g.cause === 'fusionBoth' ? ' · 합성 대실패' : '');
     text.append(name, sub);
     row.append(th, text);
     const more = document.createElement('ul');

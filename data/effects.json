@@ -107,6 +107,7 @@
         "poison": { "gain": 0.26, "sec": 0.8, "hz": [170, 430], "bubbles": 7 }
       }
     },
+    "fusion": { "_comment": "무기 합성 효과음(기획서 5-10). 합성 결과마다 강화의 어느 결과 소리를 낼지(success·stay·down·destroy 중 하나). mergeMs = 합쳐지는 연출 시간(겉모습만, 결과는 그 전에 정해져 저장된다)", "success": "success", "fail": "stay", "both": "destroy", "mergeMs": 1400 },
     "option": {
       "_comment": "옵션 보석 효과음(기획서 5-5 '소리'). set = 보석이 칸에 박히는 딸깍 소리, gapSec = 그 뒤 결과 울림까지의 틈, normal·legend = 일반·전설 옵션의 울림(hz = 차례로 나는 음들, ringSec = 울리는 길이, sparkle = 반짝임 수). 옵션 종류·수치에 따라 달라지지 않는다. 축복받은 보석의 반짝임은 card.bless를 쓴다. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
       "set": { "gain": 0.3, "hz": 1500 },

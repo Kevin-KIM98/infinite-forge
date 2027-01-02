@@ -9,6 +9,7 @@ import { STONE, countOf } from '../logic/bag.js';
 import { elementOf } from '../logic/element.js';
 import { blessOf } from '../logic/bless.js';
 import { optionSlots } from '../logic/option.js';
+import { fusionOf } from '../logic/fusion.js';
 import { app } from './store.js';
 import { fmtStat, statOf, itemRank, rankChip, OUTCOME } from './forge.js';
 import { optionInfoText } from './options.js';
@@ -36,7 +37,7 @@ export function statFormulaText(item) {
 /** "D · 2점 (속성 1점 + …) · 능력치 +5% · 다음 C 등급까지 1점" — 점수가 어디서 나왔는지(기획서 5-8). withId가 false면 앞의 등급 글자를 뺀다(등급 딱지가 바로 앞에 있을 때) */
 export function rankBody(item, withId = true) {
   const rank = itemRank(item);
-  const unit = { special: '개', option: '칸', optionLegend: '칸', element: '', blessMetal: '개', blessElement: '', blessOption: '칸' };
+  const unit = { special: '개', option: '칸', optionLegend: '칸', element: '', fusion: '', blessMetal: '개', blessElement: '', blessOption: '칸' };
   const from = rank.parts.map((x) => `${x.name} ${unit[x.id] ? x.count + unit[x.id] + ' ' : ''}${x.points}점`).join(' + ');
   return `${withId ? rank.id + ' · ' : ''}${rank.points}점${from ? ` (${from})` : ''} · 능력치 ${rank.bonusPpm ? '+' + formatPpm(rank.bonusPpm) : '추가 없음'}`
     + (rank.next ? ` · 다음 ${rank.next.id} 등급까지 ${rank.next.need}점` : ' · 가장 높은 등급입니다');
@@ -45,7 +46,7 @@ export function rankBody(item, withId = true) {
 /** 등급 점수를 주는 것들의 규칙 한 줄 */
 export function rankRuleText() {
   const P = app.R.points;
-  return `점수: 특수 효과 ${P.special}점, 옵션 ${P.option}점(전설 ${P.optionLegend}점), 속성 ${P.element}점, ${app.B.prefix} 재료로 붙인 것은 ${P.blessMetal}점씩 더`;
+  return `점수: 특수 효과 ${P.special}점, 옵션 ${P.option}점(전설 ${P.optionLegend}점), 속성 ${P.element}점, 합성 옵션 ${P.fusion}점, ${app.B.prefix} 재료로 붙인 것은 ${P.blessMetal}점씩 더`;
 }
 
 /** 속성이 무엇이고 무엇을 하는지. 없으면 붙이는 곳 */
@@ -54,6 +55,14 @@ export function elementBody(item) {
   return element
     ? `${element.name}${blessed ? ` (${app.B.prefix} 룬)` : ''} — 이펙트 색과 이름표를 바꾸고, 장비 등급 점수 ${app.R.points.element + (blessed ? app.R.points.blessElement : 0)}점을 줍니다. 확률은 그대로입니다.`
     : '없음 — 모루 칸의 "속성" 버튼에서 룬을 바르면 붙습니다.';
+}
+
+/** 합성 옵션 한 줄(기획서 5-10). 없으면 붙이는 곳 */
+export function fusionInfoText(item) {
+  const f = fusionOf(item, app.FU);
+  return f
+    ? `합성 옵션: ${f.text} — 장비 등급 점수 ${app.R.points.fusion}점을 줍니다. 수치는 전투가 생기면 작동합니다.`
+    : `합성 옵션: 없음 — 아래 메뉴의 "합성"에서 강화 단계가 같은 무기 2개(+${app.FU.minLevel} 이상)를 합치면 붙습니다.`;
 }
 
 /** 각성 이력. 없으면 { none: 안내 글 }, 있으면 { rows: [{ when, what }] } */
@@ -105,7 +114,8 @@ export function bagInfoRows(item) {
   out.push(row('비용', `강화석 ${num(pre.cost)}개 (가진 것 ${num(countOf(state.bag, STONE))}개) · `, aw));
   const element = elementOf(item, EL);
   const opts = optionSlots(item, OP).filter(Boolean);
-  out.push(row('속성·옵션', `속성 ${element ? element.name : '없음'} · 옵션 ${opts.length}/${OP.slots}` + (opts.length ? ': ' + opts.map((o) => o.text).join(', ') : '')));
+  const fus = fusionOf(item, app.FU);
+  out.push(row('속성·옵션', `속성 ${element ? element.name : '없음'} · 옵션 ${opts.length}/${OP.slots}` + (opts.length ? ': ' + opts.map((o) => o.text).join(', ') : '') + (fus ? ` · 합성: ${fus.text}` : '')));
   const awk = item.awakenings || [];
   const names = awk.map((rec) => { const type = M.awakenTypes.find((t) => t.id === rec.type); return rec.type === 'special' && rec.detail ? rec.detail : type.name + (rec.detail ? `(${rec.detail})` : ''); });
   out.push(row('각성', awk.length ? `${num(awk.length)}회 (${names.join(', ')})` : '없음'));
