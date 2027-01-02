@@ -382,3 +382,4 @@
 @media (max-height: 700px) { .card-zoom .card-wrap { --cw: min(50vw, 176px); } }
 @media (max-height: 700px) { .card-table-wrap { padding-top: 8px; } .card-table { row-gap: 6px; } }
 @media (max-width: 350px) { .tc-name { font-size: 10px; letter-spacing: -0.06em; } }
+.card-sound { margin-top: 6px; } /* 카드 화면의 소리 스위치(모양은 대장간의 것과 같다) */

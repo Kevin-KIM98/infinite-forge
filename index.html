@@ -76,7 +76,7 @@
     </div>
 
     <label class="fx-less"><input type="checkbox" id="lessFx"><span>연출 줄이기 <small>망치질 없이 바로 결과 보기</small></span></label>
-    <label class="fx-less"><input type="checkbox" id="soundOn"><span>소리 <small>강화 효과음(불·망치·결과)</small></span></label>
+    <label class="fx-less"><input type="checkbox" id="soundOn"><span>소리 <small>효과음(강화·카드)</small></span></label>
 
     <details class="fold" id="tools" hidden>
       <summary>시험 도구 <small>(주소에 ?test=1 을 붙였을 때만 보입니다)</small></summary>
@@ -140,8 +140,9 @@
     </div>
     <p class="hint" id="cardHint" aria-live="polite"></p>
     <button class="ghost" id="drawAll" type="button">모두 열기</button>
+    <label class="fx-less card-sound"><input type="checkbox" id="soundOnCards"><span>소리 <small>카드 효과음 · 대장간의 소리 스위치와 같은 설정</small></span></label>
     <div class="card-tools" id="cardTools" hidden>
-      <p class="note">시험 도구: 큰 카드의 연출만 미리 봅니다. 카드는 줄지 않고 재료도 들어오지 않습니다.</p>
+      <p class="note">시험 도구: 큰 카드의 연출과 등급별 소리만 미리 봅니다. 카드는 줄지 않고 재료도 들어오지 않습니다.</p>
       <div class="chips" id="cardPreview"></div>
     </div>
 

@@ -60,7 +60,7 @@
     "hammer": { "_comment": "망치 그림의 크기(모루 칸 높이의 비율)와 각도(0 = 똑바로 섬, 음수 = 왼쪽으로 기움). handleX·faceX·faceY는 그림 안에서 손잡이 가운데와 때리는 면의 자리(0~1), along은 타격마다 장비의 어디를 치는지(장비 반지름의 비율)", "size": 0.5, "minPx": 140, "maxPx": 280, "upDeg": -40, "hitDeg": -88, "handleX": 0.48, "faceX": 0.02, "faceY": 0.09, "along": [0.3, -0.05, 0.14] }
   },
   "sound": {
-    "_comment": "강화 효과음(기획서 5-6). 소리 파일 없이 src/ui/sfx.js가 이 숫자로 소리를 만든다. volume = 전체 크기(0~1), lessGain = 연출 줄이기일 때의 배율, 나머지 gain은 소리별 크기, Hz는 음 높이. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
+    "_comment": "효과음(기획서 5-6 강화 효과음, card = 5-1-1 카드 소리). 소리 파일 없이 src/ui/sfx.js가 이 숫자로 소리를 만든다. volume = 전체 크기(0~1), lessGain = 연출 줄이기일 때의 배율, 나머지 gain은 소리별 크기, Hz는 음 높이. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
     "volume": 0.7, "lessGain": 0.6,
     "fire": { "gain": 0.5, "hushGain": 0.12 },
     "hit": { "gain": 0.36, "hz": [560, 620, 470], "ringSec": 0.55 },
@@ -73,7 +73,28 @@
     "stay": { "gain": 0.36, "sec": 0.9 },
     "down": { "gain": 0.34, "hz": [392, 311.1] },
     "destroy": { "gain": 0.42, "shards": 12 },
-    "awaken": { "gain": 0.14, "hz": [220, 277.2, 329.6, 440, 659.3], "sec": 2.2 }
+    "awaken": { "gain": 0.14, "hz": [220, 277.2, 329.6, 440, 659.3], "sec": 2.2 },
+    "card": {
+      "_comment": "카드 효과음(기획서 5-1-1 '소리'). deal = 카드가 놓이는 착 소리(landAt = 날아오는 시간 중 놓이는 때의 비율), hint = 빛나는 카드가 놓일 때의 반짝임, flip = 뒤집히는 휙 소리, chime = 앞면이 보일 때의 등급별 울림(hz = 차례로 나는 음들, gapSec = 음 사이, ringSec = 울리는 길이, gain = 그 등급의 배율, lowHz = 낮게 깔리는 음, sparkle = 반짝임 수), bless = 축복받은 재료의 반짝임. gain = 그 등급의 배율은 여러 음이 겹치는 높은 등급일수록 낮춰 두었다(겹치면 커지므로). waveFlipGain·waveChimeGain·waveChimeGrades = 모두 열기 때 뒤집히는 소리·울림의 배율과 울림을 내는 등급(여러 장이 겹쳐도 찢어지지 않게). 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
+      "deal": { "gain": 0.2, "hz": [1700, 2100, 1900], "landAt": 0.82 },
+      "hint": { "gain": 0.07, "sec": 0.5 },
+      "flip": { "gain": 0.22, "hz": [900, 3600], "sec": 0.13 },
+      "chime": {
+        "gain": 0.3, "gapSec": 0.075,
+        "grades": {
+          "common": { "hz": [330], "ringSec": 0.12, "gain": 0.85 },
+          "uncommon": { "hz": [659.3], "ringSec": 0.45, "gain": 0.95 },
+          "rare": { "hz": [784], "ringSec": 0.6, "gain": 1 },
+          "heroic": { "hz": [659.3, 987.8], "ringSec": 0.85, "gain": 0.75 },
+          "legendary": { "hz": [784, 987.8, 1318.5], "ringSec": 1.1, "gain": 0.7, "sparkle": 5 },
+          "mythic": { "hz": [523.3, 659.3, 784, 1046.5], "ringSec": 1.5, "gain": 0.65, "lowHz": 98, "sparkle": 8 }
+        }
+      },
+      "bless": { "gain": 0.12, "hz": [2093, 2637, 3136], "gapSec": 0.06, "ringSec": 0.5 },
+      "waveFlipGain": 0.5,
+      "waveChimeGain": 0.55,
+      "waveChimeGrades": ["heroic", "legendary", "mythic"]
+    }
   },
   "card": {
     "_comment": "카드 화면(기획서 5-1-1). table = 카드 펼치기: size = 한 번에 펼치는 장수, cols = 한 줄의 장수, hintGrades = 뒷면에서 아우라로 미리 보이는 등급(등급만 보이고 재료는 열어야 안다. 결과는 펼쳐질 때 이미 정해져 있으며 이 값들은 확률을 바꾸지 않는다), dealEveryMs·dealMs = 한 장씩 날아와 놓이는 간격·시간, liftMs = 열 때 떠오르는 시간, waveMs = 모두 열기의 장 사이 간격, hintSpinSec = 아우라가 한 바퀴 도는 시간. special = 앞면에서 오로라가 붙는 카드(등급 id 목록, blessed = 축복받은 재료도 포함). flipMs·flashMs·sparks = 뒤집힘·빛·불티. 크게 보기: chargeMs·shakeDeg·liftPct·discardMs·riseMs·specialHoldMs. aurora.kinds = 오로라의 띠 수와 색(등급별, blessed는 축복받은 재료). 시간은 ms.",

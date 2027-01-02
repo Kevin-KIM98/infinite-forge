@@ -1,17 +1,18 @@
 // 카드 화면(기획서 5-1-1). 등급·재료 확률은 data/cards.json과 src/logic/cards.js에서만 가져온다.
 // 카드는 10장씩 펼쳐 놓고 연다: 결과는 펼쳐지는 순간 검증 가능한 난수로 정해 기록·저장하고(src/logic/table.js),
 // 카드를 열 때 재료가 가방에 들어온다. 좋은 등급의 카드는 뒷면에서 아우라로 미리 보인다(등급만).
-// 연출은 겉모습일 뿐이다: 여는 순간 저장한 뒤에 보여 준다. 이 파일의 Math.random은 불티가 튀는 방향·크기 같은 잔떨림에만 쓴다.
+// 연출과 소리는 겉모습일 뿐이다: 여는 순간 저장한 뒤에 보여 주고 들려준다. 이 파일의 Math.random은 불티가 튀는 방향·크기 같은 잔떨림에만 쓴다.
 import { msUntilNextRefill, refillIndex } from '../logic/daily.js';
 import { tableOf, unopenedCount, waitingCount, dealCount, dealTable, openCard, openAll, validTable } from '../logic/table.js';
 import { recordCard } from '../logic/stats.js';
 import { cardContexts, cardLabels } from '../logic/record.js';
 import { blessedName } from '../logic/bless.js';
-import { cardAurora, cardHint } from '../logic/look.js';
-import { app, save, ensureToday, rollFor, logRolls, settings } from './store.js';
+import { cardAurora, cardHint, cardSound, bestCardSound } from '../logic/look.js';
+import { app, save, ensureToday, rollFor, logRolls, settings, saveSettings } from './store.js';
 import { IMG, loaded, METAL_COLOR, GRADE_COLOR, cardFrontUrl, materialIcon } from './art.js';
 import { fillGradeTable, fillItemChanceTable, blessNoteText, refillWords } from './tables.js';
 import { motionOff } from './fx.js';
+import { unlockSound, sfxCardDeal, sfxCardFlip, sfxCardOpen, sfxCardPreview, sfxMute } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -128,7 +129,7 @@ async function resetToBack() {
 
 /** 한 장 뽑기의 연출: (앞 카드 치우기 →) 떨리며 빛이 모임 → 뒤집히며 빛이 터짐 → 특수 카드면 오로라 */
 async function present(card) {
-  const el = $('card'), k = K(), off = fxOff();
+  const el = $('card'), k = K(), off = fxOff(), snd = cardSound(card, app.F.sound.card);
   await resetToBack();
   showFront(card);
   if (!off) {
@@ -142,7 +143,8 @@ async function present(card) {
     play(el, [{ transform: `${lift} scale(1.05)` }, { transform: 'scale(1.09)', offset: 0.5 }, { transform: 'none' }], { duration: k.flipMs, easing: 'ease-out' });
   }
   el.classList.add('flipped');
-  if (!off) await wait(k.flipMs * 0.45);
+  if (!off) { sfxCardFlip(snd.flipGain); await wait(k.flipMs * 0.45); }
+  sfxCardOpen(snd, settings.lessFx);
   burst(card);
   if (!off) await wait(k.flipMs * 0.55 + (cardAurora(card, k) ? k.specialHoldMs : 0));
 }
@@ -287,7 +289,11 @@ function renderTable() {
     box.replaceChildren(...table.map(buildCell));
     void box.offsetWidth;
     for (const c of box.children) c.classList.remove('no-tr');
-    if (freshDeal && !fxOff() && !$('screenCards').hidden) playDealIn();
+    if (freshDeal && !fxOff() && !$('screenCards').hidden) {
+      playDealIn();
+      const t = T(), hints = table.map((c, i) => ({ i, hint: cardHint(c, K()) })).filter((h) => h.hint).map((h) => ({ i: h.i, grade: h.hint.grade }));
+      sfxCardDeal(table.length, t.dealEveryMs / 1000, (t.dealMs * app.F.sound.card.deal.landAt) / 1000, hints); // 놓이는 때에 맞춘 소리
+    }
     freshDeal = false;
     return;
   }
@@ -318,20 +324,20 @@ function burstAt(cell, card) {
 }
 
 /** 한 자리가 열리는 연출: 살짝 떠올랐다가 뒤집히며 빛이 터진다. 저장은 이미 끝난 뒤다 */
-async function playOpen(i, card, delay = 0) {
+async function playOpen(i, card, delay = 0, wave = false) {
   const cell = cellOf(i);
   if (!cell) return;
   opening.add(i);
   try {
-    const off = fxOff(), k = K(), btn = cell.querySelector('.tc');
+    const off = fxOff(), k = K(), btn = cell.querySelector('.tc'), snd = cardSound(card, app.F.sound.card, wave);
     if (!off && delay) await wait(delay);
     fillFront(cell, card);
     cell.classList.remove('hint');
     if (!off) await play(btn, [{ transform: 'none' }, { transform: 'translateY(-7%) scale(1.07)' }], { duration: T().liftMs, easing: 'ease-out' });
-    if (!off) play(btn, [{ transform: 'translateY(-7%) scale(1.07)' }, { transform: 'scale(1.1)', offset: 0.5 }, { transform: 'none' }], { duration: k.flipMs, easing: 'ease-out' });
+    if (!off) { sfxCardFlip(snd.flipGain); play(btn, [{ transform: 'translateY(-7%) scale(1.07)' }, { transform: 'scale(1.1)', offset: 0.5 }, { transform: 'none' }], { duration: k.flipMs, easing: 'ease-out' }); }
     if (off) cell.classList.add('no-tr');
     cell.classList.add('open');
-    if (!off) { await wait(k.flipMs * 0.45); burstAt(cell, card); await wait(k.flipMs * 0.55); }
+    if (!off) { await wait(k.flipMs * 0.45); sfxCardOpen(snd); burstAt(cell, card); await wait(k.flipMs * 0.55); }
     cell.classList.remove('no-tr');
   } finally {
     opening.delete(i);
@@ -353,6 +359,7 @@ function onCellTap(i) {
   remember(card);
   opening.add(i);
   app.refresh();
+  if (fxOff()) sfxCardOpen(cardSound(card, app.F.sound.card), settings.lessFx); // 움직임 없이 바로 열릴 때도 소리는 난다
   playOpen(i, card).then(() => renderCards());
 }
 
@@ -391,7 +398,8 @@ function onMainButton() {
     save();
     for (const i of idx) { remember(table[i]); opening.add(i); }
     app.refresh();
-    Promise.all(idx.map((i, n) => playOpen(i, table[i], n * T().waveMs))).then(() => renderCards());
+    if (fxOff()) sfxCardOpen(bestCardSound(idx.map((i) => table[i]), app.C.grades.map((g) => g.id)), settings.lessFx); // 한꺼번에 열리면 가장 좋은 등급의 소리 한 번만
+    Promise.all(idx.map((i, n) => playOpen(i, table[i], n * T().waveMs, idx.length > 1))).then(() => renderCards());
   } else deal();
 }
 
@@ -495,6 +503,12 @@ export function initCards() {
   fillItemChanceTable($('itemTable'));
   $('blessNote').textContent = blessNoteText();
   $('drawAll').addEventListener('click', onMainButton);
+  // 소리: 브라우저는 누른 뒤에만 소리를 허락한다. 카드 메뉴나 카드 화면을 누르는 순간 소리 장치를 준비해 둔다
+  document.querySelector('.tabs [data-tab="cards"]')?.addEventListener('click', unlockSound);
+  $('screenCards').addEventListener('click', unlockSound, true);
+  const sw = $('soundOnCards'); // 대장간의 소리 스위치와 같은 설정이다
+  sw.checked = settings.sound;
+  sw.addEventListener('change', () => { settings.sound = sw.checked; saveSettings(); $('soundOn').checked = sw.checked; if (sw.checked) sfxCardPreview(); else sfxMute(); });
   $('cardZoom').addEventListener('click', closeZoom);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeZoom(); });
   // 다음 충전까지 남은 시간을 1초마다 고쳐 쓰고, 충전 시각이 되면 바로 충전한다(카드 화면을 보고 있을 때만)

@@ -188,3 +188,20 @@ export function cardHint(card, cardFx) {
   if (card.open || !kind || !cardFx.table.hintGrades.includes(card.grade)) return null;
   return { grade: card.grade, colors: kind.colors };
 }
+
+/**
+ * 카드를 열 때 낼 소리를 정한다(기획서 5-1-1 "소리"). 겉소리만 정하며 결과와 무관하다.
+ * wave = "모두 열기"로 여러 장이 차례로 열릴 때: 뒤집히는 소리는 작게, 울림은 좋은 등급만.
+ * 돌려주는 값: chime = 울림을 낼 등급(없으면 null), bless = 축복의 반짝임, flipGain·chimeGain = 뒤집히는 소리·울림의 배율
+ */
+export function cardSound(card, soundCard, wave = false) {
+  const quiet = wave && !soundCard.waveChimeGrades.includes(card.grade);
+  return { chime: quiet ? null : card.grade, bless: !!card.blessed, flipGain: wave ? soundCard.waveFlipGain : 1, chimeGain: wave ? soundCard.waveChimeGain : 1 };
+}
+
+/** 움직임 없이 여러 장이 한꺼번에 열릴 때: 가장 좋은 등급의 소리 한 번만. gradeIds = 낮은 등급부터의 차례 */
+export function bestCardSound(cards, gradeIds) {
+  if (!cards.length) return null;
+  const best = cards.reduce((a, c) => (gradeIds.indexOf(c.grade) > gradeIds.indexOf(a.grade) ? c : a));
+  return { chime: best.grade, bless: cards.some((c) => c.blessed), flipGain: 1, chimeGain: 1 };
+}

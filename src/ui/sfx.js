@@ -1,5 +1,5 @@
-// 강화 효과음(기획서 5-6 "강화 효과음"). 소리 파일 없이 Web Audio로 그때그때 만든다.
-// 숫자(크기·음 높이)는 data/effects.json의 sound에 있다. 소리는 겉으로 나는 것일 뿐이고 강화 결과·확률과 무관하다.
+// 효과음: 강화(기획서 5-6 "강화 효과음")와 카드(5-1-1 "소리"). 소리 파일 없이 Web Audio로 그때그때 만든다.
+// 숫자(크기·음 높이)는 data/effects.json의 sound에 있다. 소리는 겉으로 나는 것일 뿐이고 강화·카드의 결과·확률과 무관하다.
 // 이 파일의 Math.random은 소리의 잔떨림(금 가는 간격, 조각 소리의 높이)에만 쓴다.
 import { app, settings } from './store.js';
 
@@ -122,6 +122,47 @@ export const VOICES = {
     A.hz.forEach((hz) => [-4, 4].forEach((cents) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = cents; const og = c.createGain(); og.gain.value = A.gain; o.connect(og); og.connect(f); o.start(t); o.stop(t + sec + 0.05); }));
     for (let i = 0; i < 8; i++) tone(c, out, t + 0.25 + i * 0.09 * k, { f0: A.hz[i % A.hz.length] * 4, sec: 0.5, gain: A.gain * 1.1 });
   },
+
+  // ── 카드(기획서 5-1-1 "소리") ──
+  /** 카드 한 장이 자리에 놓이는 착 소리: 짧은 잡음 + 낮은 툭 */
+  cardDeal(c, out, t, S, i = 0) {
+    const D = S.card.deal;
+    noise(c, out, t, { sec: 0.045, gain: D.gain, f0: D.hz[i % D.hz.length], q: 1.2, attack: 0.001 });
+    tone(c, out, t, { f0: 210, f1: 120, sec: 0.055, gain: D.gain * 0.7, attack: 0.001 });
+  },
+  /** 빛나는 카드가 놓일 때의 작은 반짝임: 그 등급 울림의 가장 높은 음을 한 옥타브 위에서 살짝 */
+  cardHint(c, out, t, S, grade) {
+    const H = S.card.hint, G = S.card.chime.grades[grade];
+    if (!G) return;
+    const f = G.hz[G.hz.length - 1] * 2;
+    tone(c, out, t, { f0: f, sec: H.sec, gain: H.gain });
+    tone(c, out, t + 0.07, { f0: f * 1.5, sec: H.sec * 0.8, gain: H.gain * 0.6 });
+  },
+  /** 카드가 뒤집히는 휙 소리: 잡음의 높이가 쓸려 올라간다 */
+  cardFlip(c, out, t, S, k = 1) {
+    const P = S.card.flip;
+    noise(c, out, t, { sec: P.sec, gain: P.gain * k, f0: P.hz[0], f1: P.hz[1], q: 0.7, attack: P.sec * 0.45 });
+  },
+  /** 앞면이 보이는 순간의 등급별 울림: 등급이 높을수록 음이 많고 길다 */
+  cardChime(c, out, t, S, grade, k = 1) {
+    const Q = S.card.chime, G = Q.grades[grade];
+    if (!G) return;
+    const g = Q.gain * G.gain * k;
+    G.hz.forEach((f, i) => {
+      const at = t + i * Q.gapSec;
+      tone(c, out, at, { f0: f, sec: G.ringSec, gain: g });
+      tone(c, out, at, { f0: f * 2.01, sec: G.ringSec * 0.5, gain: g * 0.3 });
+      tone(c, out, at, { f0: f * 3.02, sec: G.ringSec * 0.25, gain: g * 0.1 });
+    });
+    if (G.hz.length > 1) noise(c, out, t, { sec: G.ringSec * 0.4, gain: g * 0.3, type: 'highpass', f0: 6000 }); // 반짝이는 숨
+    if (G.lowHz) tone(c, out, t, { f0: G.lowHz * 1.5, f1: G.lowHz, sec: G.ringSec * 0.8, gain: g * 1.5, type: 'triangle', attack: 0.02 }); // 폰 스피커도 낼 수 있게 배음이 있는 파형
+    for (let i = 0; i < (G.sparkle || 0); i++) tone(c, out, t + 0.12 + i * 0.07, { f0: rnd(2400, 4600), sec: 0.2, gain: g * 0.35 });
+  },
+  /** 축복받은 재료: 높게 반짝이며 올라간다 */
+  cardBless(c, out, t, S, k = 1) {
+    const B = S.card.bless;
+    B.hz.forEach((f, i) => tone(c, out, t + i * B.gapSec, { f0: f, sec: B.ringSec, gain: B.gain * k }));
+  },
 };
 
 // ── 게임에서 부르는 것 ──
@@ -186,6 +227,41 @@ export function sfxResult({ outcome, awaken, morph, less }) {
   if (awaken) VOICES.awaken(ac, out, t + 0.1, S, k);
   note(outcome + (morph ? '+morph' : '') + (awaken ? '+awaken' : ''));
 }
+// ── 카드 화면에서 부르는 것(기획서 5-1-1 "소리") ──
+/** 그때그때 쓰고 버리는 출구(크기 k). sec초 뒤(소리가 끝난 뒤)에 끊는다 */
+function outlet(k, sec) {
+  const out = ac.createGain();
+  out.gain.value = k;
+  out.connect(master);
+  setTimeout(() => { try { out.disconnect(); } catch { /* 이미 끊김 */ } }, sec * 1000);
+  return out;
+}
+/** 새 묶음이 펼쳐질 때: count장이 everySec 간격으로 날아와 landSec 뒤에 놓인다. hints = [{ i, grade }] 빛나는 카드의 자리 */
+export function sfxCardDeal(count, everySec, landSec, hints = []) {
+  if (!live()) return;
+  const S = cfg(), t = ac.currentTime + 0.01, out = outlet(1, (count * everySec + landSec + 1.5));
+  for (let i = 0; i < count; i++) VOICES.cardDeal(ac, out, t + i * everySec + landSec, S, i);
+  for (const h of hints) VOICES.cardHint(ac, out, t + h.i * everySec + landSec + 0.04, S, h.grade);
+  note('cardDeal' + count + (hints.length ? '+hint' + hints.length : ''));
+}
+/** 카드가 뒤집히기 시작할 때. gain = 배율(모두 열기는 작게) */
+export function sfxCardFlip(gain = 1) {
+  if (!live()) return;
+  VOICES.cardFlip(ac, outlet(1, 0.8), ac.currentTime, cfg(), gain);
+  note('cardFlip');
+}
+/** 앞면이 보이는 순간. what = src/logic/look.js의 cardSound·bestCardSound가 정한 것, less = 효과 줄이기(작게) */
+export function sfxCardOpen(what, less = false) {
+  if (!live() || !what || (!what.chime && !what.bless)) return; // 모두 열기의 보통 카드는 뒤집히는 소리뿐이다
+  const S = cfg(), t = ac.currentTime + 0.005, out = outlet(less ? S.lessGain : 1, 3.2);
+  const k = what.chimeGain ?? 1; // 모두 열기에서는 여러 장이 겹치므로 작게
+  if (what.chime) VOICES.cardChime(ac, out, t, S, what.chime, k);
+  if (what.bless) VOICES.cardBless(ac, out, t + (what.chime ? 0.09 : 0), S, k);
+  note('card:' + (what.chime || '-') + (what.bless ? '+bless' : ''));
+}
+/** 카드 화면의 소리 스위치를 켰을 때 들려주는 짧은 소리 */
+export function sfxCardPreview() { if (unlockSound()) { VOICES.cardChime(ac, master, ac.currentTime + 0.02, cfg(), 'rare'); note('cardPreview'); } }
+
 /** 소리 스위치를 켰을 때 들려주는 짧은 소리 */
 export function sfxPreview() { if (unlockSound()) { VOICES.hit(ac, master, ac.currentTime + 0.02, cfg(), 0, 0.6); note('preview'); } }
 /** 소리 스위치를 껐을 때: 나고 있던 소리를 바로 멈춘다 */

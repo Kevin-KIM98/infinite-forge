@@ -11,7 +11,7 @@ import { dayIndex, dayLabel, msUntilNextDay, refreshCards, refillMinutes, refill
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems, discardItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint, cardSound, bestCardSound } from '../src/logic/look.js';
 import { tableOf, unopenedCount, waitingCount, dealCount, dealTable, openCard, openAll, validTable } from '../src/logic/table.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, optionTag, blessTag, cardLabels, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
@@ -1330,6 +1330,37 @@ console.log('\n[장비 폐기] 그 장비만 없어지고, 재료·묘지·기�
   check('저장했다 불러와도 폐기한 장비는 없다', back.items.length === 1 && back.items[0].id === a.id && back.anvilId === a.id);
   discardItem(st, a.id);
   check('마지막 장비까지 폐기할 수 있다', st.items.length === 0 && st.anvilId === null);
+}
+
+{
+  console.log('\n[카드 소리] 겉소리만 정한다 — 결과·확률과 무관 (기획서 5-1-1 "소리", v0.29)');
+  const F = load('effects.json'), C = load('cards.json'), E = load('enhance.json'), M = load('metals.json');
+  const SC = F.sound.card, ids = C.grades.map((g) => g.id), Q = SC.chime;
+  const hzOk = (l) => l.every((v) => v >= 30 && v <= 8000), g01 = (v) => v > 0 && v <= 1;
+  check('카드 소리 데이터: 크기는 0보다 크고 1 이하, 음 높이는 사람이 듣는 범위, 시간은 0보다 크다',
+    [SC.deal.gain, SC.hint.gain, SC.flip.gain, Q.gain, SC.bless.gain, SC.waveFlipGain, SC.waveChimeGain].every(g01) && hzOk(SC.deal.hz) && hzOk(SC.flip.hz) && hzOk(SC.bless.hz)
+    && SC.deal.landAt > 0 && SC.deal.landAt <= 1 && SC.hint.sec > 0 && SC.flip.sec > 0 && Q.gapSec > 0 && SC.bless.gapSec > 0 && SC.bless.ringSec > 0);
+  check('등급마다 울림이 있다(카드 등급 6개 전부, 그 밖의 이름은 없음)', ids.every((id) => Q.grades[id] && hzOk(Q.grades[id].hz) && Q.grades[id].ringSec > 0 && g01(Q.grades[id].gain)) && Object.keys(Q.grades).every((id) => ids.includes(id)));
+  const size = (G) => G.hz.length * 10 + G.ringSec;
+  check('등급이 높을수록 울림이 길고 음이 많다(낮은 등급이 더 화려하지 않다)', ids.every((id, i) => i === 0 || (Q.grades[id].ringSec >= Q.grades[ids[i - 1]].ringSec && Q.grades[id].hz.length >= Q.grades[ids[i - 1]].hz.length && size(Q.grades[id]) > size(Q.grades[ids[i - 1]]))),
+    ids.map((id) => `${Q.grades[id].hz.length}음 ${Q.grades[id].ringSec}초`).join(' · '));
+  check('가장 큰 울림도 강화 성공 소리보다 크지 않다', Math.max(...ids.map((id) => Q.gain * Q.grades[id].gain)) <= F.sound.success.gain, `${Math.max(...ids.map((id) => Q.gain * Q.grades[id].gain))} ≤ ${F.sound.success.gain}`);
+  check('모두 열기에서 울림을 내는 등급은 실제 카드 등급이고, 뒷면에서 빛나는 등급과 같다', SC.waveChimeGrades.every((id) => ids.includes(id)) && JSON.stringify(SC.waveChimeGrades) === JSON.stringify(F.card.table.hintGrades));
+  const card = (grade, blessed = false) => ({ grade, item: C.grades.find((g) => g.id === grade).pool[0].item, qty: 1, blessed, open: true });
+  check('한 장 열기: 어느 등급이든 제 등급의 울림, 뒤집히는 소리는 제 크기', ids.every((id) => { const s = cardSound(card(id), SC); return s.chime === id && s.bless === false && s.flipGain === 1 && s.chimeGain === 1; }));
+  check('축복받은 재료: 반짝임이 더해진다(등급 울림은 그대로)', ids.every((id) => { const s = cardSound(card(id, true), SC); return s.chime === id && s.bless === true; }));
+  check('모두 열기: 뒤집히는 소리는 작게, 울림은 좋은 등급만 조금 작게', SC.waveFlipGain < 1 && SC.waveChimeGain < 1 && ids.every((id) => { const s = cardSound(card(id), SC, true); return s.flipGain === SC.waveFlipGain && s.chimeGain === SC.waveChimeGain && s.chime === (SC.waveChimeGrades.includes(id) ? id : null); }));
+  check('모두 열기에서도 축복받은 재료의 반짝임은 난다', cardSound(card('common', true), SC, true).bless === true && cardSound(card('common', true), SC, true).chime === null);
+  const mix = [card('common'), card('rare'), card('heroic'), card('uncommon', true), card('common')];
+  check('한꺼번에 열릴 때: 가장 좋은 등급의 소리 한 번(축복이 하나라도 있으면 반짝임)', JSON.stringify(bestCardSound(mix, ids)) === JSON.stringify({ chime: 'heroic', bless: true, flipGain: 1, chimeGain: 1 })
+    && bestCardSound([card('common'), card('common')], ids).chime === 'common' && bestCardSound([card('common')], ids).bless === false && bestCardSound([card('mythic'), card('legendary')], ids).chime === 'mythic' && bestCardSound([], ids) === null);
+  const c0 = card('legendary', true), snap = JSON.stringify(c0);
+  cardSound(c0, SC); cardSound(c0, SC, true); bestCardSound([c0], ids);
+  check('소리를 정하는 함수는 카드를 바꾸지 않는다', JSON.stringify(c0) === snap);
+  // 소리 데이터는 판정에 쓰이지 않는다: 카드 판정 함수는 cards.json과 bless.json만 받고, 그날의 확률표 지문도 effects.json을 넣지 않는다
+  const B = load('bless.json'), before = JSON.stringify(drawCard(C, 123456, 654321, B, 50000)), tag = dataTag({ E, M, C });
+  const F2 = JSON.parse(JSON.stringify(F)); F2.sound.card.chime.gain = 0.9; F2.sound.card.waveChimeGrades = [];
+  check('소리 숫자를 바꿔도 카드 결과와 확률표 지문은 같다', JSON.stringify(drawCard(C, 123456, 654321, B, 50000)) === before && dataTag({ E, M, C }) === tag && cardSound(card('mythic'), F2.sound.card, true).chime === null);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

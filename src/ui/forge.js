@@ -464,7 +464,7 @@ export function initForge() {
   $('lessFx').checked = settings.lessFx;
   $('lessFx').addEventListener('change', (e) => { settings.lessFx = e.target.checked; saveSettings(); });
   $('soundOn').checked = settings.sound;
-  $('soundOn').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); if (settings.sound) sfxPreview(); else sfxMute(); }); // 켜면 망치 소리 한 번
+  $('soundOn').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); $('soundOnCards').checked = settings.sound; if (settings.sound) sfxPreview(); else sfxMute(); }); // 켜면 망치 소리 한 번. 카드 화면의 스위치도 같이 바뀐다
   // 모루 칸의 "정보" 버튼: 아래에 있는 모습·장비 정보를 펼쳐서 보여 준다
   $('infoBtn').addEventListener('click', (e) => {
     e.stopPropagation();
