@@ -11,7 +11,7 @@
 | fx_hammer | 강화 연출에서 내 장비를 내려치는 망치(배경 투명) | assets/img/fx_hammer.webp | 223×560 | 완료(2027-01-01) — 없으면 도형 망치 |
 | item_sword | 검(배경 투명) | assets/img/item_sword.webp | 158×720 | 완료(2027-01-01) — 금속 5종은 색조 필터로 구분 |
 | item_spear / bow / staff | 창·활·지팡이(배경 투명) | assets/img/item_*.webp | 긴 쪽 720 | 완료(2027-01-01) |
-| item_helmet / armor / gloves / boots | 투구·갑옷·장갑·신발(배경 투명) | assets/img/item_*.webp | 긴 쪽 480 | 완료(2027-01-01) |
+| item_helmet / armor / gloves / boots | 투구·갑옷·장갑·신발(배경 투명) | assets/img/item_*.webp | 긴 쪽 480 | 완료(2027-01-01) · 갑옷 4부위는 지금 숨김(기획서 v0.25) — 그림은 지우지 않고 그대로 둠 |
 | item_금속별 | 금속 5종 전용 장비 이미지 | - | - | 필요(지금은 색조 필터) |
 | icon_stone | 강화석 아이콘 | - | 128×128 | 필요 — 지금은 하늘색 마름모 자리표시 |
 | item_sword_f1 / f2 / f3 | 검의 형태 3단계(+10 단련 · +20 명장 · +30 전설, 배경 투명) | assets/img/item_sword_f*.webp | 높이 720 | 완료(2027-01-01) — 금속 5종은 색조 필터로 구분 |

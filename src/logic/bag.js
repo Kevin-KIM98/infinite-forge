@@ -63,11 +63,24 @@ export function canCraft(bag, metalId, metalCfg) {
  * lookRoll(0~999,999) = 이 장비의 모양 번호. 강화 장식 조합을 정하며 능력치·확률과는 무관하다.
  * blessedWant = 넣을 축복받은 금속 수(null이면 가진 만큼). 넣은 수는 item.bless.metal에 남는다(등급 점수 — 기획서 5-9).
  */
+/** 지금 쓰는 부위(숨김 표시가 없는 것). 만들기 화면과 설명 글이 쓴다(기획서 5-2) */
+export const openParts = (equipCfg) => equipCfg.parts.filter((p) => !p.hidden);
+
+/** 숨긴 부위인가. 모르는 부위는 숨김이 아니다(예전 저장을 가리지 않는다) */
+export function isHiddenPart(equipCfg, partId) {
+  const p = equipCfg.parts.find((x) => x.id === partId);
+  return !!(p && p.hidden);
+}
+
+/** 화면에 보일 장비. 숨긴 부위의 장비는 저장에는 남지만 보이지 않는다(숨김 표시를 떼면 돌아온다) */
+export const shownItems = (state, equipCfg) => state.items.filter((it) => !isHiddenPart(equipCfg, it.part));
+
 export function craft(state, metalId, partId, metalCfg, equipCfg, dayIdx = null, lookRoll = null, blessedWant = null) {
   const metal = metalCfg.metals.find((m) => m.id === metalId);
   const part = equipCfg.parts.find((p) => p.id === partId);
   if (!metal) throw new Error('알 수 없는 금속: ' + metalId);
   if (!part) throw new Error('알 수 없는 부위: ' + partId);
+  if (part.hidden) throw new Error(`${part.name}은(는) 지금 만들 수 없습니다`); // 숨긴 부위(기획서 5-2)
   const plan = craftPlan(state.bag, metalId, metalCfg, blessedWant);
   if (!plan.ok) throw new Error(`${metal.name}이(가) 부족합니다`);
   if (plan.normal) addMaterial(state.bag, metalId, -plan.normal);
@@ -102,9 +115,12 @@ export function buryItem(state, item, dayIdx = null, stat = null) {
   return grave;
 }
 
-/** 묘지 요약과 정렬된 목록. order = 'new'(최신순) | 'level'(단계 높은 순, 같으면 최신순) */
-export function graveView(state, order = 'new') {
-  const list = state.graveyard.map((g, i) => ({ g, i }));
+/**
+ * 묘지 요약과 정렬된 목록. order = 'new'(최신순) | 'level'(단계 높은 순, 같으면 최신순)
+ * equipCfg를 주면 숨긴 부위의 기록은 뺀다(저장에는 남는다).
+ */
+export function graveView(state, order = 'new', equipCfg = null) {
+  const list = state.graveyard.map((g, i) => ({ g, i })).filter((x) => !(equipCfg && isHiddenPart(equipCfg, x.g.part)));
   list.sort((a, b) => (order === 'level' ? b.g.level - a.g.level : 0) || b.i - a.i);
   return { count: list.length, best: list.reduce((m, x) => Math.max(m, x.g.level), 0), list: list.map((x) => x.g) };
 }

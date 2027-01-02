@@ -5,6 +5,7 @@ import { isBlessedId, baseId, blessChance } from '../logic/bless.js';
 import { STONE, materialGrades } from '../logic/bag.js';
 import { elementOfRune } from '../logic/element.js';
 import { app } from './store.js';
+import { slotWords } from './tables.js';
 
 const num = (n) => n.toLocaleString('ko-KR');
 
@@ -24,7 +25,7 @@ export function usageLines(fullId) {
   const def = E.items[id] ? itemEffect(fullId, E, B) : null; // 축복받은 것이면 축복받은 효과(기획서 5-9)
   const element = elementOfRune(id, EL);
   if (metal) {
-    out.push(`쓰임: 장비를 만드는 금속입니다. 같은 금속 ${num(M.craftCost)}개로 무기나 갑옷 1개를 만듭니다.`);
+    out.push(`쓰임: 장비를 만드는 금속입니다. 같은 금속 ${num(M.craftCost)}개로 ${slotWords('or')} 1개를 만듭니다.`);
     out.push(`이 금속으로 만든 장비: 기본 능력치 ${num(metal.baseStat)} · 강화에 성공할 때 각성 확률 ${formatPpm(metal.awakenPpm)}`);
     out.push('쓰는 곳: 가방 화면의 "장비 만들기"');
   } else if (id === STONE) {

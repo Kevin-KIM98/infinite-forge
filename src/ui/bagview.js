@@ -1,5 +1,5 @@
 // 가방 화면: 가진 장비, 묘지(파괴된 장비 기록), 장비 만들기, 재료 목록. 제작 비용·능력치는 data와 src/logic에서 가져온다.
-import { countOf, canCraft, craft, craftPlan, materialGrades, graveView } from '../logic/bag.js';
+import { countOf, canCraft, craft, craftPlan, materialGrades, graveView, openParts, shownItems } from '../logic/bag.js';
 import { blessedId, isBlessedId, baseId, blessedName, blessOf, fullyBlessed } from '../logic/bless.js';
 import { dayLabel } from '../logic/daily.js';
 import { lookOf } from '../logic/look.js';
@@ -31,9 +31,10 @@ function thumb(partId, metalId, partName, look = null) {
 
 function renderItems() {
   const { state } = app;
-  $('itemCount').textContent = state.items.length ? `${state.items.length}개` : '';
-  $('itemEmpty').hidden = state.items.length > 0;
-  $('itemList').replaceChildren(...state.items.map((it) => {
+  const items = shownItems(state, app.Q); // 숨긴 부위(갑옷류)의 장비는 보이지 않는다(기획서 5-2)
+  $('itemCount').textContent = items.length ? `${items.length}개` : '';
+  $('itemEmpty').hidden = items.length > 0;
+  $('itemList').replaceChildren(...items.map((it) => {
     const li = document.createElement('li');
     const part = app.Q.parts.find((p) => p.id === it.part);
     const text = document.createElement('span');
@@ -93,7 +94,7 @@ function graveLines(g, part) {
 
 function renderGraves() {
   const { state, E, M, Q } = app;
-  const v = graveView(state, graveOrder);
+  const v = graveView(state, graveOrder, Q);
   $('graveSummary').textContent = v.count ? `묘지 · 파괴된 장비 ${num(v.count)}개 · 가장 높았던 것 +${num(v.best)}` : '묘지 · 아직 파괴된 장비가 없습니다';
   $('graveNote').textContent = v.count
     ? '파괴된 장비의 마지막 모습과 기록입니다. 줄을 누르면 자세히 보입니다.'
@@ -134,7 +135,8 @@ function renderGraves() {
 function renderCraft() {
   const { M, Q, E, state } = app;
   pick.metal ||= (M.metals.find((m) => canCraft(state.bag, m.id, M)) || M.metals[0]).id;
-  pick.part ||= Q.parts[0].id;
+  const parts = openParts(Q); // 지금 만들 수 있는 부위(숨긴 부위 제외)
+  if (!parts.some((p) => p.id === pick.part)) pick.part = parts[0].id;
   $('craftCostNote').textContent = `(${M.craftCost}개 필요)`;
 
   $('craftMetals').replaceChildren(...M.metals.map((m) => {
@@ -177,7 +179,7 @@ function renderCraft() {
     }));
   }
 
-  $('craftParts').replaceChildren(...Q.parts.map((p) => {
+  $('craftParts').replaceChildren(...parts.map((p) => {
     const b = document.createElement('button');
     b.type = 'button';
     const label = document.createElement('span');
@@ -255,7 +257,7 @@ async function onCraft() {
     // 모양 번호: 빛 색과 광륜 모양을 정한다(겉모습만). 검증 가능한 난수로 뽑아 기록에 남긴다.
     const item = craft(state, pick.metal, pick.part, app.M, app.Q, today(), await rollLook(), pick.blessed);
     pick.blessed = null;
-    if (state.anvilId == null) state.anvilId = item.id;
+    if (!shownItems(state, app.Q).some((it) => it.id === state.anvilId)) state.anvilId = item.id; // 모루가 비었거나 숨긴 장비가 올라 있으면 새 장비를 올린다
     save();
     notice = `${itemTitle(item)}을(를) 만들었습니다.` + (state.anvilId === item.id ? ' 모루에 올려 두었습니다.' : '');
   } catch (err) {

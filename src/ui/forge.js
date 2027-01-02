@@ -6,7 +6,7 @@ import { metalOf, rollAwaken, specialGroup } from '../logic/awaken.js';
 import { rankOf, rankedStat } from '../logic/rank.js';
 import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
-import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
+import { STONE, countOf, addMaterial, buryItem, shownItems } from '../logic/bag.js';
 import { rangeOf } from '../logic/record.js';
 import { fullyBlessed, blessCount, blessOf, blessedId, isBlessedId, blessedName } from '../logic/bless.js';
 import { formOf, lookOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel } from '../logic/look.js';
@@ -38,7 +38,7 @@ let awakenShownFor = null; // 각성 알림 띠를 띄운 장비(다른 장비�
 let lockUntil = 0;
 
 export const partOf = (item) => app.Q.parts.find((p) => p.id === item.part);
-export const anvilItem = () => app.state.items.find((it) => it.id === app.state.anvilId) || null;
+export const anvilItem = () => shownItems(app.state, app.Q).find((it) => it.id === app.state.anvilId) || null; // 숨긴 부위의 장비는 모루에 없는 것으로 본다(기획서 5-2)
 
 export function fmtStat(x) {
   if (!Number.isFinite(x)) return '셀 수 없이 큼';
@@ -138,7 +138,7 @@ export function renderForge() {
     drawBar($('probBar'), { success: 0, stay: 0, down: 0, destroy: 0 });
     btn.disabled = busy;
     $('enhanceMain').textContent = '가방에서 장비 고르기';
-    $('enhanceSub').textContent = app.state.items.length ? '가진 장비를 모루에 올립니다' : '금속 5개로 장비를 만들 수 있습니다';
+    $('enhanceSub').textContent = shownItems(app.state, app.Q).length ? '가진 장비를 모루에 올립니다' : '금속 5개로 장비를 만들 수 있습니다';
     $('decoFold').hidden = true;
     $('infoBtn').hidden = true;
     setAmbient(null);

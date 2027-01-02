@@ -2,12 +2,24 @@
 // 숫자는 전부 data/*.json과 src/logic 함수에서 가져온다.
 import { PPM, baseProbs, formatPpm } from '../logic/enhance.js';
 import { itemChances, blessedChances } from '../logic/cards.js';
-import { STONE, materialGrades } from '../logic/bag.js';
+import { STONE, materialGrades, openParts } from '../logic/bag.js';
 import { blessedId } from '../logic/bless.js';
 import { optionSum, valueChances } from '../logic/option.js';
 import { app } from './store.js';
 import { GRADE_COLOR } from './art.js';
 import { effectText } from './items.js';
+
+const hasSlot = (slot) => openParts(app.Q).some((p) => p.slot === slot);
+
+/**
+ * 지금 만들 수 있는 장비 종류를 글로(숨긴 부위는 빼고 데이터에서 읽는다, 기획서 5-2).
+ * 'and' → "무기와 갑옷을" / "무기를", 'or' → "무기나 갑옷" / "무기"
+ */
+export function slotWords(kind) {
+  const w = hasSlot('weapon'), a = hasSlot('armor');
+  if (kind === 'and') return w && a ? '무기와 갑옷을' : a ? '갑옷을' : '무기를';
+  return w && a ? '무기나 갑옷' : a ? '갑옷' : '무기';
+}
 
 const num = (n) => n.toLocaleString('ko-KR');
 export const TABLE_LEVELS = [0, 3, 5, 7, 10, 12, 15, 20, 25, 30, 40, 50, 56, 100, 1000, 9999]; // 강화 확률표에 보여 줄 단계
@@ -45,7 +57,7 @@ export function fillAwakenTypeList(list) {
   const total = M.awakenTypes.reduce((a, t) => a + t.weight, 0);
   const top = M.metals[M.metals.length - 1].name;
   const effect = {
-    special: `무기: ${M.specials.weapon.join('·')} / 갑옷: ${M.specials.armor.join('·')} 중 하나(같은 확률)`,
+    special: [hasSlot('weapon') && `무기: ${M.specials.weapon.join('·')}`, hasSlot('armor') && `갑옷: ${M.specials.armor.join('·')}`].filter(Boolean).join(' / ') + ' 중 하나(같은 확률)', // 숨긴 부위(기획서 5-2)의 것은 적지 않는다
     tier_up: `금속이 한 단계 위로 바뀝니다. ${top}이면 "초월"(기본 능력치 ${M.transcendMultiplier}배)`,
     ancient: `기본 능력치 ${M.ancientMultiplier}배(여러 번 겹칩니다)`,
     mythic_mark: `단계당 강화 배율 ${E.statMultiplierPerLevel} → ${M.mythicMarkMultiplierPerLevel} (1회만, 다시 나오면 고대의 힘으로 대체)`,

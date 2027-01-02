@@ -8,7 +8,7 @@ import { rollAwaken, applyAwaken, itemStat, awakenTypeOf } from '../src/logic/aw
 import { newSeed, commitOf, fairRoll, verifyLog } from '../src/logic/fair.js';
 import { previewAttempt, attemptEnhance, canAddItem, canUseBlessedStone, awakenPpmFor } from '../src/logic/attempt.js';
 import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/daily.js';
-import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView } from '../src/logic/bag.js';
+import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
 import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate } from '../src/logic/look.js';
@@ -267,7 +267,8 @@ console.log('\n[9] 가방·카드 받기·제작·저장');
   check('금속이 모자라면 만들 수 없다', !canCraft(st.bag, 'steel', M) && canCraft(st.bag, 'iron', M));
   let refused = false; try { craft(st, 'steel', 'sword', M, Q); } catch { refused = true; }
   check('모자란 금속으로 제작하면 거부, 재료 그대로', refused && countOf(st.bag, 'steel') === M.craftCost - 1 && st.items.length === 0);
-  const it = craft(st, 'iron', 'helmet', M, Q, 123);
+  const QA = { ...Q, parts: Q.parts.map((p) => ({ ...p, hidden: false })) }; // 숨김 표시를 뗀 데이터(갑옷을 다시 켰을 때)
+  const it = craft(st, 'iron', 'helmet', M, QA, 123);
   check(`제작하면 금속 ${M.craftCost}개가 줄고 장비가 생긴다`, countOf(st.bag, 'iron') === 2 && st.items.length === 1
     && it.level === 0 && it.metal === 'iron' && it.part === 'helmet' && it.slot === 'armor');
   check('새 장비의 능력치 = 금속 기본값', itemStat(it, M, E) === M.metals[0].baseStat);
@@ -1140,6 +1141,32 @@ console.log('\n[축복받은 강화 재료] 강화석·강화 아이템의 축�
   check('확률표: 재료 17가지 모두 "그중 축복" 값이 있고 나올 확률의 10%다', Object.keys(ti).length > 0 && Object.entries(ti).every(([k, v]) => v > 0 && Math.abs(tb[k] - v * B.chancePpm / PPM) < 1e-6));
   { const g = C.grades.find((x) => x.pool.some((e) => e.item === 'ward_charm')); let got = null; for (let gr = 0; gr < PPM && !got; gr += 1000) for (let ir = 0; ir < PPM && !got; ir += 5000) { const c = drawCard(C, gr, ir, B, 0); if (c.item === 'ward_charm') got = c; }
     check('카드: 강화 아이템도 축복받아 나온다(보호 부적)', !!g && !!got && got.blessed === true); }
+}
+
+console.log('\n[갑옷 숨김] 갑옷 4부위는 가려 두되 지우지 않는다(기획서 5-2, v0.25)');
+{
+  const armorIds = ['helmet', 'armor', 'gloves', 'boots'];
+  const QA = { ...Q, parts: Q.parts.map((p) => { const { hidden, ...rest } = p; return rest; }) }; // 숨김 표시를 뗀 데이터
+  check('데이터: 갑옷 4부위에만 숨김 표시가 있고, 부위 8개는 그대로 남아 있다', Q.parts.length === 8 && Q.parts.filter((p) => p.hidden).map((p) => p.id).join() === armorIds.join() && Q.parts.filter((p) => p.slot === 'armor').every((p) => p.hidden === true) && Q.parts.filter((p) => p.slot === 'weapon').every((p) => !p.hidden));
+  check('지금 만들 수 있는 부위는 무기 4종이다', openParts(Q).map((p) => p.id).join() === 'sword,spear,bow,staff' && armorIds.every((id) => isHiddenPart(Q, id)) && !isHiddenPart(Q, 'sword') && !isHiddenPart(Q, '모르는부위'));
+  const st = newState(); addMaterial(st.bag, 'iron', 20);
+  let blocked = 0; for (const id of armorIds) { try { craft(st, 'iron', id, M, Q, 1); } catch (e) { if (e.message.includes('지금 만들 수 없습니다')) blocked++; } }
+  check('숨긴 부위는 만들 수 없고, 막혔을 때 금속이 줄지 않는다', blocked === 4 && countOf(st.bag, 'iron') === 20 && st.items.length === 0);
+  const sword = craft(st, 'iron', 'sword', M, Q, 1);
+  check('무기는 전과 같이 만들어진다', sword.part === 'sword' && sword.slot === 'weapon' && countOf(st.bag, 'iron') === 15);
+  // 이미 만든 갑옷: 저장에는 남고 화면 목록에서만 빠진다
+  const helmet = { id: st.nextId++, slot: 'armor', part: 'helmet', metal: 'steel', level: 7, look: 5 };
+  st.items.push(helmet); st.anvilId = helmet.id;
+  check('이미 만든 갑옷은 보이는 목록에서 빠지지만 저장에는 남는다', shownItems(st, Q).length === 1 && shownItems(st, Q)[0].id === sword.id && st.items.length === 2);
+  const back = parse(serialize(st));
+  check('저장했다 불러와도 갑옷과 모루 표시가 그대로 남는다(지우지 않음)', back.items.length === 2 && back.items.some((x) => x.part === 'helmet' && x.level === 7) && back.anvilId === helmet.id);
+  check('숨김 표시를 떼면 갑옷이 다시 보이고 만들 수 있다', shownItems(back, QA).length === 2 && openParts(QA).length === 8 && craft(back, 'iron', 'boots', M, QA, 2).part === 'boots');
+  // 묘지
+  const gs = newState();
+  buryItem(gs, { id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 15 }, 10); buryItem(gs, { id: 2, slot: 'armor', part: 'armor', metal: 'iron', level: 30 }, 11);
+  const gv = graveView(gs, 'new', Q), gAll = graveView(gs, 'new'), gBack = graveView(gs, 'level', QA);
+  check('묘지: 숨긴 부위의 기록은 빠지고(요약도 무기만), 저장에는 남아 숨김을 떼면 돌아온다', gv.count === 1 && gv.best === 15 && gv.list[0].part === 'sword' && gAll.count === 2 && gBack.count === 2 && gBack.best === 30 && gs.graveyard.length === 2);
+  check('숨김은 확률과 무관하다: 갑옷의 강화 확률·각성 판정 코드는 그대로다', JSON.stringify(previewAttempt({ ...helmet }, E, M)) === JSON.stringify(previewAttempt({ ...helmet, slot: 'weapon', part: 'sword' }, E, M)) && M.specials.armor.length > 0);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

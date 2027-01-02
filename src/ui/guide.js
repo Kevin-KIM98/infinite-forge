@@ -3,14 +3,14 @@
 // 확률표는 기록 화면과 같은 함수(tables.js)로 그린다.
 import { formatPpm, stoneCost } from '../logic/enhance.js';
 import { itemChances } from '../logic/cards.js';
-import { materialGrades } from '../logic/bag.js';
+import { materialGrades, openParts, shownItems } from '../logic/bag.js';
 import { blessedId } from '../logic/bless.js';
 import { SIGMA_LIMIT } from '../logic/stats.js';
 import { app, save } from './store.js';
 import { IMG, loaded, GRADE_COLOR, METAL_COLOR, itemIcon } from './art.js';
 import { OUTCOME } from './forge.js';
 import { effectText } from './items.js';
-import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable, fillRankTable, blessNoteText } from './tables.js';
+import { fillEnhanceTable, fillAwakenMetalTable, fillAwakenTypeList, fillGradeTable, fillOptionTable, fillRankTable, blessNoteText, slotWords } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => n.toLocaleString('ko-KR');
@@ -47,7 +47,7 @@ const PAGES = [
     build: () => {
       const { E, C, M } = app;
       return [
-        p('카드로 재료를 모아 무기와 갑옷을 만들고, 끝없이 강화해 세상에 하나뿐인 장비를 만드는 대장장이 게임입니다.'),
+        p(`카드로 재료를 모아 ${slotWords('and')} 만들고, 끝없이 강화해 세상에 하나뿐인 장비를 만드는 대장장이 게임입니다.`),
         h3('하루의 흐름'),
         ul([
           `카드 ${C.dailyCards}장을 뽑아 금속과 재료를 모읍니다.`,
@@ -121,14 +121,14 @@ const PAGES = [
       fillOptionTable(optT);
       const rankT = table(['등급', '필요 점수', '능력치 추가']);
       fillRankTable(rankT);
-      const partsOf = (slot) => Q.parts.filter((x) => x.slot === slot).map((x) => x.name).join(' · ');
+      const partsOf = (slot) => openParts(Q).filter((x) => x.slot === slot).map((x) => x.name).join(' · '); // 숨긴 부위는 적지 않는다
       return [
         p(`같은 금속 ${M.craftCost}개로 장비 하나를 만듭니다. 가방 화면에서 금속과 부위를 골라 "만들기"를 누릅니다.`),
         h3('만들 수 있는 부위'),
         ul([
-          `무기(${Q.statNames.weapon}): ${partsOf('weapon')}`,
-          `갑옷(${Q.statNames.armor}): ${partsOf('armor')}`,
-        ]),
+          partsOf('weapon') && `무기(${Q.statNames.weapon}): ${partsOf('weapon')}`,
+          partsOf('armor') && `갑옷(${Q.statNames.armor}): ${partsOf('armor')}`,
+        ].filter(Boolean)),
         h3('금속별 기본 능력치'),
         t,
         el('p', 'g-note', `좋은 금속일수록 기본 능력치가 높고 귀합니다. 강화 1단계마다 능력치가 ${E.statMultiplierPerLevel}배가 됩니다. 만든 장비는 가방에서 "모루에 올리기"로 대장간에 올립니다.`),
@@ -237,7 +237,7 @@ const PAGES = [
       p('지금은 대장간만 열려 있습니다. 여기서 만든 장비는 다음 단계에서 그대로 쓰입니다.'),
       h3('다음 계획'),
       ul([
-        '3D 보스 사냥(혼자): 만든 무기와 갑옷을 들고 보스와 싸웁니다. 장비의 능력치가 그대로 전투력이 됩니다.',
+        '3D 보스 사냥(혼자): 만든 장비를 들고 보스와 싸웁니다. 장비의 능력치가 그대로 전투력이 됩니다.',
         '여럿이 함께하는 보스 레이드와 장비 랭킹.',
         '각성으로 얻은 특수 효과가 전투에서 작동합니다.',
       ]),
@@ -303,7 +303,7 @@ export function renderStart() {
   if (loaded.hit) $('startBg').style.backgroundImage = `url("${IMG.hit}")`;
   const left = state.cards.left;
   $('startInfo').textContent = (left > 0 ? `오늘 뽑을 카드 ${left}장` : `오늘 카드는 다 뽑았습니다(매일 ${C.dailyCards}장)`)
-    + (state.items.length ? ` · 장비 ${num(state.items.length)}개` : '');
+    + (shownItems(state, app.Q).length ? ` · 장비 ${num(shownItems(state, app.Q).length)}개` : '');
 }
 
 export function initGuide() {
