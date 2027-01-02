@@ -8,6 +8,7 @@ import { initCards, renderCards } from './cards.js';
 import { initBag, renderBag } from './bagview.js';
 import { initVerify, renderVerify } from './verify.js';
 import { skipStartIfReload, initGuide, renderStart, startFailed } from './guide.js';
+import { initMusic } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const loadJson = async (name) => (await fetch(new URL('../../data/' + name, import.meta.url))).json();
@@ -67,6 +68,7 @@ async function start() {
   preloadImages(refresh);
   go(current);
   initGuide();
+  initMusic(); // 배경 음악: 화면을 처음 누르면 시작(기획서 5-6-0)
 
   // 자정이 지나면 카드 충전·시드 교체. 화면을 다시 볼 때와 1분마다 확인한다.
   const tick = async () => { await ensureToday(); refresh(); };

@@ -62,6 +62,7 @@
   "sound": {
     "_comment": "효과음(기획서 5-6 강화 효과음, card = 5-1-1 카드 소리, rune·option = 5-5 속성 룬·옵션 보석 소리). 소리 파일 없이 src/ui/sfx.js가 이 숫자로 소리를 만든다. volume = 전체 크기(0~1), lessGain = 연출 줄이기일 때의 배율, 나머지 gain은 소리별 크기, Hz는 음 높이. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
     "volume": 0.7, "lessGain": 0.6,
+    "music": { "_comment": "배경 음악(기획서 5-6-0). file = 곡 파일, gain = 크기(0~1), duckGain = 강화 연출 동안 곱하는 크기, fadeInSec = 처음 커지는 시간, crossSec = 반복할 때 끝과 처음이 겹치는 시간, duckSec·releaseSec = 줄어들고 돌아오는 시간, holdSec = 연출이 끝난 뒤 돌아오기 전에 기다리는 시간(결과 소리가 지나가게)", "file": "assets/audio/bgm_forge.mp3", "gain": 0.24, "duckGain": 0.35, "fadeInSec": 2.5, "crossSec": 4, "duckSec": 0.5, "releaseSec": 1.6, "holdSec": 1.8 },
     "fire": { "gain": 0.5, "hushGain": 0.12 },
     "hit": { "gain": 0.36, "hz": [560, 620, 470], "ringSec": 0.55 },
     "beat": { "gain": 0.5, "hz": 95 },

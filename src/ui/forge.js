@@ -13,6 +13,7 @@ import { formOf, lookOf, lookNames, nextLookLevel, effectsOf, effectNames, baseE
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, settings, saveSettings } from './store.js';
 import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
 import { unlockSound, sfxResult, sfxPreview, sfxMute } from './sfx.js';
+import { musicSet, musicDuck } from './music.js';
 import { IMG, loaded, METAL_COLOR, shownForm, stageArt } from './art.js';
 import { initItems, renderSlots, clearSlots, closeSheet, blessFor } from './items.js';
 import { initElements, renderElement, closeElemSheet } from './elements.js';
@@ -330,6 +331,7 @@ async function onEnhance() {
       delete $('result').dataset.outcome;
       $('resultText').textContent = '달구고 두드리는 중… 결과는 이미 정해져 저장되었습니다.';
       $('resultBar').hidden = true;
+      musicDuck(true); // 연출 동안 배경 음악을 줄인다(기획서 5-6-0)
       await playSequence({ outcome: r.outcome, awaken: !!r.awaken });
       playing = false;
     }
@@ -338,6 +340,7 @@ async function onEnhance() {
   } catch (err) {
     $('resultText').textContent = '오류: ' + err.message;
   } finally {
+    musicDuck(false); // 결과 소리가 지나간 뒤에 음악이 돌아온다
     busy = playing = false;
     app.refresh();
   }
@@ -446,6 +449,8 @@ export function initForge() {
   $('probsToggle').addEventListener('click', () => { settings.probsOpen = !settings.probsOpen; saveSettings(); applyProbsOpen(); });
   $('lessFx').checked = settings.lessFx;
   $('lessFx').addEventListener('change', (e) => { settings.lessFx = e.target.checked; saveSettings(); });
+  $('musicOn').checked = settings.music;
+  $('musicOn').addEventListener('change', (e) => { settings.music = e.target.checked; saveSettings(); musicSet(settings.music); }); // 효과음 스위치와 따로(기획서 5-6-0)
   $('soundOn').checked = settings.sound;
   $('soundOn').addEventListener('change', (e) => { settings.sound = e.target.checked; saveSettings(); $('soundOnCards').checked = settings.sound; if (settings.sound) sfxPreview(); else sfxMute(); }); // 켜면 망치 소리 한 번. 카드 화면의 스위치도 같이 바뀐다
   // 모루 칸의 "정보" 버튼: 아래에 있는 모습·장비 정보를 펼쳐서 보여 준다

@@ -34,7 +34,7 @@
 | 강화 효과음(불·망치·숨 고르기·결과별 12가지) | 강화 연출의 소리 | 코드(src/ui/sfx.js) | 파일 없음 | 완료(2027-01-01) — Web Audio로 그때그때 만듦. 숫자는 data/effects.json의 sound |
 | 카드 효과음(놓임·반짝임·뒤집힘·등급별 울림 6가지·축복) | 카드 화면의 소리(기획서 5-1-1 "소리") | 코드(src/ui/sfx.js) | 파일 없음 | 완료(2027-01-02) — Web Audio로 그때그때 만듦. 숫자는 data/effects.json의 sound.card. 귀로 들어 본 것은 아님(크기·길이만 숫자로 확인) |
 | 속성 룬·옵션 보석 효과음(새김·속성별 4가지·박힘·일반·전설) | 대장간의 속성·옵션 창에서 나는 소리(기획서 5-5 "소리") | 코드(src/ui/sfx.js) | 파일 없음 | 완료(2027-01-02) — Web Audio로 그때그때 만듦. 숫자는 data/effects.json의 sound.rune·sound.option. 귀로 들어 본 것은 아님(크기·길이만 숫자로 확인) |
-| 배경 음악 | - | - | - | 나중에 |
+| 배경 음악(잔잔한 연주곡, 90초, 노래 없음) | 모든 화면에서 작게 반복(기획서 5-6-0) | Higgsfield 음악 생성(모델 elevenlabs_music_v2_5, 90초 지정) | assets/audio/bgm_forge.mp3 (1.4MB, 128kbps) | 완료(2027-01-02) — 1곡만 생성. 받은 파일을 다시 압축하지 않고 꼬리표만 지움. 귀로 들어 본 것은 아님(길이·크기·이음새의 크기만 숫자로 확인) |
 
 ## 생성 문구 (다시 만들 때 참고)
 
@@ -112,3 +112,11 @@ npx @gltf-transform/cli optimize 원본.glb sword_f0.glb --compress quantize --t
 
 **icons_items** — 3:2. 생성 후 6칸으로 나눠 각 물건을 정사각형으로 잘라 160px씩 한 장으로 합침(배경은 그대로 둠). 순서: 위 왼쪽부터 축복의 가루·축복의 망치·신의 불씨, 아래 왼쪽부터 창세의 불꽃·보호 부적·고정 못
 > Photorealistic fantasy game inventory item sheet, six separate blacksmith items arranged in a neat grid of 3 columns and 2 rows with generous empty space between them, each item centered in its cell, all on one plain uniform very dark charcoal brown background. Top row, left to right: a small open leather pouch spilling glittering golden dust; an ornate golden blacksmith hammer with a softly glowing head; a glowing white-gold divine ember burning inside a small black iron brazier. Bottom row, left to right: a swirling rainbow-tinted primordial flame sealed inside a clear crystal orb with a gold base; a jade shield-shaped protective amulet hanging on a red braided cord; a large ornate iron nail spike engraved with faint glowing blue runes. Dramatic warm studio lighting with soft rim light, rich detail, no frames, no borders, no grid lines, no text, no letters, no numbers, no watermark, no logos.
+
+## 배경 음악 생성 문구 (2027-01-02)
+
+- 파일: `assets/audio/bgm_forge.mp3` · Higgsfield 음악 생성(용도 music_bed, 연주곡만, 90초) · 다시 만들기는 요청이 있을 때만
+
+```
+Calm medieval fantasy blacksmith workshop background music for a game, instrumental only, no vocals, no spoken words. Warm plucked lute and Celtic harp carry a gentle memorable melody over soft low cello and viola pads, with a subtle frame drum pulse. Slow tempo around 72 BPM, D minor, cozy firelit and slightly mysterious mood. Steady even dynamics with no big climax, no long silent intro and no dramatic ending, so it can loop seamlessly. No sound effects, no hammering, no crowd noise.
+```
