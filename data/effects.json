@@ -1,11 +1,22 @@
 {
   "_comment": "강화 이펙트(움직이는 입자)와 강화 연출. 겉모습만 바꾸며 능력치·확률에는 영향이 없다. 어떤 이펙트가 붙는지는 src/logic/look.js의 effectsOf가 정하고, 그리기는 src/ui/fx.js가 한다. 시간 단위는 ms(1000 = 1초).",
   "layers": [
+    { "level": 8, "kind": "aurora", "name": "오로라" },
     { "level": 15, "kind": "stream", "name": "흐르는 입자" },
     { "level": 20, "kind": "bolt", "name": "번개 줄기" },
+    { "level": 25, "kind": "rays", "name": "빛줄기" },
     { "level": 30, "kind": "haze", "name": "공기 일렁임" },
     { "level": 50, "kind": "wave", "name": "파동과 배경 물듦" }
   ],
+  "base": [
+    { "kind": "embers", "name": "대장간 불티" },
+    { "kind": "sheen", "name": "금속 반사광" }
+  ],
+  "embers": { "_comment": "대장간 불티: 초당 개수, 색조 2가지, 크기(px), 수명(초)", "perSec": 5, "hues": [22, 38], "size": [2.2, 4.8], "lifeSec": [2.2, 3.8] },
+  "sheen": { "_comment": "금속 반사광: 훑는 간격(ms), 한 번 훑는 시간(ms), 밝기(0~1), 띠의 폭(장비 길이의 비율)", "everyMs": [3200, 5200], "ms": 800, "alpha": 0.6, "band": 0.16 },
+  "aurora": { "_comment": "오로라: 띠 수(bands)와 띠가 하나씩 늘어나는 단계(bandLevels), 밝기, 세로 줄 수(strips), 띠마다의 색조 차이(hueShift), 빠르기", "bands": 2, "bandLevels": [25, 45], "alpha": 0.9, "strips": 44, "hueShift": [0, 48, -36, 96], "speed": 1 },
+  "rays": { "_comment": "빛줄기: 줄기 수, 밝기, 한 바퀴 도는 시간(초)", "count": 9, "alpha": 0.26, "turnSec": 48 },
+  "rankFx": { "_comment": "장비 등급(data/ranks.json)에 따라 붙는 효과. orbsFrom 등급부터 빛 구슬이 1개, 등급이 오를 때마다 1개씩(orbsMax까지). glintFrom 등급부터 별빛 반짝임, rainbowFrom 등급부터 무지개 오로라", "orbsFrom": "C", "orbsMax": 6, "orbTurnSec": 5.5, "orbTrail": 12, "glintFrom": "S", "glintPerSec": 2.6, "rainbowFrom": "S", "rainbowName": "무지개 오로라", "orbName": "빛 구슬", "glintName": "별빛 반짝임" },
   "streamKinds": [
     { "id": "ember", "name": "불티" },
     { "id": "frost", "name": "냉기" },

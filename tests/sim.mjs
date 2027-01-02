@@ -10,7 +10,7 @@ import { dayIndex, dayLabel, msUntilNextDay, refreshCards } from '../src/logic/d
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, buryItem, graveView } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, nextEffectLevel } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel } from '../src/logic/look.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, optionTag, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
 import { rankPoints, rankIndexOf, rankOf, rankedStat } from '../src/logic/rank.js';
@@ -611,11 +611,11 @@ console.log('\n[14] 강화 이펙트: 단계마다 쌓이고, 겉모습만 바�
   const mk = (look, level, extra = {}) => ({ id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level, look, ...extra });
   const fx = (look, level, extra) => effectsOf(mk(look, level, extra), F, O);
   const sig = (look, level, extra) => JSON.stringify(fx(look, level, extra));
-  const active = (e) => ['stream', 'bolt', 'haze', 'wave'].filter((k) => e[k]).length;
+  const active = (e) => ['aurora', 'stream', 'bolt', 'rays', 'haze', 'wave'].filter((k) => e[k]).length;
   check('같은 번호·같은 단계면 언제나 같은 이펙트', sig(123456, 55) === sig(123456, 55));
   const first = Math.min(...F.layers.map((l) => l.level));
-  check(`+${first - 1}까지는 이펙트가 없다`, [0, 5, 10, first - 1].every((lv) => active(fx(777, lv)) === 0 && effectNames(mk(777, lv), F, O).length === 0));
-  const lvs = [15, 19, 20, 29, 30, 49, 50, 1000];
+  check(`+${first - 1}까지는 이펙트가 없다`, [0, 5, first - 1].every((lv) => active(fx(777, lv)) === 0 && effectNames(mk(777, lv), F, O).length === 0));
+  const lvs = [7, 8, 14, 15, 19, 20, 24, 25, 29, 30, 49, 50, 1000];
   check('단계별 이펙트 수가 데이터의 단계표와 같다(쌓인다)', lvs.every((lv) => active(fx(4242, lv)) === F.layers.filter((l) => lv >= l.level).length),
     lvs.map((lv) => `+${lv}:${active(fx(4242, lv))}`).join(' '));
   check('색은 그 장비의 오라 색과 같고, +30부터 10단계마다 돈다', [20, 30, 45, 120].every((lv) => fx(5555, lv).hue === lookOf(mk(5555, lv), O).aura.hue)
@@ -644,7 +644,8 @@ console.log('\n[14] 강화 이펙트: 단계마다 쌓이고, 겉모습만 바�
     && effectNames(mk(9, 3, { specials: ['빙결'] }), F, O).join() === '빙결의 서리 결정');
   const most = Math.max(M.specials.weapon.length, M.specials.armor.length);
   const hitSum = F.bursts.hit * F.sequence.hitPower.reduce((a, b) => a + b, 0); // 타격마다 세기가 다르다
-  const worst = F.stream.maxCount + most * F.specialCount + F.bursts.heat + hitSum + F.bursts.success + F.bursts.awaken + F.bursts.destroy + Math.max(F.bursts.steam, F.bursts.wisp);
+  const worst = F.stream.maxCount + most * F.specialCount + F.bursts.heat + hitSum + F.bursts.success + F.bursts.awaken + F.bursts.destroy + Math.max(F.bursts.steam, F.bursts.wisp)
+    + Math.ceil(F.embers.perSec * F.embers.lifeSec[1]) + Math.ceil(F.rankFx.glintPerSec); // 대장간 불티와 별빛 반짝임도 같은 상한 안에서 센다
   const Sq = F.sequence;
   check('강화 연출 데이터: 타격 수만큼 세기·멈춤·흔들림 값이 있고, 시간은 모두 0보다 크다', [Sq.hitPower, Sq.stopMs, Sq.shakePx].every((l) => l.length === Sq.hits && l.every((v) => v > 0))
     && [Sq.heatMs, Sq.hitMs, Sq.strikeMs, Sq.hushMs, Sq.crackMs, Sq.tenseMs, Sq.darkMs, Sq.morphMs, Sq.raysMs, Sq.destroySlowMs].every((v) => v > 0) && Sq.strikeMs < Sq.hitMs && Sq.hushSlow > 0 && Sq.hushSlow <= 1 && Sq.destroySlow > 0 && Sq.destroySlow <= 1);
@@ -653,8 +654,8 @@ console.log('\n[14] 강화 이펙트: 단계마다 쌓이고, 겉모습만 바�
     && sndParts.every((k) => Snd[k] && Snd[k].gain > 0 && Snd[k].gain <= 1)
     && [Snd.hit.hz, Snd.success.hz, Snd.down.hz, Snd.awaken.hz, Snd.tense.hz, Snd.morph.upHz, Snd.morph.downHz, [Snd.beat.hz, Snd.rumble.hz]].every((l) => l.every((v) => v >= 30 && v <= 8000)) && Snd.hit.hz.length === F.sequence.hits);
   check(`가장 많이 겹쳐도 입자 상한 ${F.maxParticles}개 안`, worst <= F.maxParticles, `최대 ${worst}개`);
-  check('다음 이펙트 단계 안내', nextEffectLevel(0, F) === 15 && nextEffectLevel(15, F) === 20 && nextEffectLevel(30, F) === 50 && nextEffectLevel(50, F) === 60 && nextEffectLevel(64, F) === 70 && nextEffectLevel(1005, F) === 1010);
-  check('이펙트 이름 목록', effectNames(mk(4242, 50), F, O).length === 4 && effectNames(mk(4242, 50), F, O)[0].startsWith('흐르는 '));
+  check('다음 이펙트 단계 안내', nextEffectLevel(0, F) === 8 && nextEffectLevel(8, F) === 15 && nextEffectLevel(15, F) === 20 && nextEffectLevel(20, F) === 25 && nextEffectLevel(30, F) === 45 && nextEffectLevel(45, F) === 50 && nextEffectLevel(50, F) === 60 && nextEffectLevel(64, F) === 70 && nextEffectLevel(1005, F) === 1010);
+  check('이펙트 이름 목록', effectNames(mk(4242, 50), F, O).length === 6 && effectNames(mk(4242, 50), F, O)[0].startsWith('흐르는 ') && effectNames(mk(4242, 50), F, O).includes('빛줄기') && effectNames(mk(4242, 50), F, O).includes('오로라(띠 4개)'));
   // 겉모습만: 이펙트가 있든 없든 확률·능력치·결과가 같다(판정 함수는 effects.json을 받지 않는다)
   const a = mk(1, 56), b = mk(999999, 56);
   check('이펙트가 달라도 확률·능력치가 같다(겉모습만)', sig(1, 56) !== sig(999999, 56) && JSON.stringify(previewAttempt(a, E, M)) === JSON.stringify(previewAttempt(b, E, M)) && itemStat(a, M, E) === itemStat(b, M, E));
@@ -815,6 +816,29 @@ console.log('\n[16] 옵션 보석: 표의 확률대로 나오고, 기록만 된�
   const v2 = await verifyDay(rec, { E, M, C, OP: OP2 });
   check('그 뒤에 옵션 확률표가 바뀌면 "다시 계산할 수 없음"으로 센다(틀렸다고 하지 않음)', optionTag(OP2) !== optionTag(OP) && v2.ok && v2.badOutcomes.length === 0 && v2.unknown === 12 && replayLog(rec.log, { E, M, C, OP: OP2 }).every((a) => a.tableChanged && a.recorded));
   check('옵션 기능이 생겨도 그날의 확률표 지문은 그대로(예전 기록이 "표가 바뀜"으로 보이지 않음)', dataTag({ E, M, C, OP }) === dataTag({ E, M, C }));
+}
+
+console.log('\n[오로라와 빛 효과] 단계·등급에 따라 붙는다(기획서 5-6, v0.22)');
+{
+  const mk = (level, extra = {}) => ({ id: 1, slot: 'weapon', part: 'sword', metal: 'steel', level, look: 424242, ...extra });
+  const rk = (it) => ({ rank: rankOf(it, R, OP), ranks: R.ranks });
+  const fxOf = (it) => effectsOf(it, F, O, EL, rk(it));
+  const lv = (kind) => F.layers.find((l) => l.kind === kind).level;
+  check('기획서의 단계와 같다: 오로라 +8, 빛줄기 +25, 띠가 늘어나는 단계 +25·+45', lv('aurora') === 8 && lv('rays') === 25 && F.aurora.bandLevels.join() === '25,45' && F.aurora.bands === 2);
+  check('오로라는 +8부터, 빛줄기는 +25부터 붙는다', fxOf(mk(7)).aurora === null && !!fxOf(mk(8)).aurora && !fxOf(mk(24)).rays && fxOf(mk(25)).rays);
+  check('오로라의 띠는 +25·+45에 하나씩 늘어난다', [8, 24, 25, 44, 45, 900].map((l) => fxOf(mk(l)).aurora.bands).join() === '2,2,3,3,4,4');
+  check('오로라 색은 그 장비의 빛 색에서 나오고, 속성이 있으면 속성 색을 따른다', fxOf(mk(12)).aurora.hues[0] === fxOf(mk(12)).hue && fxOf(mk(12, { element: 'ice' })).aurora.hues[0] === EL.elements.find((e) => e.id === 'ice').hue && fxOf(mk(12)).aurora.hues.every((h) => h >= 0 && h < 360));
+  const sp = (n) => Array(n).fill('빙결');
+  const ranksAt = [0, 1, 2, 3, 4, 6, 7, 9].map((n) => mk(3, { specials: sp(n) })); // F D C B A S SS SSS
+  check('빛 구슬은 C 등급부터 1개, 등급이 오를 때마다 1개씩 SSS 6개', ranksAt.map((it) => rankOf(it, R, OP).id).join() === 'F,D,C,B,A,S,SS,SSS' && ranksAt.map((it) => (fxOf(it).orbs ? fxOf(it).orbs.count : 0)).join() === '0,0,1,2,3,4,5,6');
+  check('빛 구슬의 색은 등급의 색조', ranksAt.slice(2).every((it) => fxOf(it).orbs.hue === R.ranks.find((r) => r.id === rankOf(it, R, OP).id).hue) && R.ranks.every((r) => Number.isInteger(r.hue) && r.hue >= 0 && r.hue < 360));
+  check('별빛 반짝임과 무지개 오로라는 S 등급부터(단계가 낮아도 오로라가 보인다)', ranksAt.map((it) => fxOf(it).glint).join() === 'false,false,false,false,false,true,true,true' && ranksAt.map((it) => !!(fxOf(it).aurora && fxOf(it).aurora.rainbow)).join() === 'false,false,false,false,false,true,true,true' && fxOf(ranksAt[4]).aurora === null);
+  check('등급을 주지 않으면 등급 효과가 붙지 않는다(단계 효과만)', effectsOf(ranksAt[7], F, O, EL).orbs === null && effectsOf(ranksAt[7], F, O, EL).glint === false && effectsOf(ranksAt[7], F, O, EL).aurora === null);
+  const top = mk(30, { specials: sp(9) });
+  const names = effectNames(top, F, O, EL, rk(top));
+  check('이름 목록에 무지개 오로라·빛 구슬·별빛 반짝임이 나온다', names.includes('무지개 오로라(띠 3개)') && names.includes('빛 구슬 6개(등급 SSS)') && names.includes('별빛 반짝임') && names.includes('빛줄기') && baseEffectNames(F).join() === '대장간 불티,금속 반사광');
+  check('빛 효과가 붙어도 확률·능력치는 그대로(겉모습만)', JSON.stringify(previewAttempt(mk(30), E, M)) === JSON.stringify(previewAttempt(mk(30, { look: 1 }), E, M)) && itemStat(mk(30), M, E) === itemStat(mk(30, { look: 1 }), M, E));
+  check('빛 효과 숫자가 쓸 수 있는 범위다', F.embers.perSec > 0 && F.embers.perSec <= 12 && F.sheen.alpha > 0 && F.sheen.alpha <= 1 && F.sheen.everyMs[0] >= 1000 && F.aurora.alpha > 0 && F.aurora.alpha <= 1 && F.aurora.strips >= 12 && F.aurora.strips <= 60 && F.rays.count >= 4 && F.rays.count <= 24 && F.rankFx.orbsMax >= 1 && F.rankFx.orbsMax <= 12 && F.rankFx.glintPerSec > 0 && F.rankFx.glintPerSec <= 6);
 }
 
 console.log('\n[장비 등급] F~SSS: 붙은 것을 점수로 세어 등급을 매긴다(기획서 5-8)');

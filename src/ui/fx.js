@@ -22,6 +22,7 @@ let seq = null;
 // 강화 연출에서 쓰는 것들(기획서 5-6 "강화 연출"). 시간·세기는 data/effects.json의 sequence에 있다.
 let rings = [], rays = null, whiteout = null, shake = null, shiver = null, slowmo = null;
 let timeScale = 1, real = 0, zoom = 1, hammerImg = null, sil = null;
+let back = null, bctx = null, sheen = null, sheenC = null; // 장비 뒤 캔버스(오로라·빛줄기)와 금속 반사광
 const heat = { v: 0, cool: 3, beat: 0 }; // 달궈진 정도(0~1), 식는 빠르기(초당), 숨 고르기의 박동
 const pose = { x: 0, y: 0, sx: 1, sy: 1 }; // 장비 그림의 자리·크기(#itemArt에 그대로 건다)
 const sq = { x: 0, v: 0 }, pp = { x: 0, v: 0 }; // 눌림(망치에 맞음)과 부풂(성공)의 용수철
@@ -66,6 +67,11 @@ function sprite(shape, hue) {
     }
   } else if (shape === 'drop') { g.beginPath(); g.moveTo(0, -20); g.bezierCurveTo(14, -2, 13, 16, 0, 16); g.bezierCurveTo(-13, 16, -14, -2, 0, -20); g.fill(); }
   else if (shape === 'thorn') poly([[24, 0], [-14, -6], [-14, 6]]);
+  else if (shape === 'glint') { // 별빛 반짝임: 가늘고 긴 십자 빛
+    g.fillStyle = '#fff'; g.shadowBlur = 7;
+    poly([[0, -27], [2.4, -2.4], [27, 0], [2.4, 2.4], [0, 27], [-2.4, 2.4], [-27, 0], [-2.4, -2.4]]);
+    g.beginPath(); g.arc(0, 0, 4.5, 0, TAU); g.fill();
+  }
   else if (shape === 'puff') { // 김: 색 없이 옅고 넓게
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 30);
     gr.addColorStop(0, 'rgb(255 255 255 / 0.34)'); gr.addColorStop(0.5, 'rgb(230 235 240 / 0.16)'); gr.addColorStop(1, 'rgb(230 235 240 / 0)');
@@ -139,11 +145,22 @@ function build() {
     if (fx.bolt) pulses.push({ range: F.boltEveryMs, fire: () => { bolt(1, fx.hue); if (Math.random() < 0.4) bolt(0.7, fx.hue); } });
     if (fx.wave) pulses.push({ range: [F.waveEveryMs, F.waveEveryMs], fire: () => waves.push({ age: 0, life: 1.9 }) });
     for (const s of fx.specials) SPECIAL[s.fx]?.(s.hue, s.count);
+    // 오로라와 빛 효과(기획서 5-6): 대장간 불티·금속 반사광은 모든 장비, 별빛 반짝임은 등급에 따라
+    const E = F.embers, es = E.hues.map((h) => sprite('dot', h));
+    emitters.push({ rate: E.perSec, spawn: () => put({ x: rnd(0, W), y: H + 6, vx: rnd(-14, 14), vy: -rnd(24, 58), ay: -6, life: rnd(E.lifeSec[0], E.lifeSec[1]), size: rnd(E.size[0], E.size[1]), sp: es[Math.floor(Math.random() * es.length)], a: 0.9, tw: 7, kind: 'embers' }) });
+    pulses.push({ range: F.sheen.everyMs, fire: () => { if (!seq) { sheen = { age: 0, life: F.sheen.ms / 1000 }; canvas.dataset.sheen = Number(canvas.dataset.sheen || 0) + 1; } } });
+    if (fx.glint) {
+      const gs = [sprite('glint', 50), sprite('glint', fx.orbs ? fx.orbs.hue : fx.hue)];
+      emitters.push({ rate: F.rankFx.glintPerSec, spawn: () => { const [x, y] = onItem(); put({ x, y, vx: 0, vy: 0, life: rnd(0.5, 0.9), size: rnd(12, 22), sp: gs[Math.random() < 0.6 ? 0 : 1], a: 1, rot: rnd(-0.3, 0.3), vr: rnd(-1.2, 1.2), kind: 'glint' }); } });
+    }
   }
   for (const e of emitters) e.acc = 0;
   for (const p of pulses) p.t = rnd(0.2, 0.9);
   const names = fx ? [fx.stream && `stream:${fx.stream.kind.id}:${fx.stream.shape.id}`, fx.bolt && 'bolt', fx.haze && 'haze', fx.wave && 'wave', ...fx.specials.map((s) => s.fx)].filter(Boolean) : [];
   stage.dataset.fx = names.join(' ');
+  // 오로라와 빛 효과는 따로 적는다(기획서 5-6): 늘 있는 것과 단계·등급에 따라 붙는 것
+  stage.dataset.fxLight = fx ? [fx.aurora && (fx.aurora.rainbow ? 'rainbow' : 'aurora') + fx.aurora.bands, fx.rays && 'rays', fx.orbs && 'orbs' + fx.orbs.count, fx.glint && 'glint'].filter(Boolean).join(' ') : '';
+  stage.dataset.fxBase = fx && !motionOff() ? F.base.map((b) => b.kind).join(' ') : '';
   stage.classList.toggle('fx-wave', !!fx?.wave);
   if (fx) stage.style.setProperty('--fx-h', fx.hue);
 }
@@ -156,6 +173,7 @@ function measure() {
   if (w && h && (w !== W || h !== H || d !== dpr)) {
     W = w; H = h; dpr = d;
     canvas.width = W * dpr; canvas.height = H * dpr;
+    if (back) { back.width = Math.max(1, Math.round(W * dpr * BACK_SCALE)); back.height = Math.max(1, Math.round(H * dpr * BACK_SCALE)); }
   }
   const art = $('itemArt');
   if (!art || art.classList.contains('empty')) return; // 빈 모루: 마지막 자리를 그대로 쓴다(파괴 조각이 날아가는 중)
@@ -330,6 +348,132 @@ function drawSil(which, alpha, comp) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+// ── 장비 뒤에 그리는 빛(기획서 5-6 "오로라와 빛 효과"): 오로라·빛줄기. 부드러운 빛이라 절반 선명도로 그린다 ──
+const BACK_SCALE = 0.5;
+const strips = new Map();
+/** 오로라의 세로 줄 하나(아래가 밝고 위로 갈수록 옅다). 한 번 그려 두고 찍어 쓴다. */
+function strip(hue) {
+  let c = strips.get(hue);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = 24; c.height = 128;
+  const g = c.getContext('2d');
+  const v = g.createLinearGradient(0, 0, 0, 128);
+  v.addColorStop(0, `hsl(${hue} 100% 62% / 0)`); v.addColorStop(0.18, `hsl(${hue} 100% 64% / 0.22)`); v.addColorStop(0.5, `hsl(${hue} 100% 66% / 0.6)`);
+  v.addColorStop(0.84, `hsl(${(hue + 18) % 360} 100% 72% / 0.95)`); v.addColorStop(0.95, `hsl(${(hue + 30) % 360} 100% 90% / 1)`); v.addColorStop(1, `hsl(${hue} 100% 82% / 0)`);
+  g.fillStyle = v; g.fillRect(0, 0, 24, 128);
+  g.globalCompositeOperation = 'destination-in'; // 옆으로도 부드럽게 옅어져야 줄끼리 이어진다
+  const h = g.createLinearGradient(0, 0, 24, 0);
+  h.addColorStop(0, 'rgb(0 0 0 / 0)'); h.addColorStop(0.5, '#000'); h.addColorStop(1, 'rgb(0 0 0 / 0)');
+  g.fillStyle = h; g.fillRect(0, 0, 24, 128);
+  strips.set(hue, c);
+  return c;
+}
+function drawBack() {
+  if (!bctx) return;
+  const k = dpr * BACK_SCALE;
+  bctx.setTransform(k, 0, 0, k, 0, 0);
+  bctx.clearRect(0, 0, W, H);
+  if (!fx || motionOff() || (!fx.aurora && !fx.rays)) { back.dataset.on = ''; return; }
+  back.dataset.on = [fx.aurora && 'aurora', fx.rays && 'rays'].filter(Boolean).join(' ');
+  bctx.globalCompositeOperation = 'lighter';
+  const dim = seq ? 0.4 : 1; // 강화 연출 중에는 옅게(달궈진 장비에 눈이 가게)
+  if (fx.rays) { // 빛줄기: 장비 뒤에서 천천히 도는 빛살
+    const R = app.F.rays, reach = far() * 0.95, a0 = (clock / R.turnSec) * TAU;
+    const g = bctx.createRadialGradient(geo.cx, geo.cy, geo.r * 0.15, geo.cx, geo.cy, reach);
+    g.addColorStop(0, `hsl(${fx.hue} 100% 84% / ${R.alpha * dim})`); g.addColorStop(0.55, `hsl(${fx.hue} 100% 70% / ${R.alpha * 0.4 * dim})`); g.addColorStop(1, `hsl(${fx.hue} 100% 60% / 0)`);
+    bctx.fillStyle = g;
+    for (const [wide, a] of [[2.1, 0.45], [1, 1]]) { // 넓고 옅게 한 번, 좁고 밝게 한 번 → 가장자리가 부드럽다
+      bctx.globalAlpha = a;
+      bctx.beginPath();
+      for (let i = 0; i < R.count; i++) {
+        const c = a0 + (i / R.count) * TAU + Math.sin(clock * 0.31 + i * 1.7) * 0.12, w = (0.05 + 0.03 * Math.sin(clock * 0.47 + i * 2.3)) * wide;
+        bctx.moveTo(geo.cx, geo.cy); bctx.lineTo(geo.cx + Math.cos(c - w) * reach, geo.cy + Math.sin(c - w) * reach); bctx.lineTo(geo.cx + Math.cos(c + w) * reach, geo.cy + Math.sin(c + w) * reach); bctx.closePath();
+      }
+      bctx.fill();
+    }
+  }
+  if (fx.aurora) { // 오로라: 높이와 밝기가 제각각인 세로 줄을 물결치는 선 위에 나란히 세운다
+    const A = app.F.aurora, n = Math.max(12, Math.round(A.strips * Math.max(0.5, quality))), t = clock * A.speed;
+    const span = Math.min(W * 1.12, geo.r * 3.8), x0 = geo.cx - span / 2, sw = span / n;
+    for (let b = 0; b < fx.aurora.bands; b++) {
+      const baseY = geo.cy + geo.r * (0.72 - 0.46 * b), tall = geo.r * (1.5 - 0.12 * b), hs = fx.aurora.hues;
+      for (let i = 0; i <= n; i++) {
+        const u = i / n;
+        const wob = Math.sin(u * 5.1 + t * 0.55 + b * 1.7) * 0.5 + Math.sin(u * 11.3 - t * 0.83 + b) * 0.28 + Math.sin(u * 2.3 + t * 0.21 + b * 0.6) * 0.4;
+        const h = tall * (0.62 + 0.38 * Math.sin(u * 7.7 + t * 1.1 + b * 2.1));
+        // 줄마다 밝기가 달라야 빛살이 선 장막으로 보인다: 가는 무늬(빠름) × 굵은 무늬(느림)
+        const ray = (0.5 + 0.5 * Math.sin(u * 41 + t * 1.9 + b * 4)) ** 1.6 * 0.75 + 0.25, fold = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(u * 9.5 - t * 0.7 + b * 2.6));
+        const a = A.alpha * dim * Math.sin(Math.PI * u) ** 0.6 * ray * fold;
+        if (a <= 0.02) continue;
+        const hue = fx.aurora.rainbow ? (Math.round((u * 300 + t * 22 + b * 70) / 30) * 30) % 360 : hs[(b + (Math.sin(u * 3.1 + t * 0.4 + b * 1.3) > 0.3 ? 1 : 0)) % hs.length];
+        bctx.globalAlpha = Math.min(1, a);
+        bctx.drawImage(strip(hue), x0 + (i - 0.85) * sw, baseY + wob * geo.r * 0.16 - h, sw * 1.7, h);
+      }
+    }
+  }
+  bctx.globalAlpha = 1;
+}
+
+/** 장비 그림 위의 점들(별빛 반짝임이 뜰 자리). 그림의 가운데 기준, 기울이기 전 좌표 */
+function silPoints(s) {
+  if (s.pts) return s.pts;
+  s.pts = [];
+  try {
+    const c = s.white, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    for (let tries = 0; tries < 900 && s.pts.length < 60; tries++) {
+      const x = Math.floor(Math.random() * c.width), y = Math.floor(Math.random() * c.height);
+      if (d[(y * c.width + x) * 4 + 3] > 160) s.pts.push([(x / c.width - 0.5) * s.w, (y / c.height - 0.5) * s.h]);
+    }
+  } catch { /* 그림을 읽을 수 없으면 장비 둘레에 띄운다 */ }
+  return s.pts;
+}
+/** 장비 그림 위의 한 점 → 모루 칸 좌표 */
+function onItem() {
+  const s = silFor(), pts = s ? silPoints(s) : [];
+  if (!pts.length) { const [x, y] = around(geo.r * 0.45, geo.r * 0.8); return [x, y]; }
+  const [px, py] = pts[Math.floor(Math.random() * pts.length)], c = Math.cos(s.rot), n = Math.sin(s.rot);
+  return [geo.cx + s.dx + px * c - py * n, geo.cy + s.dy + px * n + py * c];
+}
+/** 금속 반사광: 빛 한 줄기가 장비 그림 위를 훑고 지나간다(장비 모양대로 오려서 그린다) */
+function drawSheen() {
+  const s = sheen && !seq ? silFor() : null;
+  if (!s) return;
+  const S = app.F.sheen, c = s.white, u = sheen.age / sheen.life;
+  if (!sheenC) sheenC = document.createElement('canvas');
+  if (sheenC.width !== c.width || sheenC.height !== c.height) { sheenC.width = c.width; sheenC.height = c.height; }
+  const g = sheenC.getContext('2d'), long = Math.max(c.width, c.height), band = long * S.band;
+  const at = -band + (long + band * 2) * ease.out(u); // 긴 쪽을 따라 끝에서 끝으로
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, c.width, c.height);
+  const tall = c.height >= c.width, lg = tall ? g.createLinearGradient(-band * 0.6, at - band, band * 0.6, at + band) : g.createLinearGradient(at - band, -band * 0.6, at + band, band * 0.6);
+  lg.addColorStop(0, 'rgb(255 255 255 / 0)'); lg.addColorStop(0.5, 'rgb(255 255 255 / 1)'); lg.addColorStop(1, 'rgb(255 255 255 / 0)');
+  g.fillStyle = lg; g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(c, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.translate(geo.cx + pose.x + s.dx * pose.sx, geo.cy + pose.y + s.dy * pose.sy);
+  ctx.scale(pose.sx, pose.sy); ctx.rotate(s.rot);
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = S.alpha * Math.sin(Math.PI * u) ** 0.6;
+  ctx.drawImage(sheenC, -s.w / 2, -s.h / 2, s.w, s.h);
+  ctx.globalAlpha = 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+/** 공전하는 빛 구슬: 등급 색의 구슬이 꼬리를 끌며 장비 둘레를 돈다(뒤로 돌아갈 때는 작고 옅게) */
+function drawOrbs() {
+  const O = app.F.rankFx, n = fx.orbs.count, sp = sprite('dot', fx.orbs.hue), tail = quality > 0.6 ? O.orbTrail : Math.ceil(O.orbTrail / 2);
+  const rx = Math.min(geo.r * 1.05, W * 0.44), ry = rx * 0.3, tc = Math.cos(-0.3), ts = Math.sin(-0.3);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    for (let j = tail; j >= 0; j--) {
+      const a = (clock / O.orbTurnSec) * TAU + (i / n) * TAU - j * 0.06, x0 = Math.cos(a) * rx, y0 = Math.sin(a) * ry, front = Math.sin(a);
+      const size = (9 + 3.5 * front) * (j ? 0.8 * (1 - j / (tail + 1)) : 1.35);
+      ctx.globalAlpha = (0.62 + 0.38 * front) * (j ? 0.5 * (1 - j / (tail + 1)) : 1);
+      ctx.drawImage(sp, geo.cx + x0 * tc - y0 * ts - size, geo.cy + x0 * ts + y0 * tc - size, size * 2, size * 2);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 /** 망치가 내려칠 자리: 장비의 긴 쪽을 따라 타격마다 조금씩 다르다 */
 function strikePoint(i) {
   const s = silFor(), rot = s ? s.rot : 0, along = app.F.sequence.hammer.along, k = along[i % along.length] * geo.r;
@@ -490,6 +634,7 @@ function update(dt) {
   const step = (list) => { for (let i = list.length - 1; i >= 0; i--) { list[i].age += dt; if (list[i].age >= list[i].life) list.splice(i, 1); } };
   step(lines); step(waves); step(rings);
   if (rays) { rays.age += dt; if (rays.age >= rays.life) rays = null; }
+  if (sheen) { sheen.age += dt; if (sheen.age >= sheen.life) sheen = null; }
   if (whiteout) { whiteout.age += dt; if (whiteout.age >= whiteout.life) whiteout = null; }
   for (let i = shards.length - 1; i >= 0; i--) { const s = shards[i]; s.age += dt; if (s.age >= s.life) { shards.splice(i, 1); continue; } s.vy += 640 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vr * dt; }
   if (cracks) { cracks.age += dt; if (cracks.age > cracks.hold + 0.5) cracks = null; }
@@ -499,6 +644,7 @@ function update(dt) {
 function path(pts, n = pts.length) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(pts[i][0], pts[i][1]); }
 
 function draw() {
+  drawBack();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -609,6 +755,8 @@ function draw() {
     path(pts, n); ctx.strokeStyle = `hsl(${L.hue} 100% 68% / ${0.45 * f})`; ctx.lineWidth = L.w * 3.4; ctx.stroke();
     path(pts, n); ctx.strokeStyle = `rgb(255 255 255 / ${f})`; ctx.lineWidth = L.w; ctx.stroke();
   }
+  if (fx && !motionOff()) { drawSheen(); if (fx.orbs) drawOrbs(); }
+  ctx.globalCompositeOperation = 'lighter';
   for (const p of parts) {
     const t = p.age / p.life;
     let a = p.a * (p.burst ? Math.min(1, (1 - t) * 1.8) : Math.sin(Math.PI * t));
@@ -646,11 +794,12 @@ function frame(now) {
       slowRuns = fps < app.F.slowFps && parts.length > 20 ? slowRuns + 1 : 0;
       if (slowRuns >= 2) { quality = Math.max(app.F.minQuality, quality * 0.75); slowRuns = 0; }
       canvas.dataset.fps = Math.round(fps); canvas.dataset.n = parts.length; canvas.dataset.q = quality.toFixed(2);
+      canvas.dataset.embers = parts.filter((p) => p.kind === 'embers').length; canvas.dataset.glint = parts.filter((p) => p.kind === 'glint').length;
       statT = now; statN = 0;
     }
   } else { statT = now; statN = 0; }
   if (busyNow()) raf = requestAnimationFrame(frame);
-  else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.dataset.n = 0; }
+  else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.dataset.n = 0; if (bctx) { bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, back.width, back.height); } }
 }
 function kick() {
   if (raf || !canvas || !busyNow()) return;
@@ -663,8 +812,9 @@ export function initFx() {
   stage = $('stage');
   ctx = canvas.getContext('2d');
   if (!ctx) { canvas = null; return; }
+  back = $('fxBack'); bctx = back ? back.getContext('2d') : null;
   new ResizeObserver(() => { measure(); kick(); }).observe(stage);
-  reduce.addEventListener('change', () => { parts = []; lines = []; waves = []; rings = []; rays = whiteout = null; build(); kick(); });
+  reduce.addEventListener('change', () => { parts = []; lines = []; waves = []; rings = []; rays = whiteout = sheen = null; build(); kick(); });
   const hm = new Image(); // 망치 그림(없으면 도형으로 그린다)
   hm.onload = () => { hammerImg = hm; };
   hm.src = IMG.hammer;

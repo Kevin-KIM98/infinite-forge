@@ -276,6 +276,7 @@ small { color: var(--muted); font-weight: 400; }
 
 /* ── 강화 이펙트와 연출(겉모습만). 입자는 src/ui/fx.js가 캔버스에 그린다 ── */
 .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.fx-back { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; mix-blend-mode: screen; } /* 장비 뒤: 오로라·빛줄기. 배경 위에 빛을 더한다 */
 .fx-tint { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 0.8s;
   background: radial-gradient(90% 80% at 50% 50%, hsl(var(--fx-h, 40) 90% 55% / 0.5) 0%, hsl(var(--fx-h, 40) 90% 45% / 0.28) 55%, hsl(var(--fx-h, 40) 90% 40% / 0.12) 100%); }
 .stage.fx-wave .fx-tint { opacity: 1; }
@@ -349,7 +350,7 @@ th { color: var(--accent); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   .stage.flash .glow, .stage.hit .item-art svg, .stage.hit .part-wrap, .deco-aura, .deco-halo, .deco-circle i, .deco-optglow, .result-awaken, .stage.fx-dim .fx-veil { animation: none; }
-  .fx-canvas { display: none; }
+  .fx-canvas, .fx-back { display: none; }
   .stamp.show, .form-stamp.show { animation: none; opacity: 0; }
 }
 

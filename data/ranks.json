@@ -1,16 +1,16 @@
 {
-  "_comment": "장비 등급(기획서 5-8). 장비에 붙은 것을 점수로 세어 등급을 매긴다. 확률을 쓰지 않는 계산이다. points = 붙은 것 하나가 주는 점수, ranks = 등급표(낮은 등급부터. min = 필요 점수, bonusPpm = 능력치에 더 붙는 비율, 1% = 10000). 카드 등급(data/cards.json의 grades)과는 다른 것이다.",
+  "_comment": "장비 등급(기획서 5-8). 장비에 붙은 것을 점수로 세어 등급을 매긴다. 확률을 쓰지 않는 계산이다. points = 붙은 것 하나가 주는 점수, ranks = 등급표(낮은 등급부터. min = 필요 점수, bonusPpm = 능력치에 더 붙는 비율, 1% = 10000, color·hue = 등급 표시와 빛 구슬의 색). 카드 등급(data/cards.json의 grades)과는 다른 것이다.",
   "points": { "special": 2, "option": 1, "optionLegend": 2, "element": 1 },
   "ranks": [
-    { "id": "F", "min": 0, "bonusPpm": 0, "color": "#9a9186" },
-    { "id": "E", "min": 1, "bonusPpm": 30000, "color": "#b9c2c9" },
-    { "id": "D", "min": 2, "bonusPpm": 60000, "color": "#7fd08a" },
-    { "id": "C", "min": 4, "bonusPpm": 100000, "color": "#6cc4f0" },
-    { "id": "B", "min": 6, "bonusPpm": 150000, "color": "#8f9bff" },
-    { "id": "A", "min": 8, "bonusPpm": 220000, "color": "#c98bff" },
-    { "id": "S", "min": 11, "bonusPpm": 300000, "color": "#ffb44d" },
-    { "id": "SS", "min": 14, "bonusPpm": 400000, "color": "#ff7a5c" },
-    { "id": "SSS", "min": 18, "bonusPpm": 550000, "color": "#ffe36b" }
+    { "id": "F", "min": 0, "bonusPpm": 0, "color": "#9a9186", "hue": 35 },
+    { "id": "E", "min": 1, "bonusPpm": 30000, "color": "#b9c2c9", "hue": 205 },
+    { "id": "D", "min": 2, "bonusPpm": 60000, "color": "#7fd08a", "hue": 128 },
+    { "id": "C", "min": 4, "bonusPpm": 100000, "color": "#6cc4f0", "hue": 198 },
+    { "id": "B", "min": 6, "bonusPpm": 150000, "color": "#8f9bff", "hue": 233 },
+    { "id": "A", "min": 8, "bonusPpm": 220000, "color": "#c98bff", "hue": 272 },
+    { "id": "S", "min": 11, "bonusPpm": 300000, "color": "#ffb44d", "hue": 34 },
+    { "id": "SS", "min": 14, "bonusPpm": 400000, "color": "#ff7a5c", "hue": 12 },
+    { "id": "SSS", "min": 18, "bonusPpm": 550000, "color": "#ffe36b", "hue": 50 }
   ],
   "shineFrom": "S"
 }

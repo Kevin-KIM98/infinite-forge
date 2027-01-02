@@ -8,7 +8,7 @@ import { recordEnhance } from '../logic/stats.js';
 import { dayLabel } from '../logic/daily.js';
 import { STONE, countOf, addMaterial, buryItem } from '../logic/bag.js';
 import { rangeOf } from '../logic/record.js';
-import { formOf, lookOf, lookNames, nextLookLevel, effectsOf, effectNames, nextEffectLevel } from '../logic/look.js';
+import { formOf, lookOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel } from '../logic/look.js';
 import { app, save, resetSave, today, ensureToday, rollFor, logRolls, rollLook, settings, saveSettings } from './store.js';
 import { initFx, setAmbient, reveal, playSequence, skipSequence, motionOff } from './fx.js';
 import { unlockSound, sfxResult, sfxPreview, sfxMute } from './sfx.js';
@@ -164,10 +164,11 @@ export function renderForge() {
   // 강화 이펙트(움직이는 입자): 무엇이 붙는지는 look.js, 그리기는 fx.js
   // 속성(룬)이 붙은 장비는 색과 흐르는 입자 종류가 속성을 따른다
   const element = elementOf(item, app.EL);
-  setAmbient(effectsOf(item, app.F, app.O, app.EL));
-  const fxNames = effectNames(item, app.F, app.O, app.EL);
+  const rk = { rank: itemRank(item), ranks: app.R.ranks }; // 등급에 따라 붙는 효과(빛 구슬·반짝임·무지개 오로라)
+  setAmbient(effectsOf(item, app.F, app.O, app.EL, rk));
+  const fxNames = effectNames(item, app.F, app.O, app.EL, rk);
   $('fxNote').textContent = `움직이는 이펙트 ${fxNames.length}개 · 다음 이펙트 +${num(nextEffectLevel(item.level, app.F))}` + (element ? ` · 색과 흐르는 입자는 ${element.name} 속성을 따릅니다` : '') + (motionOff() ? ' · 기기의 "움직임 줄이기"가 켜져 있어 입자는 꺼져 있습니다' : '');
-  $('fxList').replaceChildren(...fxNames.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
+  $('fxList').replaceChildren(...[...fxNames, `늘 있는 효과: ${baseEffectNames(app.F).join(', ')}`].map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
 
   const name = $('itemName');
   name.replaceChildren(rankChip(item), ' ' + itemTitle(item) + ' ');

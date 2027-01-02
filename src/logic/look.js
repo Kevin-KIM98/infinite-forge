@@ -84,7 +84,8 @@ export function nextLookLevel(level, cfg, part = null) {
 
 /** 이 장비가 지금 단계에서 내는 이펙트. cfg = effects.json, ornCfg = ornaments.json(색조 규칙) */
 /** elemCfg(data/elements.json)를 주면, 속성이 붙은 장비는 색과 흐르는 입자 종류가 속성을 따른다. */
-export function effectsOf(item, cfg, ornCfg, elemCfg = null) {
+/** rk = { rank: rankOf(…)의 결과, ranks: data/ranks.json의 등급표 }를 주면 등급에 따른 효과(빛 구슬·반짝임·무지개 오로라)가 붙는다. */
+export function effectsOf(item, cfg, ornCfg, elemCfg = null, rk = null) {
   const look = item.look ?? 0;
   const element = elemCfg ? elementOf(item, elemCfg) : null;
   const level = item.level;
@@ -94,6 +95,11 @@ export function effectsOf(item, cfg, ornCfg, elemCfg = null) {
   const rest = cfg.shapes.length - 1;
   const shape = stage === 0 ? cfg.shapes[0] : cfg.shapes[1 + ((Math.floor(frac(look, 'fxShape') * rest) + stage - 1) % rest)];
   const streamAt = layer('stream');
+  // 등급에 따른 효과(기획서 5-6 "오로라와 빛 효과"): 등급표에서 그 등급 이상인지로 정한다
+  const RF = cfg.rankFx;
+  const rankAt = (id) => (rk && rk.rank ? rk.rank.index - rk.ranks.findIndex((r) => r.id === id) : -1); // 0 이상이면 그 등급 이상
+  const rainbow = rankAt(RF.rainbowFrom) >= 0;
+  const hue0 = element ? element.hue : hueOf(look, 'aura', level, ornCfg);
   const seen = new Set();
   const specials = [];
   for (const name of item.specials || []) {
@@ -102,7 +108,16 @@ export function effectsOf(item, cfg, ornCfg, elemCfg = null) {
     specials.push({ special: name, ...cfg.specials[name], count: cfg.specialCount });
   }
   return {
-    hue: element ? element.hue : hueOf(look, 'aura', level, ornCfg), // 속성이 없으면 그 장비의 오라 색과 같다
+    hue: hue0, // 속성이 없으면 그 장비의 오라 색과 같다
+    // 오로라: +8부터(무지개 등급이면 단계와 상관없이). 띠는 정해진 단계마다 하나씩 늘어난다
+    aurora: layer('aurora') || rainbow ? {
+      bands: cfg.aurora.bands + cfg.aurora.bandLevels.filter((l) => level >= l).length,
+      hues: cfg.aurora.hueShift.map((d) => (((hue0 + d) % 360) + 360) % 360),
+      rainbow,
+    } : null,
+    rays: !!layer('rays'),
+    orbs: rankAt(RF.orbsFrom) >= 0 ? { count: Math.min(RF.orbsMax, rankAt(RF.orbsFrom) + 1), hue: rk.rank.hue } : null,
+    glint: rankAt(RF.glintFrom) >= 0,
     element: element ? element.id : null,
     stream: streamAt ? {
       kind: element ? element.stream : pick(look, 'fxStream', cfg.streamKinds),
@@ -118,18 +133,27 @@ export function effectsOf(item, cfg, ornCfg, elemCfg = null) {
 }
 
 /** 이펙트를 글로 적은 목록(화면의 "장식 보기"용) */
-export function effectNames(item, cfg, ornCfg, elemCfg = null) {
-  const fx = effectsOf(item, cfg, ornCfg, elemCfg);
+export function effectNames(item, cfg, ornCfg, elemCfg = null, rk = null) {
+  const fx = effectsOf(item, cfg, ornCfg, elemCfg, rk);
   const out = [];
   if (fx.stream) out.push(`흐르는 ${fx.stream.kind.name}(${fx.stream.shape.name} 입자)`);
-  for (const l of cfg.layers) if (l.kind !== 'stream' && fx[l.kind]) out.push(l.name);
+  for (const l of cfg.layers) {
+    if (l.kind === 'stream' || l.kind === 'aurora' || !fx[l.kind]) continue;
+    out.push(l.name);
+  }
+  if (fx.aurora) out.push(`${fx.aurora.rainbow ? cfg.rankFx.rainbowName : cfg.layers.find((l) => l.kind === 'aurora').name}(띠 ${fx.aurora.bands}개)`);
+  if (fx.orbs) out.push(`${cfg.rankFx.orbName} ${fx.orbs.count}개(등급 ${rk.rank.id})`);
+  if (fx.glint) out.push(cfg.rankFx.glintName);
   for (const s of fx.specials) out.push(`${s.special}의 ${s.name}`);
   return out;
 }
 
+/** 모든 장비에 늘 붙는 효과의 이름(대장간 불티·금속 반사광) */
+export const baseEffectNames = (cfg) => cfg.base.map((b) => b.name);
+
 /** 다음 이펙트가 붙거나 입자 모양이 바뀌는 단계 */
 export function nextEffectLevel(level, cfg) {
-  const next = cfg.layers.map((l) => l.level).filter((l) => l > level).sort((a, b) => a - b)[0];
+  const next = [...cfg.layers.map((l) => l.level), ...cfg.aurora.bandLevels].filter((l) => l > level).sort((a, b) => a - b)[0];
   const shapeNext = level < cfg.shapeFromLevel ? cfg.shapeFromLevel
     : cfg.shapeFromLevel + (Math.floor((level - cfg.shapeFromLevel) / cfg.shapeEvery) + 1) * cfg.shapeEvery;
   return next ? Math.min(next, shapeNext) : shapeNext;

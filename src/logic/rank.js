@@ -32,7 +32,7 @@ export function rankIndexOf(points, cfg) {
 
 /**
  * 이 장비의 등급.
- * 돌려주는 값: { id, index, color, points, parts, bonusPpm, multiplier, shine, next: { id, need } | null }
+ * 돌려주는 값: { id, index, color, hue, points, parts, bonusPpm, multiplier, shine, next: { id, need } | null }
  */
 export function rankOf(item, cfg, optCfg) {
   const { total, parts } = rankPoints(item, cfg, optCfg);
@@ -40,7 +40,7 @@ export function rankOf(item, cfg, optCfg) {
   const r = cfg.ranks[index];
   const up = cfg.ranks[index + 1] || null;
   return {
-    id: r.id, index, color: r.color, points: total, parts,
+    id: r.id, index, color: r.color, hue: r.hue ?? 40, points: total, parts,
     bonusPpm: r.bonusPpm, multiplier: 1 + r.bonusPpm / PPM,
     shine: index >= cfg.ranks.findIndex((x) => x.id === cfg.shineFrom),
     next: up ? { id: up.id, need: up.min - total } : null,
