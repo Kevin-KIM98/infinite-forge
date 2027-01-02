@@ -39,6 +39,8 @@ let busy = false;
 export const forgeBusy = () => busy;
 let playing = false; // 강화 연출을 보여 주는 중(결과는 이미 정해져 저장됨). 이때 강화 버튼은 "건너뛰기"가 된다
 let awakenShownFor = null; // 각성 알림 띠를 띄운 장비(다른 장비를 올리면 내린다)
+let resultShownFor = null; // 결과 칸에 보이는 결과의 주인(장비 id). 파괴된 직후와 처음에는 null = 모루가 빈 상태
+let resultIdleText = '';   // 결과 칸의 처음 글(index.html에 있는 것)
 let lockUntil = 0;
 
 export const partOf = (item) => app.Q.parts.find((p) => p.id === item.part);
@@ -119,6 +121,9 @@ export function renderForge() {
   const item = anvilItem();
   const stones = countOf(app.state.bag, STONE);
   if (!item || item.id !== awakenShownFor) $('resultAwaken').hidden = true;
+  // 결과 칸은 지금 모루에 있는 장비의 것만 보여 준다: 장비가 바뀌면 처음 상태로(기획서 4절 대장간, v0.34)
+  const onAnvil = item ? item.id : null;
+  if (onAnvil !== resultShownFor) { clearResult(); resultShownFor = onAnvil; }
   const stage = $('stage');
   const art = $('itemArt');
   const btn = $('enhance');
@@ -246,12 +251,20 @@ function applyProbsOpen() {
   $('probsToggleText').textContent = settings.probsOpen ? '접기' : '자세히';
 }
 
+/** 결과 칸을 처음 상태로 돌린다(지난 결과는 기록 화면에 그대로 있다) */
+function clearResult() {
+  delete $('result').dataset.outcome;
+  $('resultText').textContent = resultIdleText;
+  $('resultBar').hidden = true;
+}
+
 function showResult(r, played, morph) {
   const o = OUTCOME[r.outcome];
   const range = rangeText(rangeOf(r.probs, r.outcome));
   const move = r.destroyed ? `+${r.levelBefore} 장비가 사라졌습니다` : `+${r.levelBefore} → +${r.levelAfter}`;
 
   $('result').dataset.outcome = r.outcome;
+  resultShownFor = r.destroyed ? null : app.state.anvilId; // 파괴되면 모루가 비므로 null: 빈 모루에 "파괴" 결과가 남는다
   const text = $('resultText');
   text.textContent = '';
   const strong = document.createElement('strong');
@@ -437,6 +450,7 @@ function renderInfo(item) {
 }
 
 export function initForge() {
+  resultIdleText = $('resultText').textContent;
   if (app.testMode) buildTools();
   initItems(anvilItem, () => busy);
   initElements(anvilItem, () => busy, itemTitle);
