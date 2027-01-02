@@ -205,3 +205,13 @@ export function bestCardSound(cards, gradeIds) {
   const best = cards.reduce((a, c) => (gradeIds.indexOf(c.grade) > gradeIds.indexOf(a.grade) ? c : a));
   return { chime: best.grade, bless: cards.some((c) => c.blessed), flipGain: 1, chimeGain: 1 };
 }
+
+/** 룬을 바른 뒤 낼 소리(기획서 5-5 "소리"). r = applyRune의 결과. 겉소리만 정한다 */
+export function runeSound(r) {
+  return { element: r.element.id, bless: !!r.blessed };
+}
+
+/** 옵션 보석을 뽑은 뒤 낼 소리. r = socketOption의 결과. 일반인지 전설인지만 다르다(종류·수치와 무관) */
+export function optionSound(r, blessed = false) {
+  return { legend: !!r.def.legend, bless: !!blessed };
+}

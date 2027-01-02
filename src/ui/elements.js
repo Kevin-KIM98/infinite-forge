@@ -3,7 +3,9 @@
 import { elementOf, canApplyRune, applyRune } from '../logic/element.js';
 import { countOf, materialGrades } from '../logic/bag.js';
 import { blessedId, isBlessedId, baseId, blessedName, blessOf } from '../logic/bless.js';
-import { app, save } from './store.js';
+import { runeSound } from '../logic/look.js';
+import { app, save, settings } from './store.js';
+import { unlockSound, sfxRune } from './sfx.js';
 
 import { materialIcon } from './art.js';
 const $ = (id) => document.getElementById(id);
@@ -43,8 +45,10 @@ function onApply(runeId) {
   const can = canApplyRune(item, app.state.bag, app.EL, runeId);
   if (!can.ok) return;
   if (can.replaces && confirmRune !== runeId) { confirmRune = runeId; app.refresh(); return; } // 바꿀 때는 한 번 더
+  unlockSound(); // 브라우저는 누르는 순간에만 소리를 허락한다
   const r = applyRune(app.state, item, app.EL, runeId);
   save();
+  sfxRune(runeSound(r), settings.lessFx); // 저장이 먼저, 소리는 그다음(겉소리)
   closeElemSheet();
   // 결과 칸에 알리고, 모루 칸을 속성 색으로 한 번 비춘다
   delete $('result').dataset.outcome;
@@ -139,6 +143,19 @@ export function initElements(getAnvilItem, busyCheck, itemTitle) {
   isBusy = busyCheck;
   titleOf = itemTitle;
   $('elemBtn').addEventListener('click', (e) => { e.stopPropagation(); openElemSheet(); });
+  // 시험 도구(?test=1): 속성별 소리만 들어 본다. 룬은 줄지 않고 아무것도 바뀌지 않는다
+  $('elemTools').hidden = !app.testMode;
+  if (app.testMode) {
+    const list = app.EL.elements.map((e) => [e.name, { element: e.id, bless: false }]);
+    list.push([`${app.B.prefix} ${app.EL.elements[0].name}`, { element: app.EL.elements[0].id, bless: true }]);
+    $('elemPreview').replaceChildren(...list.map(([label, what]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', () => { unlockSound(); sfxRune(what, settings.lessFx); });
+      return b;
+    }));
+  }
   $('elemClose').addEventListener('click', closeElemSheet);
   $('elemSheet').addEventListener('click', (e) => { if (e.target === $('elemSheet')) closeElemSheet(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeElemSheet(); });

@@ -60,7 +60,7 @@
     "hammer": { "_comment": "망치 그림의 크기(모루 칸 높이의 비율)와 각도(0 = 똑바로 섬, 음수 = 왼쪽으로 기움). handleX·faceX·faceY는 그림 안에서 손잡이 가운데와 때리는 면의 자리(0~1), along은 타격마다 장비의 어디를 치는지(장비 반지름의 비율)", "size": 0.5, "minPx": 140, "maxPx": 280, "upDeg": -40, "hitDeg": -88, "handleX": 0.48, "faceX": 0.02, "faceY": 0.09, "along": [0.3, -0.05, 0.14] }
   },
   "sound": {
-    "_comment": "효과음(기획서 5-6 강화 효과음, card = 5-1-1 카드 소리). 소리 파일 없이 src/ui/sfx.js가 이 숫자로 소리를 만든다. volume = 전체 크기(0~1), lessGain = 연출 줄이기일 때의 배율, 나머지 gain은 소리별 크기, Hz는 음 높이. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
+    "_comment": "효과음(기획서 5-6 강화 효과음, card = 5-1-1 카드 소리, rune·option = 5-5 속성 룬·옵션 보석 소리). 소리 파일 없이 src/ui/sfx.js가 이 숫자로 소리를 만든다. volume = 전체 크기(0~1), lessGain = 연출 줄이기일 때의 배율, 나머지 gain은 소리별 크기, Hz는 음 높이. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
     "volume": 0.7, "lessGain": 0.6,
     "fire": { "gain": 0.5, "hushGain": 0.12 },
     "hit": { "gain": 0.36, "hz": [560, 620, 470], "ringSec": 0.55 },
@@ -94,6 +94,24 @@
       "waveFlipGain": 0.5,
       "waveChimeGain": 0.55,
       "waveChimeGrades": ["heroic", "legendary", "mythic"]
+    },
+    "rune": {
+      "_comment": "속성 룬 효과음(기획서 5-5 '소리'). etch = 룬이 새겨지는 탁 소리, gapSec = 그 뒤 속성 소리까지의 틈, elements = 속성별 소리(이름은 data/elements.json의 속성 id. sec = 길이, hz = 음 높이의 범위나 차례, crackles·zaps·bubbles = 잔소리 수, boomHz = 낮은 쿵). 축복받은 룬의 반짝임은 card.bless를 쓴다. 겉으로 나는 소리일 뿐 결과와 무관하다",
+      "etch": { "gain": 0.3, "hz": 2400 },
+      "gapSec": 0.07,
+      "elements": {
+        "fire": { "gain": 0.4, "sec": 0.75, "hz": [300, 1900], "crackles": 6 },
+        "ice": { "gain": 0.16, "sec": 0.85, "hz": [1568, 2093, 2637, 3136], "gapSec": 0.055 },
+        "lightning": { "gain": 0.32, "sec": 0.3, "hz": [1800, 5200], "zaps": 7, "boomHz": 70 },
+        "poison": { "gain": 0.26, "sec": 0.8, "hz": [170, 430], "bubbles": 7 }
+      }
+    },
+    "option": {
+      "_comment": "옵션 보석 효과음(기획서 5-5 '소리'). set = 보석이 칸에 박히는 딸깍 소리, gapSec = 그 뒤 결과 울림까지의 틈, normal·legend = 일반·전설 옵션의 울림(hz = 차례로 나는 음들, ringSec = 울리는 길이, sparkle = 반짝임 수). 옵션 종류·수치에 따라 달라지지 않는다. 축복받은 보석의 반짝임은 card.bless를 쓴다. 겉으로 나는 소리일 뿐 결과·확률과 무관하다",
+      "set": { "gain": 0.3, "hz": 1500 },
+      "gapSec": 0.08,
+      "normal": { "gain": 0.26, "hz": [880], "ringSec": 0.6 },
+      "legend": { "gain": 0.2, "hz": [659.3, 880, 1108.7, 1318.5], "gapSec": 0.08, "ringSec": 1.2, "sparkle": 7 }
     }
   },
   "card": {

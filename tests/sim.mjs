@@ -11,7 +11,7 @@ import { dayIndex, dayLabel, msUntilNextDay, refreshCards, refillMinutes, refill
 import { countOf, addMaterial, materialGrades, grantStarter, drawOne, canCraft, craft, craftPlan, buryItem, graveView, openParts, isHiddenPart, shownItems, discardItem } from '../src/logic/bag.js';
 import { newState, serialize, parse } from '../src/logic/save.js';
 import { elementOf, elementOfRune, canApplyRune, applyRune } from '../src/logic/element.js';
-import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint, cardSound, bestCardSound } from '../src/logic/look.js';
+import { lookOf, formOf, lookNames, nextLookLevel, effectsOf, effectNames, baseEffectNames, nextEffectLevel, blessRate, cardAurora, cardHint, cardSound, bestCardSound, runeSound, optionSound } from '../src/logic/look.js';
 import { tableOf, unopenedCount, waitingCount, dealCount, dealTable, openCard, openAll, validTable } from '../src/logic/table.js';
 import { OUTCOMES, newStats, recordEnhance, recordCard, judge, enhanceRows, bandOf, validStats } from '../src/logic/stats.js';
 import { dataTag, optionTag, blessTag, cardLabels, appendLog, cardContexts, optionContexts, replayLog, verifyDay } from '../src/logic/record.js';
@@ -1361,6 +1361,39 @@ console.log('\n[장비 폐기] 그 장비만 없어지고, 재료·묘지·기�
   const B = load('bless.json'), before = JSON.stringify(drawCard(C, 123456, 654321, B, 50000)), tag = dataTag({ E, M, C });
   const F2 = JSON.parse(JSON.stringify(F)); F2.sound.card.chime.gain = 0.9; F2.sound.card.waveChimeGrades = [];
   check('소리 숫자를 바꿔도 카드 결과와 확률표 지문은 같다', JSON.stringify(drawCard(C, 123456, 654321, B, 50000)) === before && dataTag({ E, M, C }) === tag && cardSound(card('mythic'), F2.sound.card, true).chime === null);
+}
+
+{
+  console.log('\n[속성 룬·옵션 보석 소리] 겉소리만 정한다 — 결과·확률과 무관 (기획서 5-5 "소리", v0.30)');
+  const F = load('effects.json'), C = load('cards.json'), EL = load('elements.json'), OP = load('options.json'), B = load('bless.json');
+  const SR = F.sound.rune, SO = F.sound.option, ids = EL.elements.map((e) => e.id);
+  const hzOk = (l) => l.every((v) => v >= 30 && v <= 8000), g01 = (v) => v > 0 && v <= 1;
+  check('룬 소리 데이터: 속성마다 소리가 있다(속성 4개 전부, 그 밖의 이름은 없음)', ids.every((id) => SR.elements[id]) && Object.keys(SR.elements).every((id) => ids.includes(id)), Object.keys(SR.elements).join(', '));
+  check('룬 소리 데이터: 크기는 0보다 크고 1 이하, 음 높이는 사람이 듣는 범위, 길이는 0~1.5초', g01(SR.etch.gain) && hzOk([SR.etch.hz]) && SR.gapSec >= 0 && SR.gapSec < 0.3
+    && ids.every((id) => { const P = SR.elements[id]; return g01(P.gain) && hzOk(P.hz) && P.sec > 0 && P.sec <= 1.5; }) && hzOk([SR.elements.lightning.boomHz]));
+  check('옵션 소리 데이터: 크기·음 높이·길이가 범위 안', [SO.set.gain, SO.normal.gain, SO.legend.gain].every(g01) && hzOk([SO.set.hz]) && hzOk(SO.normal.hz) && hzOk(SO.legend.hz) && SO.gapSec >= 0 && SO.gapSec < 0.3 && SO.normal.ringSec > 0 && SO.legend.ringSec > 0 && SO.legend.gapSec > 0);
+  check('전설 옵션의 울림이 일반보다 음이 많고 길다', SO.legend.hz.length > SO.normal.hz.length && SO.legend.ringSec > SO.normal.ringSec && SO.legend.sparkle > 0, `${SO.normal.hz.length}음 ${SO.normal.ringSec}초 → ${SO.legend.hz.length}음 ${SO.legend.ringSec}초`);
+  // 룬: 바른 결과의 속성대로(확정), 축복받은 룬이면 반짝임
+  const mkItem = () => { const st = newState(); const it = { id: 1, slot: 'weapon', part: 'sword', metal: 'iron', level: 0, look: 1 }; st.items.push(it); return { st, it }; };
+  check('룬 소리는 바른 룬의 속성과 같다(4가지 모두)', EL.elements.every((e) => { const { st, it } = mkItem(); st.bag.materials[e.rune] = 1; const r = applyRune(st, it, EL, e.rune); const w = runeSound(r); return w.element === e.id && w.bless === false && it.element === e.id; }));
+  check('축복받은 룬이면 반짝임이 더해진다', EL.elements.every((e) => { const { st, it } = mkItem(); st.bag.materials[e.rune + '+'] = 1; const r = applyRune(st, it, EL, e.rune + '+'); const w = runeSound(r); return w.element === e.id && w.bless === true; }));
+  // 옵션: 일반/전설만 가른다 — 종류·수치와 무관
+  const kinds = new Set(), perDef = new Map();
+  for (let t = 0; t < PPM; t += 2500) for (const v of [0, 499999, 999999]) {
+    const { st, it } = mkItem(); st.bag.materials[OP.gem] = 1;
+    const r = socketOption(st, it, OP, 0, { optionType: t, optionValue: v }, false), w = optionSound(r, false);
+    kinds.add(JSON.stringify(w));
+    if (w.legend !== !!r.def.legend || w.bless !== false) perDef.set('틀림', 1);
+    perDef.set(r.def.id + ':' + w.legend, 1);
+  }
+  check('옵션 소리는 일반·전설 두 가지뿐이고, 표의 전설 여부와 같다(옵션 8종 × 수치 3가지)', kinds.size === 2 && !perDef.has('틀림') && perDef.size === OP.table.length, [...kinds].join(' '));
+  check('축복받은 보석이면 반짝임이 더해진다(결과는 그대로)', (() => { const a = mkItem(), b = mkItem(); a.st.bag.materials[OP.gem] = 1; b.st.bag.materials[gemId(OP, true)] = 1;
+    const ra = socketOption(a.st, a.it, OP, 0, { optionType: 960000, optionValue: 123456 }, false), rb = socketOption(b.st, b.it, OP, 0, { optionType: 960000, optionValue: 123456 }, true);
+    return ra.def.id === rb.def.id && ra.value === rb.value && optionSound(ra, false).bless === false && optionSound(rb, true).bless === true && optionSound(rb, true).legend === optionSound(ra, false).legend; })());
+  // 소리 숫자를 바꿔도 판정은 같다(판정 함수는 effects.json을 받지 않는다)
+  const one = () => { const { st, it } = mkItem(); st.bag.materials[OP.gem] = 1; const r = socketOption(st, it, OP, 1, { optionType: 777777, optionValue: 333333 }, false); return JSON.stringify([r.def.id, r.value, it.options]); };
+  const before = one(); F.sound.option.legend.gain = 0.99; F.sound.rune.elements.fire.sec = 1.4;
+  check('소리 숫자를 바꿔도 옵션 결과는 같다', one() === before);
 }
 
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);

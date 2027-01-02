@@ -6,7 +6,9 @@ import { blessedName } from '../logic/bless.js';
 import { optionContexts } from '../logic/record.js';
 import { formatRoll } from '../logic/enhance.js';
 import { countOf, materialGrades } from '../logic/bag.js';
-import { app, save, ensureToday, rollFor, logRolls } from './store.js';
+import { optionSound } from '../logic/look.js';
+import { app, save, ensureToday, rollFor, logRolls, settings } from './store.js';
+import { unlockSound, sfxOption } from './sfx.js';
 import { fillOptionTable } from './tables.js';
 
 const $ = (id) => document.getElementById(id);
@@ -56,6 +58,7 @@ async function onSocket(slot) {
   const can = canSocket(item, app.state.bag, app.OP, slot, blessed);
   if (!can.ok) return;
   if (can.replaces && confirmSlot !== slot) { confirmSlot = slot; app.refresh(); return; } // 다시 뽑을 때는 한 번 더
+  unlockSound(); // 브라우저는 누르는 순간에만 소리를 허락한다(숫자를 뽑은 뒤에는 늦다)
   rolling = true;
   confirmSlot = null;
   app.refresh();
@@ -65,6 +68,7 @@ async function onSocket(slot) {
     const r = socketOption(app.state, item, app.OP, slot, rolls, blessed);
     logRolls(nonce, rolls, OPTION_ROLLS, optionContexts(r, app.OP));
     save();
+    sfxOption(optionSound(r, blessed), settings.lessFx); // 저장이 먼저, 소리는 그다음(겉소리)
     last = { itemId: item.id, r, rolls };
     // 대장간의 결과 칸에도 남긴다(목록을 닫은 뒤에도 보이게)
     delete $('result').dataset.outcome;
@@ -200,6 +204,15 @@ export function initOptions(getAnvilItem, busyCheck, itemTitle, rangeTextOf) {
   rangeText = rangeTextOf;
   fillOptionTable($('optTable'));
   $('optBtn').addEventListener('click', (e) => { e.stopPropagation(); openOptSheet(); });
+  // 시험 도구(?test=1): 결과별 소리만 들어 본다. 보석은 줄지 않고 아무것도 뽑지 않는다
+  $('optTools').hidden = !app.testMode;
+  if (app.testMode) $('optPreview').replaceChildren(...[['일반 옵션', { legend: false, bless: false }], ['전설 옵션', { legend: true, bless: false }], [`${app.B.prefix} 보석(전설)`, { legend: true, bless: true }]].map(([label, what]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', () => { unlockSound(); sfxOption(what, settings.lessFx); });
+    return b;
+  }));
   $('optClose').addEventListener('click', closeOptSheet);
   $('optSheet').addEventListener('click', (e) => { if (e.target === $('optSheet')) closeOptSheet(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOptSheet(); });

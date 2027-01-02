@@ -1,5 +1,5 @@
-// 효과음: 강화(기획서 5-6 "강화 효과음")와 카드(5-1-1 "소리"). 소리 파일 없이 Web Audio로 그때그때 만든다.
-// 숫자(크기·음 높이)는 data/effects.json의 sound에 있다. 소리는 겉으로 나는 것일 뿐이고 강화·카드의 결과·확률과 무관하다.
+// 효과음: 강화(기획서 5-6 "강화 효과음"), 카드(5-1-1 "소리"), 속성 룬·옵션 보석(5-5 "소리"). 소리 파일 없이 Web Audio로 그때그때 만든다.
+// 숫자(크기·음 높이)는 data/effects.json의 sound에 있다. 소리는 겉으로 나는 것일 뿐이고 강화·카드·옵션의 결과·확률과 무관하다.
 // 이 파일의 Math.random은 소리의 잔떨림(금 가는 간격, 조각 소리의 높이)에만 쓴다.
 import { app, settings } from './store.js';
 
@@ -163,7 +163,75 @@ export const VOICES = {
     const B = S.card.bless;
     B.hz.forEach((f, i) => tone(c, out, t + i * B.gapSec, { f0: f, sec: B.ringSec, gain: B.gain * k }));
   },
+
+  // ── 속성 룬(기획서 5-5 "소리") ──
+  /** 룬이 새겨지는 탁 소리: 날카로운 잡음 + 낮은 툭 */
+  runeEtch(c, out, t, S) {
+    const E = S.rune.etch;
+    noise(c, out, t, { sec: 0.05, gain: E.gain, f0: E.hz, q: 2, attack: 0.001 });
+    tone(c, out, t, { f0: E.hz * 1.3, sec: 0.035, gain: E.gain * 0.35, attack: 0.001 });
+    tone(c, out, t, { f0: 190, f1: 95, sec: 0.09, gain: E.gain * 0.8, attack: 0.002 });
+  },
+  /** 화염: 불이 화륵 타오른다(낮은 잡음이 열리며 커짐) + 타닥거리는 잔소리 */
+  runeFire(c, out, t, S) {
+    const P = S.rune.elements.fire;
+    noise(c, out, t, { sec: P.sec, gain: P.gain, type: 'lowpass', f0: P.hz[0], f1: P.hz[1], attack: P.sec * 0.22 });
+    tone(c, out, t, { f0: 110, f1: 62, sec: P.sec * 0.6, gain: P.gain * 0.5, type: 'triangle', attack: 0.03 });
+    for (let i = 0; i < P.crackles; i++) noise(c, out, t + rnd(0.08, P.sec * 0.75), { sec: rnd(0.012, 0.03), gain: P.gain * rnd(0.3, 0.6), type: 'highpass', f0: rnd(2600, 5200), attack: 0.001 });
+  },
+  /** 냉기: 얼음이 맺히는 맑고 높은 소리(유리처럼 어긋난 배음) + 서걱하는 숨 */
+  runeIce(c, out, t, S) {
+    const P = S.rune.elements.ice;
+    P.hz.forEach((f, i) => {
+      const at = t + i * P.gapSec, sec = P.sec * (1 - i * 0.12);
+      tone(c, out, at, { f0: f, sec, gain: P.gain, attack: 0.002 });
+      tone(c, out, at, { f0: f * 2.76, sec: sec * 0.4, gain: P.gain * 0.25, attack: 0.002 });
+    });
+    noise(c, out, t, { sec: 0.14, gain: P.gain * 0.6, type: 'highpass', f0: 7000, attack: 0.01 });
+    for (let i = 0; i < 4; i++) noise(c, out, t + rnd(0.1, P.sec * 0.5), { sec: 0.012, gain: P.gain * rnd(0.3, 0.6), type: 'highpass', f0: rnd(5000, 8000), attack: 0.001 }); // 얼음에 금이 맺히는 잔소리
+  },
+  /** 번개: 짧게 찌직 갈라지고 낮게 쿵 */
+  runeLightning(c, out, t, S) {
+    const P = S.rune.elements.lightning;
+    for (let i = 0; i < P.zaps; i++) noise(c, out, t + (i / P.zaps) * P.sec + rnd(0, 0.012), { sec: rnd(0.015, 0.04), gain: P.gain * rnd(0.6, 1), f0: rnd(P.hz[0], P.hz[1]), q: 0.5, attack: 0.001 });
+    tone(c, out, t, { f0: 2400, f1: 260, sec: P.sec * 0.45, gain: P.gain * 0.3, type: 'square', attack: 0.001 });
+    tone(c, out, t + P.sec * 0.55, { f0: P.boomHz * 1.7, f1: P.boomHz, sec: 0.5, gain: P.gain * 1.1, type: 'triangle', attack: 0.006 });
+    noise(c, out, t + P.sec * 0.55, { sec: 0.4, gain: P.gain * 0.5, type: 'lowpass', f0: 700, f1: 160, attack: 0.01 });
+  },
+  /** 독: 낮게 보글거린다(올라가는 방울 소리 여러 번) + 낮게 끓는 숨 */
+  runePoison(c, out, t, S) {
+    const P = S.rune.elements.poison;
+    for (let i = 0; i < P.bubbles; i++) { const f = rnd(P.hz[0], P.hz[1]); tone(c, out, t + (i / P.bubbles) * P.sec * 0.85 + rnd(0, 0.03), { f0: f, f1: f * 1.9, sec: rnd(0.05, 0.1), gain: P.gain * rnd(0.6, 1), attack: 0.006 }); }
+    noise(c, out, t, { sec: P.sec, gain: P.gain * 0.4, type: 'lowpass', f0: 520, f1: 300, attack: P.sec * 0.3 });
+    tone(c, out, t, { f0: 116, f1: 98, sec: P.sec * 0.8, gain: P.gain * 0.45, type: 'triangle', attack: 0.05 });
+  },
+
+  // ── 옵션 보석(기획서 5-5 "소리") ──
+  /** 보석이 칸에 박히는 딸깍 소리: 높은 딱 + 조금 뒤 낮은 깍 */
+  optionSet(c, out, t, S) {
+    const P = S.option.set;
+    noise(c, out, t, { sec: 0.022, gain: P.gain, f0: P.hz * 2, q: 3, attack: 0.001 });
+    tone(c, out, t, { f0: P.hz * 1.4, sec: 0.05, gain: P.gain * 0.5, attack: 0.001 });
+    noise(c, out, t + 0.04, { sec: 0.03, gain: P.gain * 0.8, f0: P.hz, q: 2.5, attack: 0.001 });
+    tone(c, out, t + 0.04, { f0: P.hz * 0.6, f1: P.hz * 0.4, sec: 0.06, gain: P.gain * 0.6, attack: 0.001 });
+  },
+  /** 결과 울림: 일반은 맑은 한 음, 전설은 올라가는 화음과 반짝임 */
+  optionChime(c, out, t, S, legend) {
+    const P = legend ? S.option.legend : S.option.normal, gap = P.gapSec || 0;
+    P.hz.forEach((f, i) => {
+      const at = t + i * gap;
+      tone(c, out, at, { f0: f, sec: P.ringSec, gain: P.gain });
+      tone(c, out, at, { f0: f * 2.01, sec: P.ringSec * 0.5, gain: P.gain * 0.3 });
+      tone(c, out, at, { f0: f * 3.02, sec: P.ringSec * 0.25, gain: P.gain * 0.1 });
+    });
+    if (!legend) return;
+    noise(c, out, t, { sec: P.ringSec * 0.4, gain: P.gain * 0.3, type: 'highpass', f0: 6000 });
+    tone(c, out, t, { f0: 131, f1: 65, sec: 0.35, gain: P.gain * 0.9 });
+    for (let i = 0; i < (P.sparkle || 0); i++) tone(c, out, t + 0.15 + i * 0.075, { f0: rnd(2400, 4600), sec: 0.2, gain: P.gain * 0.4 });
+  },
 };
+/** 속성 id → 그 속성의 소리. 여기에 없는 속성은 새겨지는 소리만 난다 */
+const RUNE_VOICE = { fire: 'runeFire', ice: 'runeIce', lightning: 'runeLightning', poison: 'runePoison' };
 
 // ── 게임에서 부르는 것 ──
 const live = () => on() && ac && ac.state !== 'closed';
@@ -261,6 +329,26 @@ export function sfxCardOpen(what, less = false) {
 }
 /** 카드 화면의 소리 스위치를 켰을 때 들려주는 짧은 소리 */
 export function sfxCardPreview() { if (unlockSound()) { VOICES.cardChime(ac, master, ac.currentTime + 0.02, cfg(), 'rare'); note('cardPreview'); } }
+
+// ── 속성 룬·옵션 보석(기획서 5-5 "소리") ──
+/** 룬을 바른 뒤. what = src/logic/look.js의 runeSound가 정한 것 { element, bless }, less = 연출 줄이기(작게) */
+export function sfxRune(what, less = false) {
+  if (!live() || !what) return;
+  const S = cfg(), t = ac.currentTime + 0.01, out = outlet(less ? S.lessGain : 1, 3.5), name = RUNE_VOICE[what.element];
+  VOICES.runeEtch(ac, out, t, S);
+  if (name && S.rune.elements[what.element]) VOICES[name](ac, out, t + S.rune.gapSec, S);
+  if (what.bless) VOICES.cardBless(ac, out, t + S.rune.gapSec + 0.12, S);
+  note('rune:' + what.element + (what.bless ? '+bless' : ''));
+}
+/** 옵션 보석을 뽑은 뒤. what = optionSound가 정한 것 { legend, bless } */
+export function sfxOption(what, less = false) {
+  if (!live() || !what) return;
+  const S = cfg(), t = ac.currentTime + 0.01, out = outlet(less ? S.lessGain : 1, 3.5);
+  VOICES.optionSet(ac, out, t, S);
+  VOICES.optionChime(ac, out, t + S.option.gapSec, S, what.legend);
+  if (what.bless) VOICES.cardBless(ac, out, t + S.option.gapSec + 0.1, S);
+  note('option:' + (what.legend ? 'legend' : 'normal') + (what.bless ? '+bless' : ''));
+}
 
 /** 소리 스위치를 켰을 때 들려주는 짧은 소리 */
 export function sfxPreview() { if (unlockSound()) { VOICES.hit(ac, master, ac.currentTime + 0.02, cfg(), 0, 0.6); note('preview'); } }
